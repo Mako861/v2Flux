@@ -42,8 +42,8 @@
   <data name="DiagSanitizedHeader" xml:space="preserve">
     <value>Sanitized file; review before sharing. Raw application logs are not included.</value>
   </data>
-  <data name="KillSwitchHardArmed" xml:space="preserve">
-    <value>Kill Switch: ON (hard, blocking)</value>
+  <data name="KillSwitchArmed" xml:space="preserve">
+    <value>Kill Switch: ON (blocking)</value>
   </data>
   <data name="KillSwitchCleanupPending" xml:space="preserve">
     <value>Kill Switch: removal not confirmed</value>
@@ -51,11 +51,8 @@
   <data name="KillSwitchOff" xml:space="preserve">
     <value>Kill Switch: OFF</value>
   </data>
-  <data name="KillSwitchHardOn" xml:space="preserve">
-    <value>Kill Switch: ON (hard)</value>
-  </data>
-  <data name="KillSwitchSoftOn" xml:space="preserve">
-    <value>Kill Switch: ON (soft)</value>
+  <data name="KillSwitchOn" xml:space="preserve">
+    <value>Kill Switch: ON</value>
   </data>
   <data name="TunBusyEnabling" xml:space="preserve">
     <value>Configuring TUN and starting VPN…</value>

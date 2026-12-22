@@ -109,11 +109,10 @@ public class PrivacyCanaryTests
             nameof(V2FluxText.DiagCreated),
             nameof(V2FluxText.DiagFailed),
             nameof(V2FluxText.DiagSanitizedHeader),
-            nameof(V2FluxText.KillSwitchHardArmed),
+            nameof(V2FluxText.KillSwitchArmed),
             nameof(V2FluxText.KillSwitchCleanupPending),
             nameof(V2FluxText.KillSwitchOff),
-            nameof(V2FluxText.KillSwitchHardOn),
-            nameof(V2FluxText.KillSwitchSoftOn),
+            nameof(V2FluxText.KillSwitchOn),
             nameof(V2FluxText.TunBusyEnabling),
             nameof(V2FluxText.TunBusyDisabling),
             nameof(V2FluxText.TunDisableConfirm),
@@ -129,8 +128,7 @@ public class PrivacyCanaryTests
         var sharedTerms = new HashSet<string>
         {
             nameof(V2FluxText.KillSwitchOff),
-            nameof(V2FluxText.KillSwitchHardOn),
-            nameof(V2FluxText.KillSwitchSoftOn),
+            nameof(V2FluxText.KillSwitchOn),
         };
         var en = CultureInfo.GetCultureInfo("en-US");
         var ru = CultureInfo.GetCultureInfo("ru-RU");

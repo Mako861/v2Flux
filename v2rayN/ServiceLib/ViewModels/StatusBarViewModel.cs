@@ -238,17 +238,14 @@ public partial class StatusBarViewModel : MyReactiveObject
         });
         ToggleKillSwitchCmd = ReactiveCommand.CreateFromTask(async () =>
         {
-            var target = !GuardSwitch.Read(V2FluxHost.Guard, _config.V2FluxItem?.KillSwitchHard == true).On;
+            var target = !GuardSwitch.Read(V2FluxHost.Guard).On;
             var change = await V2FluxHost.Guard.SetKillSwitchAsync(target);
             RefreshKillSwitchStatus();
             RefreshHealth();
             if (!change.Success) return; // GuardCoordinator already reported the failure.
             if (KillSwitchOn)
             {
-                var hard = _config.V2FluxItem?.KillSwitchHard == true;
-                NoticeManager.Instance.SendMessageEx(hard
-                    ? "Kill Switch активен (hard): при сбое ядер/TUN прямой выход блокируется. Снятие — переключателем или меню v2Flux."
-                    : "Kill Switch активен (soft): при сбое ядер/TUN пара останавливается, но прямой выход в сеть не блокируется. Для блокировки включите Hard Kill Switch в настройках.");
+                NoticeManager.Instance.SendMessageEx("Kill Switch активен: при сбое ядер/TUN прямой выход блокируется. Снятие – переключателем в статус-баре, трее или меню v2Flux.");
             }
             else
             {
@@ -332,10 +329,7 @@ public partial class StatusBarViewModel : MyReactiveObject
         await ChangeSystemProxyAsync(_config.SystemProxyItem.SysProxyType, false);
         if (KillSwitchOn)
         {
-            var hard = _config.V2FluxItem?.KillSwitchHard == true;
-            NoticeManager.Instance.SendMessageEx(hard
-                ? "Kill Switch активен (hard): при сбое ядер/TUN прямой выход блокируется. Снять: переключатель в статус-баре или трее."
-                : "Kill Switch активен (soft): при сбое ядер/TUN пара останавливается, но прямой выход в сеть не блокируется; снять — переключатель в статус-баре или трее.");
+            NoticeManager.Instance.SendMessageEx("Kill Switch активен: при сбое ядер/TUN прямой выход блокируется. Снять: переключатель в статус-баре или трее.");
         }
     }
 
@@ -681,7 +675,7 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     public void RefreshKillSwitchStatus()
     {
-        var state = GuardSwitch.Read(V2FluxHost.Guard, _config.V2FluxItem?.KillSwitchHard == true);
+        var state = GuardSwitch.Read(V2FluxHost.Guard);
         KillSwitchOn = state.On;
         KillSwitchText = state.Text;
     }

@@ -15,10 +15,24 @@ public class V2FluxSetupDefaultsTests
     }
 
     [Test]
-    public async Task NewConfigEnablesSoftButNotHard()
+    public async Task NewConfigDisablesKillSwitchByDefault()
     {
         var item = new V2FluxItem();
-        await item.KillSwitchEnabled.Should().BeTrue();
-        await item.KillSwitchHard.Should().BeFalse();
+        await item.KillSwitchEnabled.Should().BeFalse();
+        await item.KillSwitchHard.Should().BeNull();
+    }
+
+    [Test]
+    [Arguments(true, false, false)]
+    [Arguments(true, true, true)]
+    [Arguments(false, true, false)]
+    [Arguments(false, false, false)]
+    public async Task NormalizeKillSwitchMigratesLegacySoftAndHardFlags(bool enabled, bool hard, bool expected)
+    {
+        var item = new V2FluxItem { KillSwitchEnabled = enabled, KillSwitchHard = hard };
+        await item.NormalizeKillSwitch().Should().BeTrue();
+        await item.KillSwitchEnabled.Should().BeEqualTo(expected);
+        await item.KillSwitchHard.Should().BeNull();
+        await item.NormalizeKillSwitch().Should().BeFalse();
     }
 }

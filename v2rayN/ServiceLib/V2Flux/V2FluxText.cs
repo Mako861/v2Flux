@@ -27,11 +27,10 @@ public static class V2FluxText
     public static string DiagFailed => Get(nameof(DiagFailed));
     public static string DiagSanitizedHeader => Get(nameof(DiagSanitizedHeader));
 
-    public static string KillSwitchHardArmed => Get(nameof(KillSwitchHardArmed));
+    public static string KillSwitchArmed => Get(nameof(KillSwitchArmed));
     public static string KillSwitchCleanupPending => Get(nameof(KillSwitchCleanupPending));
     public static string KillSwitchOff => Get(nameof(KillSwitchOff));
-    public static string KillSwitchHardOn => Get(nameof(KillSwitchHardOn));
-    public static string KillSwitchSoftOn => Get(nameof(KillSwitchSoftOn));
+    public static string KillSwitchOn => Get(nameof(KillSwitchOn));
 
     public static string TunBusyEnabling => Get(nameof(TunBusyEnabling));
     public static string TunBusyDisabling => Get(nameof(TunBusyDisabling));

@@ -25,10 +25,10 @@ internal static class CoreHealth
         }
         var errorStatus = snapshot.LastError switch
         {
-            "tun-lost" => new Status(ClientHealthState.Warning, "⚠️ Адаптер TUN потерян",
-                "Адаптер TUN исчез. Проверьте Wintun и перезапустите профиль."),
-            "core-exit" => new Status(ClientHealthState.Warning, "⚠️ Ядро остановилось",
-                "Ядро неожиданно завершило работу. Перезапустите профиль или выключите TUN."),
+            "tun-lost" => new Status(ClientHealthState.Error, "⛔ Ошибка: TUN потерян – трафик идёт DIRECT",
+                "Адаптер TUN исчез. VPN остановлен, трафик идёт напрямую (DIRECT). Проверьте Wintun и перезапустите профиль."),
+            "core-exit" => new Status(ClientHealthState.Error, "⛔ Ошибка: ядро остановилось – трафик идёт DIRECT",
+                "Ядро неожиданно завершило работу. VPN остановлен, трафик идёт напрямую (DIRECT). Перезапустите профиль или выключите TUN."),
             "privileges-denied" => new Status(ClientHealthState.Warning, "⚠️ Нужны права администратора",
                 "Недостаточно прав для запуска VPN. Проверьте права администратора."),
             "validation-failed" => new Status(ClientHealthState.Warning, "⚠️ Не удалось применить изменения",

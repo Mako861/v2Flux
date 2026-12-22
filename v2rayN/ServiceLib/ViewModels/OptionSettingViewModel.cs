@@ -113,7 +113,6 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
     #region v2Flux
 
     [Reactive] public partial bool KillSwitchEnabled { get; set; }
-    [Reactive] public partial bool KillSwitchHardEnabled { get; set; }
     [Reactive] public partial bool ConfirmTunDisable { get; set; }
     [Reactive] public partial string EgressGuardStatus { get; set; }
     [Reactive] public partial string V2FluxUserRulesText { get; set; }
@@ -122,8 +121,8 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
     public void RefreshEgressGuardStatus()
     {
         EgressGuardStatus = V2FluxHost.Guard.IsHardKillSwitchArmed
-            ? (V2FluxHost.Guard.EgressGuardStatus ?? "Kill Switch: ON (hard)")
-            : (V2FluxHost.Guard.EgressGuardStatus ?? "Kill Switch (hard) не активен");
+            ? (V2FluxHost.Guard.EgressGuardStatus ?? "Kill Switch: ON (блокирует)")
+            : (V2FluxHost.Guard.EgressGuardStatus ?? "Kill Switch не активен");
     }
 
     #endregion v2Flux
@@ -241,8 +240,8 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
         CustomSystemProxyPacPath = _config.SystemProxyItem.CustomSystemProxyPacPath;
         CustomSystemProxyScriptPath = _config.SystemProxyItem.CustomSystemProxyScriptPath;
         _config.V2FluxItem ??= new();
+        _config.V2FluxItem.NormalizeKillSwitch();
         KillSwitchEnabled = _config.V2FluxItem.KillSwitchEnabled;
-        KillSwitchHardEnabled = _config.V2FluxItem.KillSwitchHard;
         ConfirmTunDisable = _config.V2FluxItem.ConfirmTunDisable;
         RefreshEgressGuardStatus();
 
@@ -426,8 +425,8 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
 
         //v2Flux
         _config.V2FluxItem ??= new();
+        _config.V2FluxItem.KillSwitchHard = null;
         _config.V2FluxItem.KillSwitchEnabled = KillSwitchEnabled;
-        _config.V2FluxItem.KillSwitchHard = KillSwitchHardEnabled;
         _config.V2FluxItem.ConfirmTunDisable = ConfirmTunDisable;
         // User rules are edited only in the dedicated editor; do not overwrite
         // them with a stale copy held by this dialog.
@@ -467,7 +466,7 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
             // Statistics / realtime speed toggles take effect immediately.
             await StatisticsManager.Instance.Reconfigure(_config);
             AppManager.Instance.Reset();
-            if ((!KillSwitchHardEnabled || !KillSwitchEnabled) && V2FluxHost.Guard.IsHardKillSwitchArmed)
+            if (!KillSwitchEnabled && V2FluxHost.Guard.IsHardKillSwitchArmed)
             {
                 var disarm = await V2FluxHost.Guard.DisarmHardKillSwitchAsync();
                 if (!disarm.Success)

@@ -18,13 +18,14 @@ public partial class FirstRunLanguageWindow : Window
         InitializeComponent();
         var config = ConfigTextHandler.Config;
         config.V2FluxItem ??= new();
+        config.V2FluxItem.NormalizeKillSwitch();
         _step = config.UiItem.CurrentLanguage.IsNullOrEmpty() ? 0
             : config.V2FluxItem.HardKillSwitchIntroShown != true ? 1 : 2;
         cmbLanguages.ItemsSource = Global.LanguageOptions;
         cmbLanguages.SelectedItem = Global.LanguageOptions.FirstOrDefault(x => x.Value == config.UiItem.CurrentLanguage)
             ?? Global.LanguageOptions[2];
         chkEnableHard.IsChecked = V2FluxSetupDefaults.InitialHardKillSwitch(
-            config.V2FluxItem.HardKillSwitchIntroShown == true, config.V2FluxItem.KillSwitchHard);
+            config.V2FluxItem.HardKillSwitchIntroShown == true, config.V2FluxItem.KillSwitchEnabled);
         RenderDocumentation();
         ShowStep();
         Closing += (_, e) => { if (_saving) e.Cancel = true; };
@@ -45,7 +46,7 @@ public partial class FirstRunLanguageWindow : Window
         hardChoicePanel.IsVisible = _step == 1;
         docPage.IsVisible = _step == 2;
         txtStep.Text = $"Шаг {_step + 1} из 3";
-        txtTitle.Text = _step switch { 0 => "Язык / Language", 1 => "Hard Kill Switch", _ => V2FluxDocs.SubscriptionTitle };
+        txtTitle.Text = _step switch { 0 => "Язык / Language", 1 => "Kill Switch", _ => V2FluxDocs.SubscriptionTitle };
         btnBack.IsVisible = _step > 0;
         btnContinue.Content = _step == 2 ? "Начать" : "Продолжить";
         txtError.Text = string.Empty;
@@ -60,7 +61,7 @@ public partial class FirstRunLanguageWindow : Window
         txtError.Text = string.Empty;
         var config = ConfigTextHandler.Config;
         var oldLanguage = config.UiItem.CurrentLanguage;
-        var oldHard = config.V2FluxItem.KillSwitchHard;
+        var oldEnabled = config.V2FluxItem.KillSwitchEnabled;
         var oldIntro = config.V2FluxItem.HardKillSwitchIntroShown;
         var oldOnboarding = config.V2FluxItem.OnboardingShown;
         var saved = false;
@@ -74,7 +75,8 @@ public partial class FirstRunLanguageWindow : Window
             }
             else if (_step == 1)
             {
-                config.V2FluxItem.KillSwitchHard = chkEnableHard.IsChecked == true;
+                config.V2FluxItem.KillSwitchHard = null;
+                config.V2FluxItem.KillSwitchEnabled = chkEnableHard.IsChecked == true;
                 config.V2FluxItem.HardKillSwitchIntroShown = true;
             }
             else config.V2FluxItem.OnboardingShown = true;
@@ -104,7 +106,7 @@ public partial class FirstRunLanguageWindow : Window
             if (!saved)
             {
                 config.UiItem.CurrentLanguage = oldLanguage;
-                config.V2FluxItem.KillSwitchHard = oldHard;
+                config.V2FluxItem.KillSwitchEnabled = oldEnabled;
                 config.V2FluxItem.HardKillSwitchIntroShown = oldIntro;
                 config.V2FluxItem.OnboardingShown = oldOnboarding;
             }

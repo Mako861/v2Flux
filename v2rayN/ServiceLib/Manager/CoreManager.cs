@@ -223,7 +223,7 @@ public partial class CoreManager
 
             var uptime = DateTime.UtcNow - _startedAtUtc;
             Logging.SaveLog($"{_tag}: managed TUN adapter disappeared after {uptime.TotalSeconds:F1}s; stopping the pair");
-            var hardGuardEnabled = _config?.V2FluxItem is { KillSwitchEnabled: true, KillSwitchHard: true };
+            var killSwitchEnabled = V2FluxHost.Guard.KillSwitchEnabled;
             try
             {
                 LastError = "tun-lost";
@@ -233,9 +233,11 @@ public partial class CoreManager
             {
                 await StopPairAsync();
             }
-            await UpdateFunc(true, hardGuardEnabled
-                ? "TUN-интерфейс пропал при живых ядрах. Подключение остановлено; проверьте статус Hard Kill Switch и запустите профиль снова."
-                : "TUN-интерфейс пропал при живых ядрах. Подключение остановлено; прямой выход в сеть не блокируется. Проверьте подключение и запустите профиль снова.");
+            var tunLostMsg = killSwitchEnabled
+                ? "TUN-интерфейс пропал при живых ядрах. Подключение остановлено; проверьте статус Kill Switch и запустите профиль снова."
+                : "Ошибка: TUN-интерфейс потерян! VPN остановлен, трафик сейчас идёт DIRECT. Проверьте Wintun и перезапустите профиль.";
+            await UpdateFunc(true, tunLostMsg);
+            if (!killSwitchEnabled) NoticeManager.Instance.Enqueue(tunLostMsg);
         }
         catch (Exception ex)
         {
@@ -429,11 +431,12 @@ public partial class CoreManager
             else
             {
                 Logging.SaveLog($"{_tag}: unexpected {role} exit after {stableFor.TotalSeconds:F0}s (pid={process.Id}, exitCode={exitCode?.ToString() ?? "unknown"}); stopping both cores (fail-closed); recent output:\n{recentOutput}");
-                // Neutral user text: soft mode does not block direct egress; the
-                // hard guard reports its own state after the arm attempt.
-                await UpdateFunc(true, managedTunPair && _config?.V2FluxItem is { KillSwitchEnabled: true, KillSwitchHard: true }
-                    ? "Ядро v2Flux остановилось неожиданно. Подключение остановлено; проверьте статус Hard Kill Switch."
-                    : "Ядро v2Flux остановилось неожиданно. Подключение остановлено; прямой выход в сеть не блокируется, проверьте подключение и запустите профиль снова.");
+                var ksEnabled = managedTunPair && V2FluxHost.Guard.KillSwitchEnabled;
+                var exitMsg = ksEnabled
+                    ? "Ядро v2Flux остановилось неожиданно. Подключение остановлено; проверьте статус Kill Switch."
+                    : "Ошибка: ядро v2Flux остановилось! VPN отключён, трафик сейчас идёт DIRECT. Проверьте подключение и перезапустите профиль.";
+                await UpdateFunc(true, exitMsg);
+                if (!ksEnabled) NoticeManager.Instance.Enqueue(exitMsg);
             }
         }
         catch (Exception ex)

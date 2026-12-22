@@ -222,13 +222,25 @@ public class V2FluxItem
     public bool GlobalRulesDefaultSeeded { get; set; }
     public bool DoubleClickDefaultApplied { get; set; }
     public bool ThemeDefaultApplied { get; set; }
-    public bool KillSwitchEnabled { get; set; } = true;
+    public bool KillSwitchEnabled { get; set; }
     public bool TunOnly { get; set; } = true;
     public DateTime? KillSwitchPausedUntil { get; set; }
-    public bool KillSwitchHard { get; set; }
+    // Legacy migration field from pre-0.1.5 Soft/Hard split (null after normalization).
+    public bool? KillSwitchHard { get; set; }
     public bool HardKillSwitchIntroShown { get; set; }
     public bool OnboardingShown { get; set; }
     public bool ConfirmTunDisable { get; set; } = true;
+
+    public bool NormalizeKillSwitch()
+    {
+        if (KillSwitchHard.HasValue)
+        {
+            KillSwitchEnabled = KillSwitchEnabled && KillSwitchHard.Value;
+            KillSwitchHard = null;
+            return true;
+        }
+        return false;
+    }
 }
 
 public class SystemProxyItem

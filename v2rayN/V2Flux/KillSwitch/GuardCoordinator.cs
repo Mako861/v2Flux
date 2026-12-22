@@ -33,7 +33,14 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
     public string? Status => _status;
     public bool Enabled
     {
-        get { lock (_stateLock) return Settings.KillSwitchEnabled; }
+        get
+        {
+            lock (_stateLock)
+            {
+                Settings.NormalizeKillSwitch();
+                return Settings.KillSwitchEnabled;
+            }
+        }
     }
 
     private long? CaptureArmRevision()
@@ -69,24 +76,21 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
                 {
                     _keepOnStop = platform.IsArmed;
                     notice = _keepOnStop
-                        ? "Hard Kill Switch: сеть заблокирована до снятия блокировки."
-                        : $"Hard Kill Switch не смог включиться: {_status ?? "неизвестная ошибка"}.";
+                        ? "Kill Switch: сеть заблокирована до снятия блокировки."
+                        : $"Kill Switch не смог включиться: {_status ?? "неизвестная ошибка"}.";
                 }
             }
 
             if (decision == GuardDecision.Disabled)
             {
-                // Tell the user only when a hard guard was actually expected or
-                // left armed. In normal soft mode ("Hard" off) a core failure
-                // must not claim that a disabled Hard Kill Switch was turned off.
+                // Tell the user only when Kill Switch was actually armed.
                 var wasArmed = platform.IsArmed;
-                var hardWasConfigured = Settings.KillSwitchHard;
                 var result = await DisarmEgressGuardUnderGateAsync(onlyIfArmed: true);
                 if (result.Success)
                 {
-                    if (wasArmed || hardWasConfigured)
+                    if (wasArmed)
                     {
-                        notice = "Hard Kill Switch выключен в настройках.";
+                        notice = "Kill Switch выключен в настройках.";
                     }
                 }
                 else
@@ -109,7 +113,7 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
     {
         if (!HardGuardEnabled())
         {
-            return new RetResult(true, "Hard Kill Switch выключен.", null);
+            return new RetResult(true, "Kill Switch выключен.", null);
         }
         var armRevision = CaptureArmRevision();
         await _gate.WaitAsync();
@@ -123,7 +127,7 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
                 // explicit user action; the transition proceeds without a
                 // transition guard.
                 return new RetResult(true, decision == GuardDecision.Disabled
-                    ? "Hard Kill Switch выключен."
+                    ? "Kill Switch выключен."
                     : "Снятие Kill Switch уже выполняется.", null);
             }
             if (!platform.IsArmed)
@@ -138,7 +142,7 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
             }
             return platform.IsArmed
                 ? new RetResult(true, _status ?? "armed", null)
-                : new RetResult(false, _status ?? "не удалось взвести Hard Kill Switch", null);
+                : new RetResult(false, _status ?? "не удалось взвести Kill Switch", null);
         }
         finally
         {
@@ -170,7 +174,7 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
 
             _cleanupPending = hadStaleRules || platform.IsArmed;
             _status = result.Ok ? "guard recovery: still armed" : $"guard recovery: {result.Message}";
-            Logging.SaveLog($"v2Flux hard kill switch: {_status}");
+            Logging.SaveLog($"v2Flux kill switch: {_status}");
             if (hadStaleRules)
             {
                 notice =
@@ -183,7 +187,7 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
         {
             _cleanupPending = true;
             _status = $"guard recovery: {ex.GetType().Name}";
-            Logging.SaveLog($"v2Flux hard kill switch: {_status}");
+            Logging.SaveLog($"v2Flux kill switch: {_status}");
             notice =
                 "Не удалось проверить остатки правил Kill Switch. Если сеть не работает, запустите v2Flux "
                 + "от администратора/root и нажмите «Снять Kill Switch» в настройках.";
@@ -200,7 +204,8 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
     private bool HardGuardEnabled()
     {
         var settings = Settings;
-        return settings.KillSwitchEnabled && settings.KillSwitchHard;
+        settings.NormalizeKillSwitch();
+        return settings.KillSwitchEnabled;
     }
 
     // Called with StateLock held. Config is the source of truth because the
@@ -232,7 +237,7 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
         {
             _status = $"guard error: {ex.GetType().Name}";
         }
-        Logging.SaveLog($"v2Flux hard kill switch: {_status}");
+        Logging.SaveLog($"v2Flux kill switch: {_status}");
     }
 
     public Task OnCoreStartedAsync() => ClearEgressGuardAsync(keepAfterCrash: false);
@@ -328,12 +333,12 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
             _status = $"guard disarm: {ex.GetType().Name}";
         }
         _cleanupPending = true;
-        Logging.SaveLog($"v2Flux hard kill switch: {_status}");
+        Logging.SaveLog($"v2Flux kill switch: {_status}");
         return new RetResult(false, _status, null);
     }
 
     private static string DisarmFailure(RetResult result)
-        => $"Не удалось снять Hard Kill Switch: {result.Msg}. Сеть может оставаться заблокированной.";
+        => $"Не удалось снять Kill Switch: {result.Msg}. Сеть может оставаться заблокированной.";
 
     private static string? ResolveMihomoPath()
     {
@@ -368,6 +373,7 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
             lock (_stateLock)
             {
                 var settings = Settings;
+                settings.KillSwitchHard = null;
                 settings.KillSwitchEnabled = true;
                 settings.KillSwitchPausedUntil = null;
             }

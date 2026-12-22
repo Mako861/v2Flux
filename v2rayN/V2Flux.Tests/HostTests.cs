@@ -335,12 +335,12 @@ public class HostTests
     }
 
     [Test]
-    public async Task V2FluxSettingsDefaultToSoftKillSwitchEnabled()
+    public async Task V2FluxSettingsDefaultToKillSwitchOff()
     {
         var item = new V2FluxItem();
-        await Assert.That(item.KillSwitchEnabled).IsTrue();
+        await Assert.That(item.KillSwitchEnabled).IsFalse();
         await Assert.That(item.TunOnly).IsTrue();
-        await Assert.That(item.KillSwitchHard).IsFalse();
+        await Assert.That(item.KillSwitchHard).IsNull();
     }
 
     [Test]
@@ -362,27 +362,24 @@ public class HostTests
     private const string UnexpectedExit = "unexpected-core-exit";
 
     [Test]
-    [Arguments(false, false)]
-    [Arguments(false, true)]
-    [Arguments(true, false)]
-    [Arguments(true, true)]
-    public Task CrashKeepsTheGuardOnStopOnlyWhenBothSettingsAreOn(bool enabled, bool hard)
+    [Arguments(false)]
+    [Arguments(true)]
+    public Task CrashKeepsTheGuardOnStopOnlyWhenEnabled(bool enabled)
         => WithTestGuardAsync(async (host, guard, settings) =>
         {
             settings.KillSwitchEnabled = enabled;
-            settings.KillSwitchHard = hard;
+            settings.KillSwitchHard = null;
             await host.OnCoreFailedAsync(UnexpectedExit);
             await host.OnCoreStoppedAsync();
-            await Assert.That(guard.ArmCalls).IsEqualTo(enabled && hard ? 1 : 0);
-            await Assert.That(guard.IsArmed).IsEqualTo(enabled && hard);
+            await Assert.That(guard.ArmCalls).IsEqualTo(enabled ? 1 : 0);
+            await Assert.That(guard.IsArmed).IsEqualTo(enabled);
 
-            // Even if settings were changed directly, a crash with both OFF
+            // Even if settings were changed directly, a crash with Kill Switch OFF
             // must remove the existing guard rather than keeping it on stop.
             settings.KillSwitchEnabled = false;
-            settings.KillSwitchHard = false;
             await host.OnCoreFailedAsync(UnexpectedExit);
             await Assert.That(guard.IsArmed).IsFalse();
-            await Assert.That(guard.DisarmCalls).IsEqualTo(enabled && hard ? 1 : 0);
+            await Assert.That(guard.DisarmCalls).IsEqualTo(enabled ? 1 : 0);
         });
 
     [Test]
@@ -445,9 +442,9 @@ public class HostTests
             var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             guard.BeforeArm = () => release.Task;
             var crash = host.OnCoreFailedAsync(UnexpectedExit);
-            // Mimic the dialog that writes the hard setting directly. It may
+            // Mimic the dialog that writes the Kill Switch setting directly. It may
             // see IsArmed == false until the platform arm operation completes.
-            settings.KillSwitchHard = false;
+            settings.KillSwitchEnabled = false;
             release.SetResult();
             await crash;
             await Assert.That(guard.ArmCalls).IsEqualTo(1);
@@ -466,7 +463,7 @@ public class HostTests
             var failure = await host.SetKillSwitchAsync(false);
             await Assert.That(failure.Success).IsFalse();
             await Assert.That(settings.KillSwitchEnabled).IsFalse();
-            var state = GuardSwitch.Read(host, true);
+            var state = GuardSwitch.Read(host);
             await Assert.That(state.On).IsTrue();
             await Assert.That(host.GuardCleanupPending).IsTrue();
 
@@ -475,7 +472,7 @@ public class HostTests
             await Assert.That(retry.Success).IsTrue();
             await Assert.That(guard.DisarmCalls).IsEqualTo(2);
             await Assert.That(host.GuardCleanupPending).IsFalse();
-            await Assert.That(GuardSwitch.Read(host, true).On).IsFalse();
+            await Assert.That(GuardSwitch.Read(host).On).IsFalse();
         });
 
     [Test]
@@ -617,7 +614,7 @@ public class HostTests
             await host.OnCoreStartedAsync(null);
             await Assert.That(guard.IsArmed).IsFalse();
 
-            // Soft mode never arms a transition guard.
+            // Disabled Kill Switch never arms a transition guard.
             settings.KillSwitchEnabled = false;
             var soft = await host.ArmTransitionGuardAsync();
             await Assert.That(soft.Success).IsTrue();
@@ -741,7 +738,7 @@ public class HostTests
     private static async Task WithTestGuardAsync(Func<V2FluxHostImpl, TestGuard, V2FluxItem, Task> test)
     {
         var oldConfig = ConfigState.Instance.Current;
-        var settings = new V2FluxItem { KillSwitchEnabled = true, KillSwitchHard = true };
+        var settings = new V2FluxItem { KillSwitchEnabled = true };
         var guard = new TestGuard();
         var host = new V2FluxHostImpl(new PlanStore(), guard, () => { }, () => Task.CompletedTask);
         try

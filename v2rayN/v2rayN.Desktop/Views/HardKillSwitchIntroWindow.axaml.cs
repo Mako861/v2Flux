@@ -31,7 +31,8 @@ public partial class HardKillSwitchIntroWindow : Window
         {
             var config = ConfigTextHandler.Config;
             config.V2FluxItem ??= new();
-            config.V2FluxItem.KillSwitchHard = enable;
+            config.V2FluxItem.KillSwitchHard = null;
+            config.V2FluxItem.KillSwitchEnabled = enable;
             config.V2FluxItem.HardKillSwitchIntroShown = true;
             await ConfigTextHandler.SaveConfig();
             if (!enable && V2FluxHost.Guard.IsHardKillSwitchArmed)
@@ -41,7 +42,7 @@ public partial class HardKillSwitchIntroWindow : Window
         }
         catch (Exception ex)
         {
-            NoticeManager.Instance.SendMessageEx($"Не удалось сохранить настройку Kill Switch: {ex.GetType().Name}. Будет использован soft-режим.");
+            NoticeManager.Instance.SendMessageEx($"Не удалось сохранить настройку Kill Switch: {ex.GetType().Name}.");
         }
         finally
         {

@@ -115,15 +115,15 @@ public class CoreHealthTests
     }
 
     [Test]
-    [Arguments("core-exit", "⚠️ Ядро остановилось")]
-    [Arguments("tun-lost", "⚠️ Адаптер TUN потерян")]
-    [Arguments("privileges-denied", "⚠️ Нужны права администратора")]
-    [Arguments("validation-failed", "⚠️ Не удалось применить изменения")]
-    public async Task PostCrashAndDisarmErrorsUseSpecificTitles(string error, string expectedTitle)
+    [Arguments("core-exit", ClientHealthState.Error, "⛔ Ошибка: ядро остановилось – трафик идёт DIRECT")]
+    [Arguments("tun-lost", ClientHealthState.Error, "⛔ Ошибка: TUN потерян – трафик идёт DIRECT")]
+    [Arguments("privileges-denied", ClientHealthState.Warning, "⚠️ Нужны права администратора")]
+    [Arguments("validation-failed", ClientHealthState.Warning, "⚠️ Не удалось применить изменения")]
+    public async Task PostCrashAndDisarmErrorsUseSpecificTitles(string error, ClientHealthState expectedState, string expectedTitle)
     {
         var snapshot = new ConnectionSnapshot { DesiredTun = true, HardGuardArmed = false, LastError = error }.WithStage(false);
         var status = CoreHealth.Evaluate(snapshot);
-        await Assert.That(status.State).IsEqualTo(ClientHealthState.Warning);
+        await Assert.That(status.State).IsEqualTo(expectedState);
         await Assert.That(status.Text).IsEqualTo(expectedTitle);
     }
 }

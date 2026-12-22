@@ -19,7 +19,7 @@ public partial class CoreManager
             if (!guard.Success)
             {
                 Logging.SaveLog($"{_tag}: transition aborted: {guard.Msg}");
-                await ReportLaunchErrorAsync($"Не удалось взвести Hard Kill Switch на время переключения TUN: {guard.Msg ?? "неизвестная ошибка"}. Прежний профиль оставлен работать, переключение отменено.");
+                await ReportLaunchErrorAsync($"Не удалось взвести Kill Switch на время переключения TUN: {guard.Msg ?? "неизвестная ошибка"}. Прежний профиль оставлен работать, переключение отменено.");
                 return false;
             }
         }

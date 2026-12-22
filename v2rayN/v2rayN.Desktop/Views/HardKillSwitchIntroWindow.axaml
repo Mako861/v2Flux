@@ -2,7 +2,7 @@
     x:Class="v2rayN.Desktop.Views.HardKillSwitchIntroWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="v2Flux — Hard Kill Switch"
+    Title="v2Flux – Kill Switch"
     Width="620"
     Height="480"
     MinWidth="560"
@@ -15,7 +15,7 @@
             Grid.Row="0"
             FontSize="20"
             FontWeight="SemiBold"
-            Text="Hard Kill Switch" />
+            Text="Kill Switch" />
         <ScrollViewer Grid.Row="1" Margin="0,10,0,10" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,20,8" Spacing="10">
                 <TextBlock
@@ -59,7 +59,7 @@
                     x:Name="chkEnableHard"
                     Margin="0,8,0,0"
                     IsChecked="True"
-                    Content="Включить Hard Kill Switch" />
+                    Content="Включить Kill Switch" />
             </StackPanel>
         </ScrollViewer>
         <StackPanel

@@ -42,8 +42,8 @@
   <data name="DiagSanitizedHeader" xml:space="preserve">
     <value>Файл очищен, проверьте перед отправкой. Сырые журналы приложения не включены.</value>
   </data>
-  <data name="KillSwitchHardArmed" xml:space="preserve">
-    <value>Kill Switch: ON (hard, блокирует)</value>
+  <data name="KillSwitchArmed" xml:space="preserve">
+    <value>Kill Switch: ON (блокирует)</value>
   </data>
   <data name="KillSwitchCleanupPending" xml:space="preserve">
     <value>Kill Switch: снятие не подтверждено</value>
@@ -51,11 +51,8 @@
   <data name="KillSwitchOff" xml:space="preserve">
     <value>Kill Switch: OFF</value>
   </data>
-  <data name="KillSwitchHardOn" xml:space="preserve">
-    <value>Kill Switch: ON (hard)</value>
-  </data>
-  <data name="KillSwitchSoftOn" xml:space="preserve">
-    <value>Kill Switch: ON (soft)</value>
+  <data name="KillSwitchOn" xml:space="preserve">
+    <value>Kill Switch: ON</value>
   </data>
   <data name="TunBusyEnabling" xml:space="preserve">
     <value>Настраиваем TUN и запускаем VPN…</value>
