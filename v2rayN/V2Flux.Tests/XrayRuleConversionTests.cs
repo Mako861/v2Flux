@@ -634,6 +634,37 @@ public class XrayRuleConversionTests
             await Assert.That(exampleConverted.Report.Incomplete).IsFalse();
             await Assert.That(exampleConverted.Report.Skipped).IsEmpty();
             await Assert.That(exampleConverted.CatchAllPolicy).IsEqualTo(MihomoConfigGenerator.ProxyName);
+            var exampleYaml = MihomoConfigGenerator.Generate(new(Plan(), exampleConverted));
+            var expectedRulePrefixes = new[]
+            {
+                "DOMAIN,",
+                "DOMAIN-SUFFIX,",
+                "DOMAIN-KEYWORD,",
+                "DOMAIN-REGEX,",
+                "GEOSITE,",
+                "IP-CIDR,",
+                "IP-CIDR6,",
+                "GEOIP,",
+                "SRC-IP-CIDR,",
+                "SRC-GEOIP,",
+                "DST-PORT,",
+                "SRC-PORT,",
+                "NETWORK,",
+                "PROCESS-NAME,",
+                "PROCESS-NAME-WILDCARD,",
+                "PROCESS-NAME-REGEX,",
+                "PROCESS-PATH,",
+                "PROCESS-PATH-WILDCARD,",
+                "PROCESS-PATH-REGEX,",
+                "NOT,((",
+                "AND,((",
+                "OR,((",
+                "MATCH,",
+            };
+            foreach (var prefix in expectedRulePrefixes)
+            {
+                await Assert.That(exampleYaml).Contains(prefix);
+            }
         }
 
         Skip.When(!File.Exists(mihomo), "Mihomo binary is not installed.");
