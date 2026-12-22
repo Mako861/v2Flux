@@ -212,6 +212,7 @@ public class SubscriptionHandler
             && string.Equals(current.ConvertTarget, expected.ConvertTarget, StringComparison.Ordinal)
             && string.Equals(current.PreResolver, expected.PreResolver, StringComparison.Ordinal)
             && current.PreSocksPort == expected.PreSocksPort
+            && current.IsV2FluxManaged == expected.IsV2FluxManaged
             && current.CustomCoreType == expected.CustomCoreType
             && string.Equals(current.PrevProfile, expected.PrevProfile, StringComparison.Ordinal)
             && string.Equals(current.NextProfile, expected.NextProfile, StringComparison.Ordinal);

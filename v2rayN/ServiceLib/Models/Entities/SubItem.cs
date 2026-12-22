@@ -35,6 +35,8 @@ public class SubItem
 
     public int? PreSocksPort { get; set; }
 
+    public bool IsV2FluxManaged { get; set; }
+
     public string? Memo { get; set; }
 
     public ECoreType? CustomCoreType { get; set; }

@@ -143,4 +143,54 @@ public class ProfileOrderCompatibilityTests
         var result = await handler.UpdateProcess(["nonexistent-sub"], cts.Token);
         await result.Should().BeFalse();
     }
+
+    [Test]
+    public async Task MigrateV2FluxManagedFlagIsIdempotentAndPreservesNormalPorts()
+    {
+        TestDatabase.Initialize();
+        var db = SQLiteHelper.Instance;
+        var prefix = Guid.NewGuid().ToString("N");
+        var legacySub = new SubItem { Id = prefix + "-sub-legacy", PreSocksPort = V2FluxConstants.PreSocksSentinel, IsV2FluxManaged = false };
+        var normalSub = new SubItem { Id = prefix + "-sub-normal", PreSocksPort = 10808, IsV2FluxManaged = false };
+        var legacyProfile = new ProfileItem { IndexId = prefix + "-prof-legacy", Subid = legacySub.Id, PreSocksPort = V2FluxConstants.PreSocksSentinel, IsV2FluxManaged = false };
+        var normalProfile = new ProfileItem { IndexId = prefix + "-prof-normal", Subid = normalSub.Id, PreSocksPort = 10808, IsV2FluxManaged = false };
+        try
+        {
+            await db.InsertAsync(legacySub);
+            await db.InsertAsync(normalSub);
+            await db.InsertAsync(legacyProfile);
+            await db.InsertAsync(normalProfile);
+
+            db.MigrateV2FluxManagedFlag();
+            db.MigrateV2FluxManagedFlag();
+
+            var migratedSub = (await ConfigDbQuery.GetSubItem(legacySub.Id))!;
+            var keptSub = (await ConfigDbQuery.GetSubItem(normalSub.Id))!;
+            var migratedProfile = (await ConfigDbQuery.GetProfileItem(legacyProfile.IndexId))!;
+            var keptProfile = (await ConfigDbQuery.GetProfileItem(normalProfile.IndexId))!;
+
+            await migratedSub.IsV2FluxManaged.Should().BeTrue();
+            await migratedSub.PreSocksPort.Should().BeNull();
+            await ManagedProfilePolicy.IsManagedSubscription(migratedSub).Should().BeTrue();
+
+            await keptSub.IsV2FluxManaged.Should().BeFalse();
+            await (keptSub.PreSocksPort == 10808).Should().BeTrue();
+            await ManagedProfilePolicy.IsManagedSubscription(keptSub).Should().BeFalse();
+
+            await migratedProfile.IsV2FluxManaged.Should().BeTrue();
+            await migratedProfile.PreSocksPort.Should().BeNull();
+            await ManagedProfilePolicy.IsManagedProfile(migratedProfile).Should().BeTrue();
+
+            await keptProfile.IsV2FluxManaged.Should().BeFalse();
+            await (keptProfile.PreSocksPort == 10808).Should().BeTrue();
+            await ManagedProfilePolicy.IsManagedProfile(keptProfile).Should().BeFalse();
+        }
+        finally
+        {
+            await db.DeleteAsync(legacyProfile);
+            await db.DeleteAsync(normalProfile);
+            await db.DeleteAsync(legacySub);
+            await db.DeleteAsync(normalSub);
+        }
+    }
 }

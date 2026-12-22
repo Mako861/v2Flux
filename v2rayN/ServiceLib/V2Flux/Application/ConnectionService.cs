@@ -23,6 +23,7 @@ public sealed class ConnectionService(
     private readonly Func<IV2FluxHost> _getHost = getHost ?? (() => V2FluxHost.Current);
     private readonly Func<Task<int>> _saveConfig = saveConfig ?? ConfigTextHandler.SaveConfig;
     public bool IsManagedCoreRunning => manager.IsManagedCoreRunning;
+    public Task InitAsync(Config config, Func<bool, string, Task> updateFunc) => manager.Init(config, updateFunc);
     internal Task<bool> StopCoreAsync() => manager.StopAndConfirmAsync();
     internal IObservable<RxVoid> Changed => manager.RuntimeChanged.AsObservable();
     internal AvailabilityHistory Availability { get; } = new();

@@ -161,6 +161,7 @@ public class ProfileItem
     public string Subid { get; set; }
     public bool IsSub { get; set; } = true;
     public int? PreSocksPort { get; set; }
+    public bool IsV2FluxManaged { get; set; }
     public bool DisplayLog { get; set; } = true;
     public string Remarks { get; set; }
     public string Address { get; set; }

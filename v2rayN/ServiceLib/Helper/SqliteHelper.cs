@@ -25,6 +25,15 @@ public sealed class SQLiteHelper
 
     internal Task RunInTransactionAsync(Action<SQLiteConnection> action) => _dbAsync.RunInTransactionAsync(action);
 
+    public void MigrateV2FluxManagedFlag()
+    {
+        _db.RunInTransaction(() =>
+        {
+            _db.Execute("UPDATE SubItem SET IsV2FluxManaged = 1, PreSocksPort = NULL WHERE PreSocksPort = ?", ServiceLib.V2Flux.V2FluxConstants.PreSocksSentinel);
+            _db.Execute("UPDATE ProfileItem SET IsV2FluxManaged = 1, PreSocksPort = NULL WHERE PreSocksPort = ?", ServiceLib.V2Flux.V2FluxConstants.PreSocksSentinel);
+        });
+    }
+
     public async Task<int> InsertAllAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(IEnumerable<T> models)
     {
         var count = 0;

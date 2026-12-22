@@ -34,7 +34,7 @@ internal static class ManagedSubscriptionImport
                 profile.ConfigVersion = 4;
                 profile.Subid = subscription.Id;
                 profile.IsSub = true;
-                profile.PreSocksPort = V2FluxConstants.PreSocksSentinel;
+                profile.IsV2FluxManaged = true;
                 var path = Path.GetFullPath(Utils.GetConfigPath(fileName));
                 await using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {

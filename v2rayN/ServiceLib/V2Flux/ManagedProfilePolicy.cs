@@ -8,8 +8,8 @@ namespace ServiceLib.V2Flux;
 public static class ManagedProfilePolicy
 {
     public static bool IsManagedProfile(ProfileItem? profile)
-        => profile?.PreSocksPort == V2FluxConstants.PreSocksSentinel;
+        => profile is { IsV2FluxManaged: true } || profile?.PreSocksPort == V2FluxConstants.PreSocksSentinel;
 
     public static bool IsManagedSubscription(SubItem? subscription)
-        => subscription?.PreSocksPort == V2FluxConstants.PreSocksSentinel;
+        => subscription is { IsV2FluxManaged: true } || subscription?.PreSocksPort == V2FluxConstants.PreSocksSentinel;
 }

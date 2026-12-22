@@ -172,13 +172,18 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
         {
             case "v2Flux":
                 SelectedSource.UserAgent = V2FluxConstants.UserAgentV2Flux;
-                SelectedSource.PreSocksPort = V2FluxConstants.PreSocksSentinel;
+                SelectedSource.IsV2FluxManaged = true;
+                if (SelectedSource.PreSocksPort == V2FluxConstants.PreSocksSentinel)
+                {
+                    SelectedSource.PreSocksPort = null;
+                }
                 SelectedSource.CustomCoreType = ECoreType.Xray;
                 break;
             case "Свой":
                 // Custom mode: keep the fields the user filled in, but do not
-                // leave the managed sentinel that would force v2Flux behavior.
-                if (ManagedProfilePolicy.IsManagedSubscription(SelectedSource))
+                // leave the managed flag or sentinel that would force v2Flux behavior.
+                SelectedSource.IsV2FluxManaged = false;
+                if (SelectedSource.PreSocksPort == V2FluxConstants.PreSocksSentinel)
                 {
                     SelectedSource.PreSocksPort = 0;
                 }
@@ -191,6 +196,7 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
                 break;
             default:
                 SelectedSource.UserAgent = V2FluxConstants.UserAgentV2RayN;
+                SelectedSource.IsV2FluxManaged = false;
                 SelectedSource.PreSocksPort = 0;
                 SelectedSource.CustomCoreType = null;
                 break;

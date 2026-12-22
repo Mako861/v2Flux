@@ -420,6 +420,7 @@ public static class ConfigDbHandler
             item.CoreType = profileItem.CoreType;
             item.DisplayLog = profileItem.DisplayLog;
             item.PreSocksPort = profileItem.PreSocksPort;
+            item.IsV2FluxManaged = profileItem.IsV2FluxManaged;
 
             item.ProtoExtra = profileItem.ProtoExtra;
         }
@@ -1616,6 +1617,7 @@ public static class ConfigDbHandler
         profileItem.Subid = subid;
         profileItem.IsSub = isSub;
         profileItem.PreSocksPort = subItem?.PreSocksPort;
+        profileItem.IsV2FluxManaged = subItem?.IsV2FluxManaged == true;
 
         return await AddCustomServer(profileItem, true) == 0 ? 1 : -1;
     }
@@ -1667,6 +1669,7 @@ public static class ConfigDbHandler
             if (it.ConfigType == EConfigType.Custom)
             {
                 it.PreSocksPort = subItem?.PreSocksPort;
+                it.IsV2FluxManaged = subItem?.IsV2FluxManaged == true;
                 if (await AddCustomServer(it, true) == 0)
                 {
                     count++;
@@ -1703,6 +1706,7 @@ public static class ConfigDbHandler
             Subid = subid,
             IsSub = isSub,
             PreSocksPort = subItem.PreSocksPort,
+            IsV2FluxManaged = subItem.IsV2FluxManaged,
         };
 
         return await AddCustomServer(profileItem, true) == 0 ? 1 : -1;
@@ -2070,7 +2074,7 @@ public static class ConfigDbHandler
         {
             subItem.UserAgent = V2FluxConstants.UserAgentV2Flux;
             subItem.CustomCoreType = ECoreType.Xray;
-            subItem.PreSocksPort = V2FluxConstants.PreSocksSentinel;
+            subItem.IsV2FluxManaged = true;
         }
         else if (subscriptionMode == SubscriptionMode.V2RayN)
         {
@@ -2131,6 +2135,7 @@ public static class ConfigDbHandler
             item.PrevProfile = subItem.PrevProfile;
             item.NextProfile = subItem.NextProfile;
             item.PreSocksPort = subItem.PreSocksPort;
+            item.IsV2FluxManaged = subItem.IsV2FluxManaged;
             item.Memo = subItem.Memo;
             item.CustomCoreType = subItem.CustomCoreType;
             item.PreResolver = subItem.PreResolver;

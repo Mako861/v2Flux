@@ -195,7 +195,7 @@ public class ConfigHandlerCustomSubscriptionTests
             Remarks = "managed",
             Url = "https://example.test/",
             CustomCoreType = ECoreType.Xray,
-            PreSocksPort = V2FluxConstants.PreSocksSentinel,
+            IsV2FluxManaged = true,
         };
         var existing = CoreConfigTestFactory.CreateVmessNode(ECoreType.Xray, $"profile-{Guid.NewGuid():N}", "existing");
         existing.Subid = subscription.Id;

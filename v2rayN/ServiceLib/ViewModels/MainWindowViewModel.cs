@@ -335,7 +335,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         await ConfigDbHandler.InitBuiltinDNS();
         await ConfigDbHandler.InitBuiltinFullConfigTemplate();
         await ProfileExManager.Instance.Init();
-        await CoreManager.Instance.Init(_config, UpdateHandler);
+        await ConnectionService.Instance.InitAsync(_config, UpdateHandler);
         await CertPemManager.Instance.Init(_config);
         TaskManager.Instance.RegUpdateTask(_config, UpdateTaskHandler);
 
