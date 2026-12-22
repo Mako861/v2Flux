@@ -28,7 +28,7 @@ TARGETS = {
     "linux-x64": ("v2Flux-linux-64.zip", "linux", "x64", "v2Flux-linux-64"),
     "linux-arm64": ("v2Flux-linux-arm64.zip", "linux", "arm64", "v2Flux-linux-arm64"),
 }
-VERSION_RE = re.compile(r"[0-9]+(?:\.[0-9]+){3}")
+VERSION_RE = re.compile(r"[0-9]+(?:\.[0-9]+){2,3}")
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 
@@ -76,8 +76,12 @@ def validate_handoff(dist):
         raise ReleaseError(f"Unexpected product or update channel in {MANIFEST}")
     version = manifest.get("version")
     if not isinstance(version, str) or not VERSION_RE.fullmatch(version):
-        raise ReleaseError(f"Expected a four-part version in {MANIFEST}")
-    if manifest.get("tag") != f"v{version}":
+        raise ReleaseError(f"Expected a three- or four-part version in {MANIFEST}")
+    tag = manifest.get("tag")
+    bridge = version == "0.1.0" and tag == "v8.0.5.14"
+    if version.count(".") == 2 and manifest.get("displayVersion") != version:
+        raise ReleaseError("Product and display versions must match")
+    if not bridge and tag != f"v{version}":
         raise ReleaseError(f"Release tag must equal v{version}")
     if manifest.get("dirty") is not False:
         raise ReleaseError(f"{MANIFEST} must explicitly report dirty=false")
@@ -121,7 +125,7 @@ def validate_handoff(dist):
         if not zipfile.is_zipfile(path):
             raise ReleaseError(f"Not a ZIP archive: {name}")
         names.append(name)
-    return version, commit, names
+    return version, tag, commit, names
 
 
 def run_gh(args, dist, capture=False, executable="gh"):
@@ -411,8 +415,7 @@ def choose_backend(dist):
 
 
 def publish(dist, dry_run=False, expect_tag=None, verify_release=False, repair=False):
-    version, commit, names = validate_handoff(dist)
-    tag = f"v{version}"
+    version, tag, commit, names = validate_handoff(dist)
     if expect_tag is not None and tag != expect_tag:
         raise ReleaseError(f"Requested tag {expect_tag!r} does not match artifact tag {tag}")
     if dry_run:

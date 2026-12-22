@@ -252,10 +252,11 @@ public static class ConfigDbHandler
         }
 
         ProfileExManager.Instance.SetSort(lstProfile[index], sort);
-        return await Task.FromResult(0);
+        await ProfileExManager.Instance.SaveTo();
+        return 0;
     }
 
-    public static Task<int> MoveServersTo(
+    public static async Task<int> MoveServersTo(
         IReadOnlyList<string> orderedProfileIds,
         IReadOnlyList<int> sourceIndices,
         int insertIndex)
@@ -268,7 +269,7 @@ public static class ConfigDbHandler
             insertIndex < 0 ||
             insertIndex > orderedProfileIds.Count)
         {
-            return Task.FromResult(-1);
+            return -1;
         }
 
         var movingIndices = sourceIndices
@@ -280,7 +281,7 @@ public static class ConfigDbHandler
             movingIndices.Any(index =>
                 index < 0 || index >= orderedProfileIds.Count))
         {
-            return Task.FromResult(-1);
+            return -1;
         }
 
         var movingIndexSet = movingIndices.ToHashSet();
@@ -295,14 +296,14 @@ public static class ConfigDbHandler
 
         if (insertIndex > remainingIds.Count)
         {
-            return Task.FromResult(-1);
+            return -1;
         }
 
         remainingIds.InsertRange(insertIndex, movingIds);
 
         if (remainingIds.Count != orderedProfileIds.Count)
         {
-            return Task.FromResult(-1);
+            return -1;
         }
 
         for (var index = 0; index < remainingIds.Count; index++)
@@ -312,7 +313,8 @@ public static class ConfigDbHandler
                 (index + 1) * 10);
         }
 
-        return Task.FromResult(0);
+        await ProfileExManager.Instance.SaveTo();
+        return 0;
     }
 
     /// <summary>
@@ -799,6 +801,14 @@ public static class ConfigDbHandler
         {
             return -1;
         }
+        Enum.TryParse(colName, true, out EServerColName name);
+        var sorted = await SortProfilesAsync(lstModel, name, asc);
+        await ProfileOrder.SaveAsync(sorted, name);
+        return 0;
+    }
+
+    internal static async Task<List<ProfileItemModel>> SortProfilesAsync(List<ProfileItemModel> lstModel, EServerColName name, bool asc)
+    {
         var lstServerStat = (CurrentConfig.GuiItem.EnableStatistics ? StatisticsManager.Instance.ServerStat : null) ?? [];
         var lstProfileExs = await ProfileExManager.Instance.GetProfileExs();
         var lstProfile = (from t in lstModel
@@ -811,6 +821,7 @@ public static class ConfigDbHandler
                               IndexId = t.IndexId,
                               ConfigType = t.ConfigType,
                               Remarks = t.Remarks,
+                              SubRemarks = t.SubRemarks,
                               Address = t.Address,
                               Port = t.Port,
                               //Security = t.Security,
@@ -826,8 +837,6 @@ public static class ConfigDbHandler
                               TotalUp = (t22?.TotalUp ?? 0).ToString("D16"),
                           }).ToList();
 
-        Enum.TryParse(colName, true, out EServerColName name);
-
         if (asc)
         {
             lstProfile = name switch
@@ -841,7 +850,7 @@ public static class ConfigDbHandler
                 EServerColName.DelayVal => lstProfile.OrderBy(t => t.Delay).ToList(),
                 EServerColName.SpeedVal => lstProfile.OrderBy(t => t.Speed).ToList(),
                 EServerColName.IpInfo => lstProfile.OrderBy(t => t.IpInfo).ToList(),
-                EServerColName.SubRemarks => lstProfile.OrderBy(t => t.Subid).ToList(),
+                EServerColName.SubRemarks => lstProfile.OrderBy(t => t.SubRemarks).ToList(),
                 EServerColName.TodayDown => lstProfile.OrderBy(t => t.TodayDown).ToList(),
                 EServerColName.TodayUp => lstProfile.OrderBy(t => t.TodayUp).ToList(),
                 EServerColName.TotalDown => lstProfile.OrderBy(t => t.TotalDown).ToList(),
@@ -862,7 +871,7 @@ public static class ConfigDbHandler
                 EServerColName.DelayVal => lstProfile.OrderByDescending(t => t.Delay).ToList(),
                 EServerColName.SpeedVal => lstProfile.OrderByDescending(t => t.Speed).ToList(),
                 EServerColName.IpInfo => lstProfile.OrderByDescending(t => t.IpInfo).ToList(),
-                EServerColName.SubRemarks => lstProfile.OrderByDescending(t => t.Subid).ToList(),
+                EServerColName.SubRemarks => lstProfile.OrderByDescending(t => t.SubRemarks).ToList(),
                 EServerColName.TodayDown => lstProfile.OrderByDescending(t => t.TodayDown).ToList(),
                 EServerColName.TodayUp => lstProfile.OrderByDescending(t => t.TodayUp).ToList(),
                 EServerColName.TotalDown => lstProfile.OrderByDescending(t => t.TotalDown).ToList(),
@@ -871,35 +880,7 @@ public static class ConfigDbHandler
             };
         }
 
-        for (var i = 0; i < lstProfile.Count; i++)
-        {
-            ProfileExManager.Instance.SetSort(lstProfile[i].IndexId, (i + 1) * 10);
-        }
-        switch (name)
-        {
-            case EServerColName.DelayVal:
-                {
-                    var maxSort = lstProfile.Max(t => t.Sort) + 10;
-                    foreach (var item in lstProfile.Where(item => item.Delay <= 0))
-                    {
-                        ProfileExManager.Instance.SetSort(item.IndexId, maxSort);
-                    }
-
-                    break;
-                }
-            case EServerColName.SpeedVal:
-                {
-                    var maxSort = lstProfile.Max(t => t.Sort) + 10;
-                    foreach (var item in lstProfile.Where(item => item.Speed <= 0))
-                    {
-                        ProfileExManager.Instance.SetSort(item.IndexId, maxSort);
-                    }
-
-                    break;
-                }
-        }
-
-        return 0;
+        return lstProfile;
     }
 
     /// <summary>
@@ -1038,19 +1019,15 @@ public static class ConfigDbHandler
             profileItem.Network = Global.DefaultNetwork;
         }
 
-        var maxSort = -1;
-        if (profileItem.IndexId.IsNullOrEmpty())
+        var newId = profileItem.IndexId.IsNullOrEmpty();
+        if (newId)
         {
             profileItem.IndexId = Utils.GetGuid(false);
-            maxSort = ProfileExManager.Instance.GetMaxSort();
         }
-        if (!toFile && maxSort < 0)
+        // v2Flux: avoid a database lookup per new profile during bulk imports.
+        if (newId || (!toFile && ProfileExManager.Instance.GetSort(profileItem.IndexId) == 0))
         {
-            maxSort = ProfileExManager.Instance.GetMaxSort();
-        }
-        if (maxSort > 0)
-        {
-            ProfileExManager.Instance.SetSort(profileItem.IndexId, maxSort + 1);
+            ProfileExManager.Instance.SetSort(profileItem.IndexId, ProfileExManager.Instance.GetMaxSort() + 1);
         }
 
         if (toFile)
@@ -1648,7 +1625,7 @@ public static class ConfigDbHandler
         bool isSub,
         SubItem subItem)
     {
-        if (subItem.PreSocksPort == V2FluxConstants.PreSocksSentinel)
+        if (ManagedProfilePolicy.IsManagedSubscription(subItem))
         {
             return -1; // Managed refresh has its own exclusive, transactional import path.
         }
@@ -1911,10 +1888,10 @@ public static class ConfigDbHandler
         if (isSub && subid.IsNotEmpty())
         {
             var subItem = await ConfigDbQuery.GetSubItem(subid);
-            if (subItem?.PreSocksPort == V2FluxConstants.PreSocksSentinel)
+            if (ManagedProfilePolicy.IsManagedSubscription(subItem))
             {
                 // A managed subscription must never fall back to URI/base64 or raw custom import.
-                return await ReplaceManagedSubscription(strData, subItem);
+                return await ManagedSubscriptionImport.ReplaceAsync(strData, subItem);
             }
 
             lstOriSub = await ConfigDbQuery.ProfileItems(subid);
@@ -1935,7 +1912,7 @@ public static class ConfigDbHandler
             }
             if (urls.Count > 0)
             {
-                var chosen = await V2FluxHost.Current.AskSubscriptionModeAsync(urls);
+                var chosen = await V2FluxHost.Ui.AskSubscriptionModeAsync(urls);
                 if (chosen is null)
                 {
                     if (duplicateSubscription) NoticeManager.Instance.Enqueue(DuplicateSubscriptionMessage);
@@ -2038,127 +2015,6 @@ public static class ConfigDbHandler
             NoticeManager.Instance.Enqueue(DuplicateSubscriptionMessage);
         }
         return counter;
-    }
-
-    private static async Task<int> ReplaceManagedSubscription(string data, SubItem subscription)
-    {
-        if (subscription.CustomCoreType != ECoreType.Xray)
-        {
-            return -1;
-        }
-
-        List<ProfileItem> replacement = [];
-        List<ProfileItem> previous = [];
-        List<string> stagedPaths = [];
-        ProfileItem? active = null;
-        ProfileItem? activeReplacement = null;
-        var committed = false;
-        try
-        {
-            foreach (var json in V2rayFmt.ParseManagedSubscription(data))
-            {
-                var fileName = $"{Guid.NewGuid():D}.json";
-                var profile = V2rayFmt.CreateFullProfile(json, subscription.Remarks, fileName);
-                if (subscription.Filter.IsNotEmpty() && !Utils.IsRegexMatch(profile.Remarks, subscription.Filter))
-                {
-                    continue;
-                }
-
-                profile.ConfigVersion = 4;
-                profile.Subid = subscription.Id;
-                profile.IsSub = true;
-                profile.PreSocksPort = V2FluxConstants.PreSocksSentinel;
-                var path = Path.GetFullPath(Utils.GetConfigPath(fileName));
-                await using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                {
-                    stagedPaths.Add(path);
-                    await using var writer = new StreamWriter(stream);
-                    await writer.WriteAsync(json.ToJsonString());
-                }
-                replacement.Add(profile);
-            }
-            if (replacement.Count == 0)
-            {
-                return -1;
-            }
-
-            // All new files exist before rows can point to them. Until commit, no old rows or files change.
-            await SQLiteHelper.Instance.RunInTransactionAsync(db =>
-            {
-                previous = db.Table<ProfileItem>().Where(p => p.Subid == subscription.Id && p.IsSub).ToList();
-                active = previous.FirstOrDefault(p => p.IndexId == CurrentConfig.IndexId);
-                var available = previous.OrderByDescending(p => p.IndexId == active?.IndexId).ToList();
-                foreach (var profile in replacement)
-                {
-                    var match = available.FirstOrDefault(p => p.Remarks == profile.Remarks);
-                    // A fresh ID for the active node triggers the existing reload-on-selection-change path.
-                    profile.IndexId = match is null || match == active ? Utils.GetGuid(false) : match.IndexId;
-                    if (match is not null)
-                    {
-                        available.Remove(match);
-                        if (match == active)
-                        {
-                            activeReplacement = profile;
-                        }
-                    }
-                }
-                activeReplacement ??= replacement[0];
-                foreach (var profile in previous)
-                {
-                    db.Delete(profile);
-                }
-                foreach (var profile in replacement)
-                {
-                    db.Insert(profile, typeof(ProfileItem));
-                }
-            });
-            committed = true;
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog($"ManagedSubscriptionRefreshFailed: {ex.GetType().Name}");
-            return -1;
-        }
-        finally
-        {
-            if (!committed)
-            {
-                foreach (var path in stagedPaths)
-                {
-                    DeleteManagedConfigFile(path);
-                }
-            }
-        }
-
-        if (active is not null && CurrentConfig.IndexId == active.IndexId)
-        {
-            await ConfigTextHandler.SetDefaultServerIndex(activeReplacement!.IndexId);
-            await StatisticsManager.Instance.CloneServerStatItem(active.IndexId, activeReplacement.IndexId);
-        }
-
-        foreach (var profile in previous)
-        {
-            // Only delete app-owned generated JSON files, never a path supplied as a profile address.
-            if (profile.ConfigType == EConfigType.Custom && Path.GetExtension(profile.Address) == ".json"
-                && Guid.TryParseExact(Path.GetFileNameWithoutExtension(profile.Address), "D", out var fileId)
-                && profile.Address == $"{fileId:D}.json")
-            {
-                DeleteManagedConfigFile(Path.GetFullPath(Utils.GetConfigPath(profile.Address)));
-            }
-        }
-        return replacement.Count;
-    }
-
-    private static void DeleteManagedConfigFile(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog($"ManagedSubscriptionCleanupFailed: {ex.GetType().Name}");
-        }
     }
 
     private static List<string> ExtractSubscriptionUrls(string strData)
@@ -2320,11 +2176,11 @@ public static class ConfigDbHandler
         var customProfile = await SQLiteHelper.Instance.TableAsync<ProfileItem>().Where(t => t.Subid == subid && (t.ConfigType == EConfigType.Custom || t.ConfigType == EConfigType.Outbound)).ToListAsync();
         if (isSub)
         {
-            await SQLiteHelper.Instance.ExecuteAsync($"delete from ProfileItem where isSub = 1 and subid = '{subid}'");
+            await SQLiteHelper.Instance.ExecuteAsync("delete from ProfileItem where isSub = 1 and subid = ?", subid);
         }
         else
         {
-            await SQLiteHelper.Instance.ExecuteAsync($"delete from ProfileItem where subid = '{subid}'");
+            await SQLiteHelper.Instance.ExecuteAsync("delete from ProfileItem where subid = ?", subid);
         }
         foreach (var item in customProfile)
         {

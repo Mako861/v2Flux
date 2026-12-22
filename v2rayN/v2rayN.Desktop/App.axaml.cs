@@ -28,33 +28,8 @@ public partial class App : Application
             {
                 AppManager.Instance.InitComponents();
                 V2FluxTheme.Apply(ConfigTextHandler.Config.UiItem.CurrentTheme);
-                V2FluxHost.Current = new V2FluxHostImpl();
-                _ = V2FluxHost.Current.RecoverEgressGuardAsync();
-                V2FluxHostImpl.DialogHandler = async urls =>
-                {
-                    var viewModel = new SubscriptionModeViewModel(urls);
-                    var ok = await AppManager.Instance.WindowDialog.ShowDialogAsync(viewModel);
-                    return ok == true ? viewModel.SelectedMode : null;
-                };
-                V2FluxHostImpl.ErrorDialogHandler = async message =>
-                {
-                    // Critical failures may originate from a background load;
-                    // show the modal dialog on the UI thread and await its close.
-                    var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                    Dispatcher.UIThread.Post(async () =>
-                    {
-                        try
-                        {
-                            await UI.ShowInfo(message);
-                            tcs.TrySetResult();
-                        }
-                        catch (Exception ex)
-                        {
-                            tcs.TrySetException(ex);
-                        }
-                    });
-                    await tcs.Task;
-                };
+                V2FluxHost.Current = new V2FluxHostImpl(ui: new DesktopV2FluxUiHost());
+                _ = V2FluxHost.Guard.RecoverEgressGuardAsync();
                 DataContext = StatusBarViewModel.Instance;
             }
 
@@ -249,14 +224,44 @@ public partial class App : Application
 
     private async void MenuExit_Click(object? sender, EventArgs e)
     {
-        if (V2FluxHost.Current.IsHardKillSwitchArmed)
+        if (V2FluxHost.Guard.IsHardKillSwitchArmed)
         {
             NoticeManager.Instance.SendMessageEx("Kill Switch снимается. После закрытия v2Flux трафик пойдёт через сеть пользователя.");
-            await V2FluxHost.Current.OnAppClosingAsync();
+            await V2FluxHost.Guard.OnAppClosingAsync();
         }
         await AppManager.Instance.AppExitAsync(false);
         AppManager.Instance.Shutdown(true);
     }
 
     #endregion App Event
+
+    private sealed class DesktopV2FluxUiHost : IV2FluxUiHost
+    {
+        public async Task<SubscriptionMode?> AskSubscriptionModeAsync(IReadOnlyList<string> urls)
+        {
+            var viewModel = new SubscriptionModeViewModel(urls);
+            var ok = await AppManager.Instance.WindowDialog.ShowDialogAsync(viewModel);
+            return ok == true ? viewModel.SelectedMode : null;
+        }
+
+        public async Task ShowErrorAsync(string message)
+        {
+            // Critical failures may originate from a background load;
+            // show the modal dialog on the UI thread and await its close.
+            var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Dispatcher.UIThread.Post(async () =>
+            {
+                try
+                {
+                    await UI.ShowInfo(message);
+                    tcs.TrySetResult();
+                }
+                catch (Exception ex)
+                {
+                    tcs.TrySetException(ex);
+                }
+            });
+            await tcs.Task;
+        }
+    }
 }

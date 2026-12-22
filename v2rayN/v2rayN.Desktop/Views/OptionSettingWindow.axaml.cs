@@ -267,8 +267,8 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
 
     private void UpdateLoadedButtons()
     {
-        var mihomo = V2FluxHost.Current.GetLoadedMihomoConfig() is not null;
-        var xray = V2FluxHost.Current.GetLoadedXrayConfig() is not null;
+        var mihomo = V2FluxHost.ConfigView.GetLoadedMihomoConfig() is not null;
+        var xray = V2FluxHost.ConfigView.GetLoadedXrayConfig() is not null;
         btnShowLoadedMihomo.IsEnabled = mihomo;
         btnShowLoadedXray.IsEnabled = xray;
         if (!mihomo) ToolTip.SetTip(btnShowLoadedMihomo, "Доступно при запущенном managed-профиле (TUN/VPN).");

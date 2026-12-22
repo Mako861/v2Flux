@@ -424,15 +424,16 @@ public static class ConfigTextHandler
     /// <returns>The default profile item or null if none exists</returns>
     public static async Task<ProfileItem?> GetDefaultServer()
     {
-        var item = await ConfigDbQuery.GetProfileItem(Config.IndexId);
-        if (item is null)
-        {
-            var item2 = await SQLiteHelper.Instance.TableAsync<ProfileItem>().FirstOrDefaultAsync();
-            await SetDefaultServerIndex(item2?.IndexId);
-            return item2;
-        }
+        var config = Config;
+        var id = config.IndexId;
+        var item = await ConfigDbQuery.GetProfileItem(id);
+        if (item is not null) return item;
 
-        return item;
+        var fallback = await SQLiteHelper.Instance.TableAsync<ProfileItem>().FirstOrDefaultAsync();
+        // v2Flux: a later selection wins over an in-flight fallback lookup.
+        if (!ReferenceEquals(config, Config) || config.IndexId != id) return null;
+        await SetDefaultServerIndex(fallback?.IndexId);
+        return fallback;
     }
 
     #endregion DefaultServer

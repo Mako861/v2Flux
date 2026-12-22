@@ -120,9 +120,9 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
 
     public void RefreshEgressGuardStatus()
     {
-        EgressGuardStatus = V2FluxHost.Current.IsHardKillSwitchArmed
-            ? (V2FluxHost.Current.EgressGuardStatus ?? "Kill Switch: ON (hard)")
-            : (V2FluxHost.Current.EgressGuardStatus ?? "Kill Switch (hard) не активен");
+        EgressGuardStatus = V2FluxHost.Guard.IsHardKillSwitchArmed
+            ? (V2FluxHost.Guard.EgressGuardStatus ?? "Kill Switch: ON (hard)")
+            : (V2FluxHost.Guard.EgressGuardStatus ?? "Kill Switch (hard) не активен");
     }
 
     #endregion v2Flux
@@ -464,9 +464,9 @@ public partial class OptionSettingViewModel : MyReactiveObject, ICloseable
             // Statistics / realtime speed toggles take effect immediately.
             await StatisticsManager.Instance.Reconfigure(_config);
             AppManager.Instance.Reset();
-            if ((!KillSwitchHardEnabled || !KillSwitchEnabled) && V2FluxHost.Current.IsHardKillSwitchArmed)
+            if ((!KillSwitchHardEnabled || !KillSwitchEnabled) && V2FluxHost.Guard.IsHardKillSwitchArmed)
             {
-                var disarm = await V2FluxHost.Current.DisarmHardKillSwitchAsync();
+                var disarm = await V2FluxHost.Guard.DisarmHardKillSwitchAsync();
                 if (!disarm.Success)
                 {
                     NoticeManager.Instance.Enqueue($"Не удалось снять Kill Switch: {disarm.Msg}");

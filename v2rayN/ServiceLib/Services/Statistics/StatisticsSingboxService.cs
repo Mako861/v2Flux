@@ -18,7 +18,7 @@ public class StatisticsSingboxService
     {
         get
         {
-            if (V2FluxHost.Current.ClashControllerPort is int controllerPort and > 0)
+            if (V2FluxHost.Plan.ClashControllerPort is int controllerPort and > 0)
             {
                 return $"ws://{Global.Loopback}:{controllerPort}/traffic";
             }

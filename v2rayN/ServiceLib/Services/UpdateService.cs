@@ -114,7 +114,7 @@ public partial class UpdateService(DownloadService downloadService, Config confi
         return Utils.IsMacOS() ? GetGuiUpdateTarget(OSPlatform.OSX, architecture, false) : null;
     }
 
-    private static CoreInfo GetGuiCoreInfo() => CoreInfoManager.Instance.GetCoreInfo(ECoreType.v2rayN)!;
+    private static CoreInfo GetGuiCoreInfo() => V2FluxGuiUpdate.CreateCoreInfo();
 
     private static SemanticVersion GetInstalledGuiVersion() => SemanticVersion.ParseOrZero(Utils.GetVersionInfoFull());
 
@@ -280,6 +280,12 @@ public partial class UpdateService(DownloadService downloadService, Config confi
 
     public async Task CheckUpdateCore(ECoreType type, bool preRelease, CancellationToken cancellationToken = default)
     {
+        if (type == ECoreType.v2rayN)
+        {
+            await UpdateFunc(false, "Используйте обновление приложения v2Flux.");
+            return;
+        }
+
         var url = string.Empty;
         var fileName = string.Empty;
 
@@ -338,17 +344,13 @@ public partial class UpdateService(DownloadService downloadService, Config confi
 
     public async Task<UpdateResult> CheckHasUpdateOnly(ECoreType type, bool preRelease, CancellationToken cancellationToken = default)
     {
-        if (!CoreInfoManager.Instance.IsCheckUpdateSupported(type))
-        {
-            return new UpdateResult(false, ResUI.MsgNotSupport);
-        }
-
-        var checkPreRelease = CoreInfoManager.Instance.GetCheckPreRelease(type, preRelease);
         if (type == ECoreType.v2rayN)
         {
+            if (Utils.IsPackagedInstall())
+                return new UpdateResult(false, ResUI.MsgNotSupport);
             try
             {
-                var (status, _) = await FindGuiRelease(checkPreRelease, GetInstalledGuiVersion(), GetGuiUpdateTarget(), cancellationToken);
+                var (status, _) = await FindGuiRelease(preRelease, GetInstalledGuiVersion(), GetGuiUpdateTarget(), cancellationToken);
                 return status;
             }
             catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
@@ -362,13 +364,15 @@ public partial class UpdateService(DownloadService downloadService, Config confi
                 return new UpdateResult(false, WithManualUpdate($"Не удалось проверить обновление v2Flux: {ex.Message}", GetGuiCoreInfo().Url!));
             }
         }
-        return await CheckUpdateAsync(type, checkPreRelease, cancellationToken);
+        if (!CoreInfoManager.Instance.IsCheckUpdateSupported(type))
+            return new UpdateResult(false, ResUI.MsgNotSupport);
+        return await CheckUpdateAsync(type, CoreInfoManager.Instance.GetCheckPreRelease(type, preRelease), cancellationToken);
     }
 
     public async Task<List<string>> CheckHasUpdateOnlyAll(CancellationToken cancellationToken = default)
     {
         var msgs = new List<string>();
-        foreach (var type in CoreInfoManager.Instance.GetCheckUpdateCoreTypes())
+        foreach (var type in V2FluxGuiUpdate.GetUpdateTypes())
         {
             if (!(_config.CheckUpdateItem.SelectedCoreTypes?.Contains(type.ToString()) ?? true))
             {

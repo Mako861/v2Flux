@@ -4,31 +4,55 @@ using ServiceLib.Handler.Fmt;
 
 namespace ServiceLib.V2Flux;
 
-/// <summary>Negotiates each managed document independently without changing the saved subscription type or UA.</summary>
+/// <summary>Downloads each managed document using the selected subscription mode.</summary>
 internal static class ManagedSubscriptionDownload
 {
-    internal readonly record struct Result(string Content, bool UsedFallback);
+    internal readonly record struct Result(string Content, bool RequiresAdaptation);
 
-    internal static async Task<Result> Download(string url, bool managed, string userAgent,
-        Func<string, string, Task<string>> download)
+    internal static string UserAgent(SubItem item) => ManagedProfilePolicy.IsManagedSubscription(item)
+        ? V2FluxConstants.UserAgentV2Flux
+        : item.UserAgent.IsNullOrEmpty() ? V2FluxConstants.UserAgentV2RayN : item.UserAgent;
+
+    internal static DownloadService CreateClient(SubItem item, bool useProxy)
     {
-        var first = await download(url, managed ? V2FluxConstants.UserAgentV2Flux : userAgent);
-        if (!managed || string.IsNullOrWhiteSpace(first)) return new(first, false);
+        if (!HttpRequestHeadersHelper.TryParse(item.RequestHeaders, out var headers))
+            throw new FormatException(ResUI.SubRequestHeadersInvalid);
 
-        var configs = V2rayFmt.ParseManagedSubscription(first);
-        // A malformed response is an error, not evidence that the provider supports a different UA.
-        if (configs.Count == 0) return new(string.Empty, false);
-        if (configs.All(HasForkRules)) return new(first, false);
-
-        var fallback = await download(url, V2FluxConstants.UserAgentV2RayN);
-        return !string.IsNullOrWhiteSpace(fallback) && V2rayFmt.ParseManagedSubscription(fallback).Count > 0
-            ? new(fallback, true) : new(string.Empty, false);
+        if (ManagedProfilePolicy.IsManagedSubscription(item)) headers.Remove("User-Agent");
+        var handler = HttpClientHelper.Instance.CreateFallbackHandler(useProxy, new());
+        return new DownloadService
+        {
+            Handler = HttpRequestHeadersHelper.CreateHandler(handler, UserAgent(item), "*/*", headers),
+            DisposeHandler = true
+        };
     }
 
-    internal static void NotifyFallback(bool usedFallback, bool imported, Action<string> notify)
+    // Managed feeds are independent JSON documents. Never import a partial refresh.
+    internal static async Task<Result> DownloadAllAsync(SubItem item,
+        Func<string, CancellationToken, Task<string>> download, CancellationToken token)
     {
-        if (usedFallback && imported)
-            notify("Правила v2Flux не найдены. Подписка запрошена с UA v2RayN и будет адаптирована для v2Flux при запуске профиля.");
+        var extra = item.MoreUrl.TrimEx().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var combined = extra.Length == 0 ? null : new JsonArray();
+        var adapt = false;
+        foreach (var url in extra.Prepend(item.Url.TrimEx()))
+        {
+            token.ThrowIfCancellationRequested();
+            var content = await download(Utils.GetPunycode(url), token);
+            token.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(content)) return new(string.Empty, false);
+            var configs = V2rayFmt.ParseManagedSubscription(content);
+            if (configs.Count == 0) return new(string.Empty, false);
+            adapt |= !configs.All(HasForkRules);
+            if (combined is null) return new(content, adapt);
+            foreach (var config in configs) combined.Add(config.DeepClone());
+        }
+        return new(combined!.ToJsonString(), adapt);
+    }
+
+    internal static void NotifyAdaptation(bool requiresAdaptation, bool imported, Action<string> notify)
+    {
+        if (requiresAdaptation && imported)
+            notify("Получена конфигурация Xray без правил v2Flux. Она будет адаптирована для v2Flux при запуске профиля.");
     }
 
     private static bool HasForkRules(JsonObject config)

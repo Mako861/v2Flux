@@ -267,9 +267,10 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         }
         else
         {
-            if (e.Key == Key.F5)
+            if (e.Key == Key.F5 && ViewModel is { } viewModel)
             {
-                ViewModel?.Reload();
+                e.Handled = true;
+                await viewModel.Reload();
             }
         }
     }
@@ -622,9 +623,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
     {
         var arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
         var text = string.Join(Environment.NewLine,
-            $"{Global.DisplayName} {Utils.GetDisplayVersion()}",
-            $"База: v2RayN {V2FluxConstants.BaseVersion}",
-            $"Версия сборки: {Utils.GetVersionInfoFull()} ({arch})",
+            $"{Global.DisplayName} {Utils.GetDisplayVersion()} ({arch})",
+            $"Core: v2RayN {V2FluxConstants.CoreVersion} ({V2FluxConstants.CoreRevision[..8]})",
             $"Канал обновлений: {V2FluxConstants.UpdateRepository}",
             $"Репозиторий: {V2FluxConstants.RepositoryUrl}",
             "Лицензия: GPL-3.0");
@@ -699,7 +699,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         menuV2FluxDisarmKillSwitch.IsEnabled = false;
         try
         {
-            var result = await V2FluxHost.Current.DisarmHardKillSwitchAsync();
+            var result = await V2FluxHost.Guard.DisarmHardKillSwitchAsync();
             NoticeManager.Instance.Enqueue(result.Success
                 ? "Kill Switch снят или не был активен."
                 : $"Не удалось снять Kill Switch: {result.Msg}");

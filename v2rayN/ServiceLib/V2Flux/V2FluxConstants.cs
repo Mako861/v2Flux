@@ -10,8 +10,12 @@ public static class V2FluxConstants
     public const string RepositoryUrl = "https://github.com/Mako861/v2Flux";
     public const string UpstreamRepositoryUrl = "https://github.com/2dust/v2rayN";
     public const string UpdateRepository = "Mako861/v2Flux";
-    public const string BaseVersion = "8.0.5";
-    public const string DisplayVersion = BaseVersion + "-13";
+    public static string CoreVersion { get; } = ReadMetadata(nameof(CoreVersion));
+    public static string CoreRevision { get; } = ReadMetadata(nameof(CoreRevision));
+
+    private static string ReadMetadata(string key) => typeof(V2FluxConstants).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>().Single(attribute => attribute.Key == key).Value!;
+
     public const string UserAgentPrefix = "v2Flux/";
     public const string LegacyUserAgentPrefix = "v2rayN/";
 
@@ -40,8 +44,8 @@ public static class V2FluxConstants
     public const string ProtectOutboundTag = "v2fl-protect";
     public const string ProtectProxyName = "→ Xray";
 
-    public static string UserAgentV2Flux => $"{UserAgentPrefix}{DisplayVersion}";
-    public static string UserAgentV2RayN => $"{LegacyUserAgentPrefix}{BaseVersion}";
+    public static string UserAgentV2Flux => $"{UserAgentPrefix}{Utils.GetVersionInfo()}";
+    public static string UserAgentV2RayN => $"{LegacyUserAgentPrefix}{CoreVersion}";
 
     public static bool IsV2FluxUserAgent(string? userAgent)
         => userAgent?.StartsWith(UserAgentPrefix, StringComparison.OrdinalIgnoreCase) == true;

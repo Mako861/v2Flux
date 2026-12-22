@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using ServiceLib.V2Flux.Runtime;
 
 namespace ServiceLib.Services;
 
@@ -9,7 +9,6 @@ public class ProcessService : IDisposable
     private static readonly TimeSpan StopRetryWaitTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan DisposeFirstWaitTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan DisposeRetryWaitTimeout = TimeSpan.FromSeconds(1);
-    private const int RecentOutputLimit = 80;
 
     private readonly Process _process;
     private readonly Func<bool, string, Task>? _updateFunc;
@@ -20,16 +19,23 @@ public class ProcessService : IDisposable
     private string? _name;
     private bool _exitObserved;
     private bool _lastStopSucceeded;
-    private DataReceivedEventHandler? _outputHandler;
-    private DataReceivedEventHandler? _errorHandler;
-    private readonly ConcurrentQueue<string> _recentOutput = new();
+    private readonly object _exitGate = new();
+    private bool _exitNotificationQueued;
+    private readonly RecentCoreOutput _recentOutput = new();
     private int _exitCode = int.MinValue;
 
     public int Id => _pid >= 0 ? _pid : _process.Id;
     public IntPtr Handle => _process.Handle;
 
     /// <summary>Exit code captured when the process exited unexpectedly.</summary>
-    public int? ExitCode => _exitCode == int.MinValue ? null : _exitCode;
+    public int? ExitCode
+    {
+        get
+        {
+            var code = Volatile.Read(ref _exitCode);
+            return code == int.MinValue ? null : code;
+        }
+    }
 
     /// <summary>
     /// Last lines written by the core to stdout/stderr (bounded ring buffer).
@@ -38,8 +44,7 @@ public class ProcessService : IDisposable
     /// </summary>
     public string GetRecentOutput()
     {
-        var lines = _recentOutput.ToArray();
-        return lines.Length == 0 ? "(no output captured)" : string.Join(Environment.NewLine, lines);
+        return _recentOutput.GetOutput();
     }
 
     /// <summary>
@@ -120,18 +125,28 @@ public class ProcessService : IDisposable
 
     public async Task StartAsync(string pwd = null)
     {
-        _process.Start();
-        _pid = _process.Id;
-        TryCaptureProcessName();
-
-        if (_process.StartInfo.RedirectStandardOutput)
+        await _stopGate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            _process.BeginOutputReadLine();
-            _process.BeginErrorReadLine();
+            _process.Start();
+            _pid = _process.Id;
+            TryCaptureProcessName();
+
+            if (_process.StartInfo.RedirectStandardOutput)
+            {
+                _process.BeginOutputReadLine();
+                _process.BeginErrorReadLine();
+            }
+        }
+        finally
+        {
+            _stopGate.Release();
         }
 
         if (_process.StartInfo.RedirectStandardInput)
         {
+            // Don't hold the stop gate while writing to a pipe that the
+            // child may never read.
             await Task.Delay(10);
             await _process.StandardInput.WriteLineAsync(pwd);
         }
@@ -205,7 +220,7 @@ public class ProcessService : IDisposable
             catch (Exception ex)
             {
                 Logging.SaveLog($"{_tag}: error while stopping process {pid} ({name})", ex);
-                await NotifyFailureAsync(ex).ConfigureAwait(false);
+                _ = Task.Run(() => NotifyFailureAsync(ex));
                 Volatile.Write(ref _exitObserved, SafeHasExited());
                 Volatile.Write(ref _lastStopSucceeded, false);
                 return false;
@@ -243,11 +258,25 @@ public class ProcessService : IDisposable
             Logging.SaveLog($"{_tag}: Kill(entireProcessTree) failed for process {pid} ({name}): {ex.GetType().Name}: {ex.Message}");
         }
 
+        if (SafeHasExited())
+        {
+            return;
+        }
+
         try
         {
-            // Kill(true) throws when at least one descendant could not be
-            // terminated; the root itself may still be alive, so fall back to
-            // killing the root. Any failure is logged above.
+            // Retry tree termination before falling back to the root, while
+            // descendants can still be located through their parent.
+            _process.Kill(entireProcessTree: true);
+            return;
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog($"{_tag}: retry of Kill(entireProcessTree) failed for process {pid} ({name}): {ex.GetType().Name}: {ex.Message}");
+        }
+
+        try
+        {
             _process.Kill();
         }
         catch (Exception ex)
@@ -390,6 +419,11 @@ public class ProcessService : IDisposable
 
     private void DisposeProcessObject()
     {
+        if (_pid >= 0 && SafeHasExited())
+        {
+            ObserveExit();
+        }
+
         if (Interlocked.Exchange(ref _processDisposed, 1) != 0)
         {
             return;
@@ -411,47 +445,60 @@ public class ProcessService : IDisposable
         {
             if (e.Data.IsNotEmpty())
             {
-                _recentOutput.Enqueue(e.Data);
-                while (_recentOutput.Count > RecentOutputLimit && _recentOutput.TryDequeue(out _))
-                {
-                }
+                _recentOutput.Add(e.Data);
                 _ = _updateFunc?.Invoke(false, e.Data + Environment.NewLine);
             }
         }
 
-        _outputHandler = dataHandler;
-        _errorHandler = dataHandler;
         _process.OutputDataReceived += dataHandler;
         _process.ErrorDataReceived += dataHandler;
     }
 
-    private void OnProcessExited(object? sender, EventArgs e)
-    {
-        Volatile.Write(ref _exitObserved, true);
-        try
-        {
-            _exitCode = _process.ExitCode;
-        }
-        catch
-        {
-            // Handle may already be released; the exit is still observed.
-        }
-        try
-        {
-            if (_outputHandler is not null) _process.OutputDataReceived -= _outputHandler;
-            if (_errorHandler is not null) _process.ErrorDataReceived -= _errorHandler;
-        }
-        catch
-        {
-        }
+    private void OnProcessExited(object? sender, EventArgs e) => ObserveExit();
 
-        try
+    private void ObserveExit()
+    {
+        lock (_exitGate)
         {
-            Exited?.Invoke(this);
-        }
-        catch
-        {
-            // Never let a subscriber break process cleanup.
+            if (_exitNotificationQueued)
+            {
+                return;
+            }
+
+            _exitNotificationQueued = true;
+            Volatile.Write(ref _exitObserved, true);
+            try
+            {
+                Volatile.Write(ref _exitCode, _process.ExitCode);
+            }
+            catch
+            {
+                // A failed exit-code query does not invalidate the exit.
+            }
+
+            var handlers = Exited;
+            if (handlers is null)
+            {
+                return;
+            }
+
+            // Process.HasExited and WaitForExit may raise Exited synchronously
+            // while a caller holds the stop gate. Subscribers can stop/dispose
+            // us in response, so invoke them independently of that gate.
+            _ = Task.Run(() =>
+            {
+                foreach (Action<ProcessService> handler in handlers.GetInvocationList())
+                {
+                    try
+                    {
+                        handler(this);
+                    }
+                    catch
+                    {
+                        // One subscriber must not suppress the others.
+                    }
+                }
+            });
         }
     }
 
@@ -472,7 +519,7 @@ public class ProcessService : IDisposable
                     return;
                 }
 
-                if (Volatile.Read(ref _processDisposed) == 0)
+                if (_pid >= 0 && Volatile.Read(ref _processDisposed) == 0)
                 {
                     if (SafeHasExited())
                     {

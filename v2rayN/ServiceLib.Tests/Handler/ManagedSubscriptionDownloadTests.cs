@@ -14,77 +14,115 @@ public class ManagedSubscriptionDownloadTests
         foreach (var payload in new[] { Marked, Regex })
         {
             var agents = new List<string>();
-            var result = await ManagedSubscriptionDownload.Download("https://example.test/", true, "ignored", (url, agent) =>
+            var result = await Fetch((url, agent) =>
             {
                 agents.Add(agent);
                 return Task.FromResult(payload);
             });
             await result.Content.Should().BeEqualTo(payload);
-            await result.UsedFallback.Should().BeFalse();
+            await result.RequiresAdaptation.Should().BeFalse();
             await agents.Count.Should().BeEqualTo(1);
             await agents[0].Should().BeEqualTo(V2FluxConstants.UserAgentV2Flux);
         }
     }
 
     [Test]
-    public async Task OrdinaryConfigRetriesAndNotifiesOnceAfterImport()
+    public async Task OrdinaryConfigUsesOneRequestAndNotifiesOnceAfterImport()
     {
         var agents = new List<string>();
-        var result = await ManagedSubscriptionDownload.Download("https://example.test/", true, "ignored", (url, agent) =>
+        var result = await Fetch((url, agent) =>
         {
             agents.Add(agent);
             return Task.FromResult(Ordinary);
         });
         var messages = new List<string>();
-        ManagedSubscriptionDownload.NotifyFallback(result.UsedFallback, true, messages.Add);
+        ManagedSubscriptionDownload.NotifyAdaptation(result.RequiresAdaptation, true, messages.Add);
         await result.Content.Should().BeEqualTo(Ordinary);
-        await result.UsedFallback.Should().BeTrue();
-        await agents.Count.Should().BeEqualTo(2);
+        await result.RequiresAdaptation.Should().BeTrue();
+        await agents.Count.Should().BeEqualTo(1);
         await agents[0].Should().BeEqualTo(V2FluxConstants.UserAgentV2Flux);
-        await agents[1].Should().BeEqualTo(V2FluxConstants.UserAgentV2RayN);
         await messages.Count.Should().BeEqualTo(1);
-        await messages[0].Should().Contain("v2RayN");
+        await messages[0].Should().Contain("адаптирована");
+        messages.Clear();
+        ManagedSubscriptionDownload.NotifyAdaptation(result.RequiresAdaptation, false, messages.Add);
+        await messages.Count.Should().BeEqualTo(0);
     }
 
     [Test]
-    public async Task RepeatAndNetworkErrorsArePredictable()
+    public async Task MixedOrdinaryAndForkConfigsArePreservedWithoutAnotherRequest()
+    {
+        var payload = $"[{Marked},{Ordinary}]";
+        var agents = new List<string>();
+        var result = await Fetch((url, agent) =>
+        {
+            agents.Add(agent);
+            return Task.FromResult(payload);
+        });
+        await result.Content.Should().BeEqualTo(payload);
+        await result.RequiresAdaptation.Should().BeTrue();
+        await agents.Count.Should().BeEqualTo(1);
+        await agents[0].Should().BeEqualTo(V2FluxConstants.UserAgentV2Flux);
+    }
+
+    [Test]
+    public async Task IndependentUpdatesUseOnlyTheSelectedAgent()
     {
         var agents = new List<string>();
         Task<string> Download(string url, string agent) { agents.Add(agent); return Task.FromResult(Ordinary); }
-        var one = await ManagedSubscriptionDownload.Download("https://example.test/", true, "unchanged", Download);
-        var two = await ManagedSubscriptionDownload.Download("https://example.test/", true, "unchanged", Download);
-        await one.UsedFallback.Should().BeTrue();
-        await two.UsedFallback.Should().BeTrue();
-        await agents.Count.Should().BeEqualTo(4);
-        await agents[2].Should().BeEqualTo(V2FluxConstants.UserAgentV2Flux);
-        var failed = await ManagedSubscriptionDownload.Download("https://example.test/", true, "unchanged", (url, agent) =>
-            Task.FromResult(agent == V2FluxConstants.UserAgentV2Flux ? Ordinary : ""));
-        var messages = new List<string>();
-        ManagedSubscriptionDownload.NotifyFallback(failed.UsedFallback, false, messages.Add);
-        await failed.Content.Should().BeEqualTo("");
-        await messages.Count.Should().BeEqualTo(0);
-        agents.Clear();
-        var firstFailure = await ManagedSubscriptionDownload.Download("https://example.test/", true, "unchanged", (url, agent) =>
-        {
-            agents.Add(agent);
-            return Task.FromResult("");
-        });
-        await firstFailure.Content.Should().BeEqualTo("");
-        await agents.Count.Should().BeEqualTo(1);
+        var one = await Fetch(Download);
+        var two = await Fetch(Download);
+        await one.RequiresAdaptation.Should().BeTrue();
+        await two.RequiresAdaptation.Should().BeTrue();
+        await agents.Count.Should().BeEqualTo(2);
+        await agents[0].Should().BeEqualTo(V2FluxConstants.UserAgentV2Flux);
+        await agents[1].Should().BeEqualTo(V2FluxConstants.UserAgentV2Flux);
     }
 
     [Test]
-    public async Task NormalSubscriptionKeepsItsAgentAndNeverNegotiates()
+    public async Task InvalidManagedResponseDoesNotRetryWithAnotherAgent()
     {
-        var agents = new List<string>();
-        var result = await ManagedSubscriptionDownload.Download("https://example.test/", false, "custom-agent", (url, agent) =>
+        foreach (var payload in new[] { "", "   ", "{invalid", "[]", "[" + Ordinary + ",{}]" })
         {
-            agents.Add(agent);
-            return Task.FromResult(Ordinary);
-        });
-        await result.Content.Should().BeEqualTo(Ordinary);
-        await result.UsedFallback.Should().BeFalse();
-        await agents.Count.Should().BeEqualTo(1);
-        await agents[0].Should().BeEqualTo("custom-agent");
+            var agents = new List<string>();
+            var failed = await Fetch((url, agent) =>
+            {
+                agents.Add(agent);
+                return Task.FromResult(payload);
+            });
+            var messages = new List<string>();
+            ManagedSubscriptionDownload.NotifyAdaptation(failed.RequiresAdaptation, false, messages.Add);
+            await failed.Content.Should().BeEqualTo("");
+            await failed.RequiresAdaptation.Should().BeFalse();
+            await messages.Count.Should().BeEqualTo(0);
+            await agents.Count.Should().BeEqualTo(1);
+            await agents[0].Should().BeEqualTo(V2FluxConstants.UserAgentV2Flux);
+        }
+    }
+
+    [Test]
+    public async Task NormalSubscriptionKeepsItsAgent()
+    {
+        var item = new SubItem { UserAgent = "custom-agent" };
+        await ManagedSubscriptionDownload.UserAgent(item).Should().BeEqualTo("custom-agent");
+    }
+
+    [Test]
+    public async Task AdditionalDocumentsAreCombinedOnlyWhenAllAreValid()
+    {
+        var item = new SubItem { Url = "https://one.test", MoreUrl = "https://two.test" };
+        var result = await ManagedSubscriptionDownload.DownloadAllAsync(item,
+            (url, _) => Task.FromResult(url.Contains("one.test") ? Marked : Ordinary), default);
+        await result.RequiresAdaptation.Should().BeTrue();
+        await System.Text.Json.Nodes.JsonNode.Parse(result.Content)!.AsArray().Count.Should().BeEqualTo(2);
+        var invalid = await ManagedSubscriptionDownload.DownloadAllAsync(item,
+            (url, _) => Task.FromResult(url.Contains("one.test") ? Marked : "[]"), default);
+        await invalid.Content.Should().BeEqualTo(string.Empty);
+    }
+
+    private static Task<ManagedSubscriptionDownload.Result> Fetch(Func<string, string, Task<string>> download)
+    {
+        var item = new SubItem { Url = "https://example.test/", PreSocksPort = V2FluxConstants.PreSocksSentinel };
+        return ManagedSubscriptionDownload.DownloadAllAsync(item,
+            (url, _) => download(url, ManagedSubscriptionDownload.UserAgent(item)), default);
     }
 }

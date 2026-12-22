@@ -121,6 +121,22 @@ public class UserRulesDocumentTests
 
         await Assert.That(entries[0].Rule!.Policy).IsEqualTo("PROXY");
         await Assert.That(entries[1].Rule!.Policy).IsEqualTo("REJECT");
-        await Assert.That(UserRulesDocument.Serialize(entries)).Contains("DOMAIN,blocked.example,REJECT");
+        var serialized = UserRulesDocument.Serialize(entries);
+        await Assert.That(serialized).Contains("DOMAIN,blocked.example,REJECT");
+        await Assert.That(serialized).Contains("DOMAIN,example.com,PROXY");
+        await Assert.That(serialized).DoesNotContain(Proxy);
+        var runtime = UserRuleTextParser.Parse(serialized, MihomoConfigGenerator.ProxyName);
+        await Assert.That(runtime[0].Policy).IsEqualTo(Proxy);
+        await Assert.That(runtime[1].Policy).IsEqualTo("REJECT");
+        await Assert.That(runtime[2].Policy).IsEqualTo(Proxy);
+
+        // The serializer also handles rules supplied as objects by callers,
+        // even if the policy was previously stored with the runtime alias.
+        var imported = new UserRuleEntry
+        {
+            Kind = UserRuleEntryKind.DisabledRule,
+            Rule = new UserRule("DOMAIN", "disabled.example", "xray", Enabled: false)
+        };
+        await Assert.That(UserRulesDocument.Serialize([imported])).Contains("DOMAIN,disabled.example,PROXY");
     }
 }

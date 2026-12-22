@@ -182,7 +182,7 @@ public partial class ClashProxiesViewModel : MyReactiveObject
         try
         {
             var profile = await ConfigTextHandler.GetDefaultServer();
-            var show = profile?.PreSocksPort != V2FluxConstants.PreSocksSentinel;
+            var show = !ManagedProfilePolicy.IsManagedProfile(profile);
             RxSchedulers.MainThreadScheduler.Schedule(() => BlShowRuleMode = show);
         }
         catch (Exception ex)

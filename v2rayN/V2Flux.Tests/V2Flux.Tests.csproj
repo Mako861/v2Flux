@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\V2Flux\V2Flux.csproj" />
+    <ProjectReference Include="..\AmazTool\AmazTool.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="TUnit.Assertions.Should" />

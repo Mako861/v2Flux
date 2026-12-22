@@ -14,7 +14,7 @@ namespace V2Flux.Tests;
 
 public class GuiUpdateTests
 {
-    private const string Tag = "v8.0.5.5";
+    private const string Tag = "v0.1.1";
     private const string Api = $"https://api.github.com/repos/{V2FluxConstants.UpdateRepository}/releases";
     private const string Page = $"https://github.com/{V2FluxConstants.UpdateRepository}/releases/tag/{Tag}";
     private const string DesktopX64 = "v2Flux-windows-64-desktop.zip";
@@ -23,6 +23,16 @@ public class GuiUpdateTests
     private static readonly UpdateService.GuiUpdateTarget Target = new("win-x64", DesktopX64);
     private static readonly byte[] Zip = CreateZip();
     private static readonly string Sha256 = Convert.ToHexString(SHA256.HashData(Zip));
+
+    [Test]
+    public async Task GuiReleaseSourceDoesNotUseStockArchiveTemplates()
+    {
+        var info = V2FluxGuiUpdate.CreateCoreInfo();
+        await Assert.That(info.ReleaseApiUrl).IsEqualTo(Api);
+        await Assert.That(info.Url).IsEqualTo($"https://github.com/{V2FluxConstants.UpdateRepository}/releases");
+        await Assert.That(string.IsNullOrEmpty(info.DownloadUrlWin64)).IsTrue();
+        await Assert.That(string.IsNullOrEmpty(info.GitInfoRefsUrl)).IsTrue();
+    }
 
     [Test]
     [Arguments("WINDOWS", Architecture.X64, true, "win-x64", DesktopX64)]
@@ -37,6 +47,15 @@ public class GuiUpdateTests
         var target = UpdateService.GetGuiUpdateTarget(OSPlatform.Create(os), arch, desktop);
         await Assert.That(target?.Rid).IsEqualTo(expectedRid);
         await Assert.That(target?.Name).IsEqualTo(expectedName);
+    }
+
+    [Test]
+    public async Task LegacyLatestCannotDowngradeNewClient()
+    {
+        using var fixture = await Fixture.Create();
+        fixture.MapLegacyRelease(Asset(DesktopX64, ZipUrl, "sha256:" + Sha256));
+        await Assert.That(await fixture.Run()).IsNull();
+        await Assert.That(fixture.Requests.Single()).IsEqualTo(Api + "/latest");
     }
 
     [Test]
@@ -209,12 +228,15 @@ public class GuiUpdateTests
             return new Fixture();
         }
 
+        public void MapLegacyRelease(params object[] assets) =>
+            MapJson(Api + "/latest", new { tag_name = "v8.0.5.14", html_url = Page, assets });
+
         public void MapRelease(params object[] assets) => MapJson(Api + "/latest", new { tag_name = Tag, html_url = Page, assets });
 
         public void MapPrereleases(params object[] assets) => MapJson(Api, new[]
         {
             new { tag_name = "v9.0.0", html_url = Page, draft = true, prerelease = false, assets = Array.Empty<object>() },
-            new { tag_name = "v8.0.5.4", html_url = Page, draft = false, prerelease = false, assets = Array.Empty<object>() },
+            new { tag_name = "v8.0.5.14", html_url = Page, draft = false, prerelease = false, assets = Array.Empty<object>() },
             new { tag_name = Tag + "-rc.1", html_url = Page, draft = false, prerelease = true, assets },
         });
 
@@ -239,7 +261,7 @@ public class GuiUpdateTests
                 Messages.Add(message);
                 return Task.CompletedTask;
             });
-            return await updater.CheckUpdateGuiN(preRelease, new SemanticVersion("8.0.5.4"), Target, () => Path, cancellationToken);
+            return await updater.CheckUpdateGuiN(preRelease, new SemanticVersion("0.1.0"), Target, () => Path, cancellationToken);
         }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

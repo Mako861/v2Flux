@@ -9,7 +9,7 @@ public sealed class ClashApiManager
     public static ClashApiManager Instance => instance.Value;
 
     private static string ApiUrl
-        => $"{Global.HttpProtocol}{Global.Loopback}:{V2FluxHost.Current.ClashControllerPort ?? AppManager.Instance.StatePort2}";
+        => $"{Global.HttpProtocol}{Global.Loopback}:{V2FluxHost.Plan.ClashControllerPort ?? AppManager.Instance.StatePort2}";
 
     private static string? _controllerSecret;
     private const int MaxControllerErrorBodyLength = 240;
@@ -330,7 +330,7 @@ public sealed class ClashApiManager
     public Task<RetResult> ReloadConfig(string payload, bool force = true)
         => ReloadConfigAtAsync(ApiUrl, _controllerSecret, payload, force);
 
-    internal static async Task<RetResult> ReloadConfigAtAsync(string apiUrl, string? controllerSecret, string payload, bool force = true)
+    public static async Task<RetResult> ReloadConfigAtAsync(string apiUrl, string? controllerSecret, string payload, bool force = true)
     {
         try
         {

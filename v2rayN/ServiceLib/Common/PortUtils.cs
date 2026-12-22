@@ -170,6 +170,40 @@ public static class PortUtils
         return FallbackPort;
     }
 
+    /// <summary>Checks actual IPv4 loopback bindability for both TCP and UDP.</summary>
+    public static bool CanBindLoopbackPort(int port)
+    {
+        if (!IsValidPort(port) || IsPortInUse(port)) return false;
+        try
+        {
+            using var tcp = new TcpListener(IPAddress.Loopback, port);
+            using var udp = new UdpClient();
+            // Windows can reject a bind even when the port tables contain no
+            // listener (for example an excluded port range).
+            tcp.Start();
+            udp.Client.Bind(new IPEndPoint(IPAddress.Loopback, port));
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Allocates a bindable loopback port without reusing reserved runtime ports.</summary>
+    public static int GetFreeLoopbackPort(int preferredPort, IReadOnlySet<int> excludedPorts)
+    {
+        bool IsAvailable(int port) => !excludedPorts.Contains(port) && CanBindLoopbackPort(port);
+        if (IsAvailable(preferredPort)) return preferredPort;
+
+        for (var attempt = 0; attempt < 32; attempt++)
+        {
+            var candidate = AllocateEphemeralTcpPort();
+            if (IsAvailable(candidate)) return candidate;
+        }
+        throw new InvalidOperationException("Unable to allocate a free v2Flux loopback port.");
+    }
+
     private static int AllocateEphemeralTcpPort()
     {
         TcpListener? listener = null;

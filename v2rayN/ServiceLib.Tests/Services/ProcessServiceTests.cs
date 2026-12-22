@@ -96,6 +96,28 @@ public class ProcessServiceTests
     }
 
     [Test]
+    public async Task StopAsync_NotifiesEverySubscriberOnce_AndAllowsReentrantDispose()
+    {
+        RequireUnixShell();
+        using var service = CreateService(SleepBinary, "30");
+        var notifications = 0;
+        var completed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.Exited += _ => throw new InvalidOperationException("Test subscriber failure");
+        service.Exited += source =>
+        {
+            Interlocked.Increment(ref notifications);
+            source.Dispose();
+            completed.TrySetResult(source.ExitCode is not null);
+        };
+
+        await service.StartAsync();
+        await (await service.StopAsync()).Should().BeTrue();
+        await (await completed.Task.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+        await (await service.StopAsync()).Should().BeTrue();
+        await Assert.That(Volatile.Read(ref notifications)).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task StopAsync_KillsDescendantProcesses_NotOnlyTheRoot()
     {
         RequireUnixShell();

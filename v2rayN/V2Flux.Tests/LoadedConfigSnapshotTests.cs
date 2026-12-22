@@ -3,12 +3,18 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
 using ServiceLib.Enums;
+using ServiceLib.Handler;
 using ServiceLib.Handler.Data;
+using ServiceLib.Helper;
+using ServiceLib.Common;
+using ServiceLib.Services;
 using ServiceLib.Manager;
 using ServiceLib.Models.Configs;
 using ServiceLib.Models.CoreConfigs;
 using ServiceLib.Models.Entities;
 using ServiceLib.V2Flux;
+using ServiceLib.V2Flux.Runtime;
+using ServiceLib.V2Flux.Application;
 using V2Flux.Integration;
 
 namespace V2Flux.Tests;
@@ -34,6 +40,24 @@ public class LoadedConfigSnapshotTests
        {"type":"field","ruleTag":"final","network":"tcp,udp","outboundTag":"direct"}
      ]}}
 """;
+
+    [Test]
+    public async Task LiveRuleCheckRejectsStaleDisabledAndMisplacedRules()
+    {
+        var check = new MihomoRuleCheck(3, 1, [new("DOMAIN", "new.test", "DIRECT")]);
+        bool Matches(string json)
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            return check.Matches(doc.RootElement);
+        }
+        const string rule = """{"type":"Domain","payload":"new.test","proxy":"DIRECT","extra":{"disabled":false}}""";
+        var current = "[{}," + rule + ",{}]";
+        await Assert.That(Matches(current)).IsTrue();
+        await Assert.That(Matches(current.Replace("new.test", "old.test"))).IsFalse();
+        await Assert.That(Matches(current.Replace("false", "true"))).IsFalse();
+        await Assert.That(Matches(current.Replace("DIRECT", "REJECT"))).IsFalse();
+        await Assert.That(Matches("[" + rule + ",{}]")).IsFalse();
+    }
 
     [Test]
     public async Task LoadedSnapshotsShowConvertedRulesAndMaskSecrets()
@@ -134,6 +158,22 @@ public class LoadedConfigSnapshotTests
                 var body = await reader.ReadToEndAsync();
                 http.Response.StatusCode = 204;
                 http.Response.Close();
+
+                var readback = await listener.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                var yaml = JsonNode.Parse(body)!["payload"]!.GetValue<string>();
+                var rules = yaml.ReplaceLineEndings("\n").Split("\nrules:\n")[1].Split('\n')
+                    .Where(line => line.StartsWith("  - "))
+                    .Select(line =>
+                    {
+                        var parts = line.Trim()[3..^1].Split(',');
+                        return new { type = parts[0].Replace("-", ""), payload = parts[1], proxy = parts[^1] };
+                    });
+                var response = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { rules });
+                readback.Response.ContentLength64 = response.Length;
+                await readback.Response.OutputStream.WriteAsync(response);
+                readback.Response.Close();
+                await Assert.That(readback.Request.HttpMethod).IsEqualTo("GET");
+                await Assert.That(readback.Request.RawUrl).IsEqualTo("/rules");
                 return body;
             });
             var v2fl = new V2FluxItem { TunOnly = false, UserRulesText = "DOMAIN,before-reload.test,DIRECT" };
@@ -299,6 +339,112 @@ public class LoadedConfigSnapshotTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task SwitchingProfilesPublishesOnlyIfStillCurrentAfterControllerPut(bool cancelAfterPut)
+    {
+        var oldConfig = ConfigState.Instance.Current;
+        var oldHost = V2FluxHost.Current;
+        var directory = Path.Combine(Path.GetTempPath(), $"v2flux-profile-switch-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var store = new PlanStore();
+        var host = new V2FluxHostImpl(store);
+        using var listener = new HttpListener();
+        try
+        {
+            var controllerPort = FreePort();
+            listener.Prefixes.Add($"http://127.0.0.1:{controllerPort}/");
+            listener.Start();
+            var settings = new V2FluxItem { TunOnly = false, RoutingMode = "rule" };
+            ConfigState.Instance.SetCurrent(new Config { V2FluxItem = settings });
+            V2FluxHost.Current = host;
+            var config = TestConfig();
+            config.V2FluxItem = settings;
+            config.Inbound = [new InItem { Protocol = nameof(EInboundProtocol.socks), LocalPort = controllerPort - (int)EInboundProtocol.api2 }];
+
+            async Task<(CoreConfigContext Context, PlanState State)> PrepareAsync(string id, string server, string domain)
+            {
+                var source = Path.Combine(directory, id + ".json");
+                await File.WriteAllTextAsync(source, $$$"""
+                {"outbounds":[{"tag":"proxy","protocol":"socks","settings":{"servers":[{"address":"{{{server}}}","port":1080}]}},{"tag":"direct","protocol":"freedom"}],"routing":{"rules":[{"type":"field","domain":["full:{{{domain}}}"],"outboundTag":"direct"}]}}
+                """);
+                var node = new ProfileItem { IndexId = id, Remarks = id, PreSocksPort = V2FluxConstants.PreSocksSentinel, ConfigType = EConfigType.Custom, Address = source };
+                var pre = host.CreateTunPreCore(node, config)!;
+                await Assert.That(host.GenerateAdaptedXrayConfig(node, string.Empty).Success).IsTrue();
+                var context = new CoreConfigContext { Node = pre, RunCoreType = ECoreType.mihomo, AppConfig = config };
+                await Assert.That(host.GenerateMihomoConfig(context, string.Empty).Success).IsTrue();
+                await Assert.That(store.TryGet(pre.IndexId, out var state)).IsTrue();
+                return (context, state);
+            }
+
+            var first = await PrepareAsync("first-profile", "first-server.test", "first-rule.test");
+            await host.OnCoreStartedAsync(first.Context);
+            var second = await PrepareAsync("second-profile", "second-server.test", "second-rule.test");
+            await Assert.That(host.IsRunningTunCompatible(second.Context)).IsTrue();
+            await Assert.That(host.IsCandidateRedundant(second.Context.Node)).IsFalse();
+            await Assert.That(second.State.ControllerPort).IsEqualTo(first.State.ControllerPort);
+            await Assert.That(second.State.ControllerSecret).IsEqualTo(first.State.ControllerSecret);
+            await Assert.That(second.State.TunFingerprint).IsEqualTo(first.State.TunFingerprint);
+            await Assert.That(second.State.AdaptedXrayJson!).Contains("second-server.test").And.DoesNotContain("first-server.test");
+            await Assert.That(host.GetLoadedMihomoConfig()!.Content).Contains("DOMAIN,first-rule.test,DIRECT");
+            await Assert.That(host.GetLoadedXrayConfig()!.ProfileName).IsEqualTo("first-profile");
+
+            var receive = Task.Run(async () =>
+            {
+                var request = await listener.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                using var reader = new StreamReader(request.Request.InputStream, Encoding.UTF8);
+                var payload = JsonNode.Parse(await reader.ReadToEndAsync())!["payload"]!.GetValue<string>();
+                var authorization = request.Request.Headers["Authorization"];
+                var path = request.Request.Url!.AbsolutePath;
+                request.Response.StatusCode = 204;
+                request.Response.Close();
+                return (payload, authorization, path);
+            });
+
+            // The same controller endpoint and candidate YAML used by CoreManager's hot-switch.
+            var lifecycle = new CoreLifecycle();
+            using var load = await lifecycle.BeginLoadAsync(0);
+            var rules = new MihomoConfigSwitch(host.GetRunningMihomoYaml()!, yaml => ClashApiManager.Instance.ReloadConfig(yaml));
+            var applied = await rules.ApplyAsync(second.State.GeneratedMihomoYaml!);
+            await Assert.That(applied.Success).IsTrue().Because(applied.Msg ?? "controller rejected profile");
+            var command = await receive;
+            await Assert.That(command.path).IsEqualTo("/configs");
+            await Assert.That(command.authorization).IsEqualTo("Bearer " + first.State.ControllerSecret);
+            await Assert.That(command.payload).Contains("DOMAIN,second-rule.test,DIRECT").And.DoesNotContain("DOMAIN,first-rule.test,DIRECT");
+            await Assert.That(command.payload).Contains($"port: {second.State.Plan.BridgePort}");
+            await Assert.That(host.GetLoadedXrayConfig()!.ProfileName).IsEqualTo("first-profile");
+
+            if (cancelAfterPut) lifecycle.CancelPendingLoad();
+            try
+            {
+                load!.Publish(() => host.PublishStartedPlan(second.Context));
+            }
+            catch (OperationCanceledException) when (cancelAfterPut)
+            {
+                await Assert.That(host.RunningBridgePort).IsEqualTo(first.State.Plan.BridgePort);
+                await Assert.That(host.GetLoadedXrayConfig()!.ProfileName).IsEqualTo("first-profile");
+                await host.OnCoreStoppedAsync();
+                await Assert.That(host.GetLoadedMihomoConfig()).IsNull();
+                return;
+            }
+            await Assert.That(cancelAfterPut).IsFalse();
+            await host.AfterCoreStartedAsync(second.Context);
+            await Assert.That(host.RunningBridgePort).IsEqualTo(second.State.Plan.BridgePort);
+            await Assert.That(host.GetLoadedXrayConfig()!.ProfileName).IsEqualTo("second-profile");
+            await Assert.That(host.GetLoadedMihomoConfig()!.Content).Contains("DOMAIN,second-rule.test,DIRECT").And.DoesNotContain("DOMAIN,first-rule.test,DIRECT");
+            await Assert.That(store.TryGetRunning(out var running)).IsTrue();
+            await Assert.That(running.ProfileId).IsEqualTo("second-profile");
+        }
+        finally
+        {
+            await host.OnCoreStoppedAsync();
+            V2FluxHost.Current = oldHost;
+            ConfigState.Instance.SetCurrent(oldConfig);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task RedundantReloadIsDetectedOnlyForSemanticallyIdenticalConfig()
     {
         var oldConfig = ConfigState.Instance.Current;
@@ -339,14 +485,21 @@ public class LoadedConfigSnapshotTests
             await host.OnCoreStartedAsync(new CoreConfigContext { Node = first, RunCoreType = ECoreType.mihomo, AppConfig = config });
 
             // Same profile, rules, mode, TUN and user rules: must be skipped as redundant.
-            var second = await StartPlanAsync("redundant-2");
+            var second = await StartPlanAsync("redundant-1");
             await Assert.That(host.IsCandidateRedundant(second)).IsTrue();
+            var stale = new ProfileItem { IndexId = "stale-candidate", Port = second.Port };
+            await Assert.That(host.IsCandidateRedundant(stale)).IsFalse();
             host.DiscardCandidate(second);
             await Assert.That(host.IsCandidateRedundant(second)).IsFalse();
 
+            // A different profile identity must be applied even if its payload is identical.
+            var otherProfile = await StartPlanAsync("redundant-2");
+            await Assert.That(host.IsCandidateRedundant(otherProfile)).IsFalse();
+            host.DiscardCandidate(otherProfile);
+
             // A user-rule change is a real configuration change and must not be skipped.
             config.V2FluxItem.UserRulesText = "DOMAIN,changed.test,DIRECT";
-            var changed = await StartPlanAsync("redundant-3");
+            var changed = await StartPlanAsync("redundant-1");
             await Assert.That(host.IsCandidateRedundant(changed)).IsFalse();
         }
         finally
@@ -354,6 +507,219 @@ public class LoadedConfigSnapshotTests
             await host.OnCoreStoppedAsync();
             ConfigState.Instance.SetCurrent(oldConfig);
             File.Delete(source);
+        }
+    }
+
+    [Test]
+    public async Task StartupReturnsExplicitOutcomesAndIgnoresLatePrivilegeReply()
+    {
+        var oldConfig = ConfigState.Instance.Current;
+        var db = SQLiteHelper.Instance;
+        db.CreateTable<ProfileItem>();
+        var profile = new ProfileItem { IndexId = Guid.NewGuid().ToString("N") };
+        await db.InsertAsync(profile);
+        try
+        {
+            var config = TestConfig();
+            config.IndexId = profile.IndexId;
+            config.TunModeItem = new() { EnableTun = false };
+            ConfigState.Instance.SetCurrent(config);
+            var service = new ConnectionService(new CoreManager());
+            Task<ConnectionResult> Start(Func<Task<TunActivationResult>> prompt)
+                => service.ConnectOrSwitchAsync(profile.IndexId, true, prompt, _ => throw new InvalidOperationException());
+
+            var off = await Start(() => throw new InvalidOperationException());
+            await Assert.That(off.Outcome).IsEqualTo(ConnectionOutcome.TunDisabled);
+            config.TunModeItem.EnableTun = true;
+            var denied = await Start(() => Task.FromResult(TunActivationResult.Denied));
+            await Assert.That(denied.Outcome).IsEqualTo(ConnectionOutcome.PrivilegesDenied);
+            var stale = await Start(() =>
+            {
+                config.IndexId = "different";
+                return Task.FromResult(TunActivationResult.Ready);
+            });
+            await Assert.That(stale.Outcome).IsEqualTo(ConnectionOutcome.Superseded);
+            await Assert.That(stale.Generation).IsNull();
+        }
+        finally
+        {
+            ConfigState.Instance.SetCurrent(oldConfig);
+            await db.DeleteAsync(profile);
+        }
+    }
+
+    [Test]
+    [Arguments("cancel")]
+    [Arguments("change")]
+    [Arguments("invalid")]
+    public async Task RejectedDownloadPreservesProfilesAndDoesNotLogPayload(string scenario)
+    {
+        var oldConfig = ConfigState.Instance.Current;
+        var db = SQLiteHelper.Instance;
+        db.CreateTable<ProfileItem>();
+        db.CreateTable<SubItem>();
+        db.CreateTable<ProfileExItem>();
+        using var provider = new HttpListener();
+        var url = $"http://127.0.0.1:{FreePort()}/";
+        provider.Prefixes.Add(url);
+        provider.Start();
+        var sub = new SubItem
+        {
+            Id = Guid.NewGuid().ToString("N"), Url = url, Remarks = "test",
+            PreSocksPort = V2FluxConstants.PreSocksSentinel, CustomCoreType = ECoreType.Xray,
+            SubItemType = ESubItemType.Subscription, RequestHeaders = """{"User-Agent":"ignored"}"""
+        };
+        var original = new ProfileItem { IndexId = Guid.NewGuid().ToString("N"), Subid = sub.Id, IsSub = true };
+        await db.InsertAsync(sub);
+        await db.InsertAsync(original);
+        using var cancellation = new CancellationTokenSource();
+        var config = TestConfig();
+        config.GuiItem = new GUIItem();
+        config.Inbound = [new InItem { Protocol = nameof(EInboundProtocol.socks), LocalPort = FreePort() }];
+        await CertPemManager.Instance.Init(config);
+        ConfigState.Instance.SetCurrent(config);
+        try
+        {
+            var mutations = 0;
+            var messages = new List<string>();
+            var handler = new SubscriptionHandler(config, false,
+                (_, message) => { messages.Add(message); return Task.CompletedTask; },
+                async (commit, token) =>
+                {
+                    if (++mutations == 2)
+                    {
+                        if (scenario == "cancel") cancellation.Cancel();
+                        if (scenario == "change")
+                        {
+                            sub.Filter = "changed";
+                            await db.ReplaceAsync(sub);
+                        }
+                    }
+                    await commit();
+                });
+            var update = handler.UpdateProcess([sub.Id], cancellation.Token);
+            var request = await provider.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(8));
+            var body = scenario == "invalid" ? "sample-body-806" :
+                """{"remarks":"sample-body-806","outbounds":[{"protocol":"vless","tag":"proxy"}]}""";
+            var data = Encoding.UTF8.GetBytes(body);
+            request.Response.ContentLength64 = data.Length;
+            await request.Response.OutputStream.WriteAsync(data);
+            request.Response.Close();
+            await Assert.That(await update.WaitAsync(TimeSpan.FromSeconds(8))).IsFalse();
+            await Assert.That(request.Request.UserAgent).IsEqualTo(V2FluxConstants.UserAgentV2Flux);
+            await Assert.That(mutations).IsEqualTo(scenario == "invalid" ? 1 : 2);
+            await Assert.That(messages.Any(m => m.Contains("sample-body-806"))).IsFalse();
+            var remaining = await ConfigDbQuery.ProfileItems(sub.Id);
+            await Assert.That(remaining!.Single().IndexId).IsEqualTo(original.IndexId);
+        }
+        finally
+        {
+            ConfigState.Instance.SetCurrent(oldConfig);
+            await db.DeleteAsync(original);
+            await db.DeleteAsync(sub);
+        }
+    }
+
+    [Test]
+    public async Task ManagedSubscriptionKeepsRulesAcrossUpdateSwitchAndRestart()
+    {
+        var oldHost = V2FluxHost.Current;
+        var oldConfig = ConfigState.Instance.Current;
+        var db = SQLiteHelper.Instance;
+        db.CreateTable<ProfileItem>();
+        db.CreateTable<ProfileExItem>();
+        db.CreateTable<SubItem>();
+        using var provider = new HttpListener();
+        var url = $"http://127.0.0.1:{FreePort()}/";
+        provider.Prefixes.Add(url);
+        provider.Start();
+        var sub = new SubItem
+        {
+            Id = Guid.NewGuid().ToString("N"), Url = url, Remarks = "test",
+            PreSocksPort = -1, CustomCoreType = ECoreType.Xray, SubItemType = ESubItemType.Subscription
+        };
+        await db.InsertAsync(sub);
+        var config = TestConfig();
+        config.GuiItem = new GUIItem();
+        await CertPemManager.Instance.Init(config);
+        config.Inbound = [new InItem { Protocol = nameof(EInboundProtocol.socks), LocalPort = FreePort() }];
+        config.V2FluxItem = new V2FluxItem { TunOnly = false, UserRulesText = "DOMAIN,custom.test,REJECT" };
+        var store = new PlanStore();
+        var host = new V2FluxHostImpl(store);
+        ConfigState.Instance.SetCurrent(config);
+        V2FluxHost.Current = host;
+        try
+        {
+            async Task<List<ProfileItem>> Import(string domain)
+            {
+                var update = new SubscriptionHandler(config, false, (_, _) => Task.CompletedTask).UpdateProcess(sub.Id);
+                var http = await provider.GetContextAsync().WaitAsync(TimeSpan.FromSeconds(8));
+                if (domain == "first.test")
+                {
+                    var duplicate = new SubscriptionHandler(config, false, (_, _) => Task.CompletedTask);
+                    await Assert.That(await duplicate.UpdateProcess(sub.Id).WaitAsync(TimeSpan.FromSeconds(3))).IsFalse();
+                }
+                var json = $$$"""
+                [{"remarks":"one","outbounds":[{"protocol":"vless","tag":"proxy"}],
+                  "routing":{"rules":[{"type":"field","domain":["full:{{{domain}}}"],"outboundTag":"proxy"}]}},
+                 {"remarks":"two","outbounds":[{"protocol":"vless","tag":"proxy"}]}]
+                """;
+                var bytes = Encoding.UTF8.GetBytes(json);
+                http.Response.ContentLength64 = bytes.Length;
+                await http.Response.OutputStream.WriteAsync(bytes);
+                http.Response.Close();
+                await Assert.That(http.Request.UserAgent).IsEqualTo(V2FluxConstants.UserAgentV2Flux);
+                await Assert.That(await update.WaitAsync(TimeSpan.FromSeconds(8))).IsTrue();
+                return (await ConfigDbQuery.ProfileItems(sub.Id))!;
+            }
+
+            async Task<string> Start(ProfileItem profile)
+            {
+                var pre = host.CreateTunPreCore(profile, config)!;
+                var context = new CoreConfigContext { Node = pre, RunCoreType = ECoreType.mihomo, AppConfig = config };
+                var xray = host.GenerateAdaptedXrayConfig(profile, "");
+                await Assert.That(xray.Success).IsTrue();
+                await Assert.That(host.GenerateMihomoConfig(context, "").Success).IsTrue();
+                await Assert.That(store.TryGet(pre.IndexId, out var state)).IsTrue();
+                await Assert.That(store.Prepared(pre) == state).IsTrue();
+                await Assert.That(state.RuleCheck!.Rules.Single().Value).IsEqualTo("custom.test");
+                await host.OnCoreStartedAsync(context);
+                var proxy = await DownloadService.CheckProxy(true);
+                await Assert.That(proxy!.Address!.Port).IsEqualTo(state.Plan.BridgePort);
+                await Assert.That(proxy.Credentials!.GetCredential(proxy.Address, "SOCKS5")!.UserName == state.Plan.BridgeUser).IsTrue();
+                await Assert.That(await DownloadService.CheckProxy(false)).IsNull();
+                var yaml = host.GetRunningMihomoYaml()!;
+                await Assert.That(yaml).Contains("DOMAIN,custom.test,REJECT");
+                return yaml;
+            }
+
+            var initial = await Import("first.test");
+            await Assert.That(await Start(initial.Single(p => p.Remarks == "one"))).Contains("DOMAIN,first.test,→ Xray");
+            var updated = await Import("updated.test");
+            var one = updated.Single(p => p.Remarks == "one");
+            await Assert.That(await Start(one)).Contains("DOMAIN,updated.test,→ Xray");
+            await Assert.That(await Start(updated.Single(p => p.Remarks == "two"))).DoesNotContain("DOMAIN,updated.test");
+            await host.OnCoreStoppedAsync();
+            await Assert.That(host.CreateRunningProxy()).IsNull();
+            config.V2FluxItem = System.Text.Json.JsonSerializer.Deserialize<V2FluxItem>(
+                System.Text.Json.JsonSerializer.Serialize(config.V2FluxItem))!;
+            store = new PlanStore();
+            V2FluxHost.Current = host = new V2FluxHostImpl(store);
+            await Assert.That(await Start(one)).Contains("DOMAIN,updated.test,→ Xray");
+        }
+        finally
+        {
+            await host.OnCoreStoppedAsync();
+            V2FluxHost.Current = oldHost;
+            ConfigState.Instance.SetCurrent(oldConfig);
+            foreach (var item in await ConfigDbQuery.ProfileItems(sub.Id) ?? [])
+            {
+                await db.DeleteAsync(item);
+                await db.DeleteAsync(new ProfileExItem { IndexId = item.IndexId });
+                if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(item.Address), "D", out var id)
+                    && item.Address == $"{id:D}.json") File.Delete(Utils.GetConfigPath(item.Address));
+            }
+            await db.DeleteAsync(sub);
         }
     }
 

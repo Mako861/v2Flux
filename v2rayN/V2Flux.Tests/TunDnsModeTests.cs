@@ -8,6 +8,23 @@ namespace V2Flux.Tests;
 public class TunDnsModeTests
 {
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ManagedIpv6RequiresExplicitOptIn(bool enableIpv6)
+    {
+        var item = new TunModeItem();
+        await Assert.That(item.EnableIPv6Address).IsFalse();
+        item.EnableIPv6Address = enableIpv6;
+        var tun = ManagedConfigInputs.BuildTunSettings(item);
+        var yaml = Generate(tun);
+        var value = enableIpv6 ? "true" : "false";
+
+        await Assert.That(tun.IPv6).IsEqualTo(enableIpv6);
+        await Assert.That(yaml).Contains($"\nipv6: {value}");
+        await Assert.That(yaml).Contains($"\n  ipv6: {value}");
+    }
+
+    [Test]
     public async Task DefaultLeavesTunDnsModeUnsetAndKeepsFakeIp()
     {
         var yaml = Generate(new TunSettings());
@@ -54,7 +71,7 @@ public class TunDnsModeTests
     {
         // Legacy values must not reopen a leak path: auto-route + strict-route
         // + dns-mode hijack are mandatory, route exclusions are ignored.
-        var tun = V2FluxHostImpl.BuildTunSettings(new TunModeItem
+        var tun = ManagedConfigInputs.BuildTunSettings(new TunModeItem
         {
             DnsMode = uiMode,
             AutoRoute = false,
@@ -72,7 +89,7 @@ public class TunDnsModeTests
     [Test]
     public async Task GeneratedManagedConfigHasNoDnsDirectBypass()
     {
-        var tun = V2FluxHostImpl.BuildTunSettings(new TunModeItem
+        var tun = ManagedConfigInputs.BuildTunSettings(new TunModeItem
         {
             DnsMode = "disabled",
             AutoRoute = false,

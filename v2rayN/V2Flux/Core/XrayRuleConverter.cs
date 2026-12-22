@@ -11,6 +11,9 @@ public static class XrayRuleConverter
 {
     internal const string UserRulesInsertion = "# __V2FL_USER_RULES__";
     private const string NoResolve = ",no-resolve";
+    private static readonly Dictionary<string, string> RuleFields = new[]
+        { "ruleTag", "type", "outboundTag", "domain", "ip", "port", "network", "process", "inboundTag" }
+        .ToDictionary(key => key, StringComparer.OrdinalIgnoreCase);
 
     public static ConvertedRules Convert(JsonArray routingRules, string sourceMainTag, string targetProxyName)
         => Convert(routingRules, sourceMainTag, targetProxyName, null);
@@ -19,7 +22,7 @@ public static class XrayRuleConverter
         IReadOnlyDictionary<string, string>? outboundProtocols = null, UserRulesMarker? marker = null,
         string bridgeInboundTag = V2FluxConstants.BridgeInboundTag,
         IReadOnlyCollection<string>? sourceInboundTags = null, string? domainStrategy = null,
-        bool routingScriptPresent = false)
+        bool routingScriptPresent = false, bool routingBalancersPresent = false, string? routingShapeError = null)
     {
         var lines = new List<string>();
         var report = new ConversionReport();
@@ -54,6 +57,14 @@ public static class XrayRuleConverter
         // Keep rules before the first such skip, ignore the rest, and let the
         // generator finish with MATCH,→ Xray (fail-closed).
         var decisionBroken = false;
+        if (routingShapeError is not null || strategy is not (null or "" or "asis" or "ipifnonmatch" or "ipondemand"))
+        {
+            report.Incomplete = true;
+            report.Skipped.Add(routingShapeError ?? "routing.domainStrategy: unsupported value; routing conversion is incomplete.");
+            decisionBroken = true;
+        }
+        if (routingBalancersPresent)
+            report.Warnings.Add("routing.balancers: definitions are not converted; a rule referencing a balancer is decision-affecting and will be rejected.");
         if (routingScriptPresent)
         {
             // Xray routing.script (Lua) can override rule decisions; it is not
@@ -63,10 +74,10 @@ public static class XrayRuleConverter
             report.Skipped.Add("routing.script: routing scripts are not converted; routing decision may be affected (incomplete conversion).");
             decisionBroken = true;
         }
-        void SkipRule(int ruleIndex, string reason, bool affectsDecision)
+        void SkipRule(int ruleIndex, string reason)
         {
-            Skip(report, ruleIndex, reason, affectsDecision);
-            if (affectsDecision) decisionBroken = true;
+            Skip(report, ruleIndex, reason, true);
+            decisionBroken = true;
         }
         for (var index = 0; index < routingRules.Count; index++)
         {
@@ -75,24 +86,24 @@ public static class XrayRuleConverter
                 lines.Add(UserRulesInsertion);
                 report.Converted.Add($"Rule {index}: user marker preserved as insertion position.");
             }
-            if (routingRules[index] is not JsonObject rule)
+            if (marker is not null && index >= marker.StartIndex && index <= marker.EndIndex)
             {
-                SkipRule(index, "not an object", false);
+                // A legacy range is replaced wholesale, including malformed contents.
+                if (routingRules[index] is not JsonObject markerRule || !IsMarker(markerRule))
+                    Skip(report, index, marker.IsRange ? "replaced by the legacy user rules range" : "replaced by the user rules marker", false);
+                continue;
+            }
+            if (routingRules[index] is not JsonObject rawRule)
+            {
+                SkipRule(index, "not an object");
+                continue;
+            }
+            if (!TryNormalizeRule(rawRule, out var rule))
+            {
+                SkipRule(index, "duplicate case-insensitive rule field; entire rule skipped");
                 continue;
             }
             if (IsMarker(rule)) continue;
-
-            var affectsDecision = index < lastRule || rule.Any(p => p.Key is not ("ruleTag" or "type" or "outboundTag"));
-            if (marker is not null && index >= marker.StartIndex && index <= marker.EndIndex)
-            {
-                // Replacing a user-rules marker is planned work: rules after the
-                // marker keep their order relative to user rules and must not be
-                // dropped as if an unknown rule had been skipped. It is not an
-                // incomplete conversion either, so Incomplete=false preserves an
-                // explicit catch-all policy from the remaining rules.
-                Skip(report, index, marker.IsRange ? "replaced by the legacy user rules range" : "replaced by the user rules marker", false);
-                continue;
-            }
             // XrayConfigAdapter replaces every original inbound with the single
             // v2fl-bridge SOCKS inbound. Conditions are ANDed, so an inboundTag
             // naming only tags that exist in neither the source config nor the
@@ -102,7 +113,7 @@ public static class XrayRuleConverter
             // torrent DIRECT rules.
             if (!TryReadInboundTags(rule, out var inboundTags, out var inboundReason))
             {
-                SkipRule(index, inboundReason, affectsDecision);
+                SkipRule(index, inboundReason);
                 continue;
             }
             var hasInboundTag = inboundTags.Count > 0;
@@ -118,8 +129,7 @@ public static class XrayRuleConverter
                 if (refersToSourceInbound)
                 {
                     SkipRule(index,
-                        $"inboundTag [{tagList}] refers to an original inbound whose traffic may now enter via the single bridge; cannot be converted safely",
-                        affectsDecision);
+                        $"inboundTag [{tagList}] refers to an original inbound whose traffic may now enter via the single bridge; cannot be converted safely");
                     continue;
                 }
                 Skip(report, index,
@@ -139,27 +149,26 @@ public static class XrayRuleConverter
             {
                 SkipRule(index, unsupportedFields.Count > 0
                     ? $"unsupported rule field [{string.Join(",", unsupportedFields)}]; entire rule skipped"
-                    : "unsupported rule type (expected field); entire rule skipped",
-                    affectsDecision);
+                    : "unsupported rule type (expected field); entire rule skipped");
                 continue;
             }
             if (!TryBuildConditionGroups(rule, resolveIpForRules, out var groups, out var reason))
             {
-                SkipRule(index, reason, affectsDecision);
+                SkipRule(index, reason);
                 continue;
             }
             var outbound = JsonSupport.StrictString(rule["outboundTag"]);
             var policy = MapPolicy(outbound, sourceMainTag, targetProxyName, outboundProtocols);
             if (policy is null)
             {
-                SkipRule(index, outboundProtocols is null ? "unsupported outbound tag" : "outbound tag has a missing or unsupported protocol", affectsDecision);
+                SkipRule(index, outboundProtocols is null ? "unsupported outbound tag" : "outbound tag has a missing or unsupported protocol");
                 continue;
             }
             if (groups.Count == 0)
             {
                 if (index != lastRule)
                 {
-                    SkipRule(index, "non-final unconditional rule", true);
+                    SkipRule(index, "non-final unconditional rule");
                 }
                 else if (decisionBroken)
                 {
@@ -176,7 +185,7 @@ public static class XrayRuleConverter
             }
             if (groups.Count > 1 && groups.SelectMany(group => group).Any(expression => !BalancedParentheses(expression, regex: false)))
             {
-                SkipRule(index, "matcher parentheses are unsafe inside a Mihomo logical rule", affectsDecision);
+                SkipRule(index, "matcher parentheses are unsafe inside a Mihomo logical rule");
                 continue;
             }
 
@@ -203,16 +212,23 @@ public static class XrayRuleConverter
             }
             else if (!decisionBroken)
             {
+                var secondPass = new List<string>();
                 var appended = 0;
                 foreach (var (candidateRule, candidatePolicy, candidateTag) in pass2Candidates)
                 {
-                    if (!TryBuildConditionGroups(candidateRule, resolveIpForRules: true, out var secondGroups, out _))
-                        continue;
-                    if (secondGroups.Count > 1 && secondGroups.SelectMany(group => group).Any(expression => !BalancedParentheses(expression, regex: false)))
-                        continue;
-                    AppendConvertedRule(lines, candidateTag is null ? null : $"{candidateTag} [IPIfNonMatch pass 2]", secondGroups, candidatePolicy);
+                    if (!TryBuildConditionGroups(candidateRule, resolveIpForRules: true, out var secondGroups, out _)
+                        || (secondGroups.Count > 1 && secondGroups.SelectMany(group => group).Any(expression => !BalancedParentheses(expression, regex: false))))
+                    {
+                        report.Incomplete = true;
+                        report.Skipped.Add("routing.domainStrategy=IPIfNonMatch: second-pass rule could not be represented safely; no second-pass rules were applied.");
+                        secondPass.Clear();
+                        appended = 0;
+                        break;
+                    }
+                    AppendConvertedRule(secondPass, candidateTag is null ? null : $"{candidateTag} [IPIfNonMatch pass 2]", secondGroups, candidatePolicy);
                     appended++;
                 }
+                lines.AddRange(secondPass);
                 if (appended > 0)
                     report.Warnings.Add($"routing.domainStrategy=IPIfNonMatch: {appended} IP-containing rule(s) duplicated for the second pass.");
             }
@@ -278,7 +294,25 @@ public static class XrayRuleConverter
         report.Skipped.Add($"Rule {index}: {reason}; {(affectsDecision ? "routing decision may be affected (incomplete conversion)" : "informational skip only")}.");
     }
 
-    private static bool IsMarker(JsonObject rule) => XrayPayloadParser.ContainsMarker(JsonSupport.StrictString(rule["ruleTag"]));
+    private static bool IsMarker(JsonObject rule) => JsonSupport.TryGetUniquePropertyIgnoreCase(rule, "ruleTag", out var tag)
+        && XrayPayloadParser.ContainsMarker(JsonSupport.StrictString(tag));
+
+    private static bool TryNormalizeRule(JsonObject source, out JsonObject rule)
+    {
+        rule = source;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var aliases = false;
+        foreach (var pair in source)
+        {
+            if (!seen.Add(pair.Key)) return false;
+            if (RuleFields.TryGetValue(pair.Key, out var canonical) && canonical != pair.Key) aliases = true;
+        }
+        if (!aliases) return true;
+        rule = new JsonObject();
+        foreach (var pair in source)
+            rule[RuleFields.GetValueOrDefault(pair.Key, pair.Key)] = pair.Value?.DeepClone();
+        return true;
+    }
 
     private static bool TryBuildConditionGroups(JsonObject rule, bool resolveIpForRules, out List<List<string>> groups, out string reason)
     {
@@ -393,18 +427,18 @@ public static class XrayRuleConverter
     {
         var colon = value.IndexOf(':');
         if (colon < 0 || RuleValueUtil.IsWindowsDrivePath(value))
-            return value.Contains('/') || value.Contains('\\') ? $"PROCESS-PATH,{value}" : $"PROCESS-NAME,{value}";
+            return value.Contains('/') || value.Contains('\\') ? $"PROCESS-PATH,{RuleValueUtil.NormalizeProcessPath(value)}" : $"PROCESS-NAME,{value}";
 
         var body = value[(colon + 1)..];
         if (string.IsNullOrWhiteSpace(body)) return null;
         return value[..colon].ToLowerInvariant() switch
         {
             "name" or "legacy" => $"PROCESS-NAME,{body}",
-            "path" => $"PROCESS-PATH,{body}",
+            "path" => $"PROCESS-PATH,{RuleValueUtil.NormalizeProcessPath(body)}",
             "regexp" => ConvertProcessRegex("PROCESS-NAME-REGEX", body),
             "path-regexp" => ConvertProcessRegex("PROCESS-PATH-REGEX", body),
             "wildcard" => $"PROCESS-NAME-WILDCARD,{body}",
-            "path-wildcard" => $"PROCESS-PATH-WILDCARD,{body}",
+            "path-wildcard" => $"PROCESS-PATH-WILDCARD,{RuleValueUtil.NormalizeProcessPath(body)}",
             _ => null
         };
     }

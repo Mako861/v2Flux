@@ -1,3 +1,5 @@
+using ServiceLib.V2Flux;
+
 namespace ServiceLib.Manager;
 
 public class TaskManager
@@ -110,10 +112,7 @@ public class TaskManager
                 }
             });
             await handler.UpdateProcess(item.Id);
-            item.UpdateTime = updateTime;
-            var saveResult = await ConfigDbHandler.AddSubItem(item);
-            if (saveResult != 0)
-                Logging.SaveLog($"Could not save subscription update time. Result: {saveResult}");
+            await SubscriptionSnapshot.RecordAttemptAsync(item, updateTime);
             await Task.Delay(1000);
         }
     }

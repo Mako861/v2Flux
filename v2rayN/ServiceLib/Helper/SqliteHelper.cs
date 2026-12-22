@@ -23,6 +23,8 @@ public sealed class SQLiteHelper
         return _db.CreateTable<T>();
     }
 
+    internal Task RunInTransactionAsync(Action<SQLiteConnection> action) => _dbAsync.RunInTransactionAsync(action);
+
     public async Task<int> InsertAllAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(IEnumerable<T> models)
     {
         var count = 0;
@@ -89,16 +91,14 @@ public sealed class SQLiteHelper
         return await _dbAsync.DeleteAllAsync<T>();
     }
 
-    internal Task RunInTransactionAsync(Action<SQLiteConnection> action) => _dbAsync.RunInTransactionAsync(action);
-
-    public async Task<int> ExecuteAsync(string sql)
+    public async Task<int> ExecuteAsync(string sql, params object[] args)
     {
-        return await _dbAsync.ExecuteAsync(sql);
+        return await _dbAsync.ExecuteAsync(sql, args);
     }
 
-    public async Task<List<T>> QueryAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(string sql) where T : new()
+    public async Task<List<T>> QueryAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(string sql, params object[] args) where T : new()
     {
-        return await _dbAsync.QueryAsync<T>(sql);
+        return await _dbAsync.QueryAsync<T>(sql, args);
     }
 
     public AsyncTableQuery<T> TableAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>() where T : new()

@@ -84,6 +84,16 @@ class PublisherTests(unittest.TestCase):
         run.assert_not_called()
         self.assertIn(publish.NOTES, err.getvalue())
 
+    def test_bridge_and_normal_tag_use_the_same_product_version(self):
+        for tag in ("v8.0.5.14", "v0.1.0"):
+            self.manifest.update(version="0.1.0", displayVersion="0.1.0", tag=tag)
+            self.save_manifest()
+            publish.publish(self.dist, dry_run=True, expect_tag=tag)
+        self.manifest.update(version="0.1.1", displayVersion="0.1.1", tag="v8.0.5.14")
+        self.save_manifest()
+        with self.assertRaisesRegex(publish.ReleaseError, "Release tag"):
+            publish.validate_handoff(self.dist)
+
     def test_requires_dirty_false_and_full_commit(self):
         for key, value, message in [
             ("dirty", True, "dirty=false"), ("dirty", 0, "dirty=false"),

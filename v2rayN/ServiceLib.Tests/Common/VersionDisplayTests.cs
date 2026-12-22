@@ -1,33 +1,18 @@
+using ServiceLib.V2Flux;
+
 namespace ServiceLib.Tests.Common;
 
-/// <summary>
-/// The window title and About must show the mod revision (8.0.5-06), not only
-/// the three-part upstream base version (8.0.5).
-/// </summary>
 public class VersionDisplayTests
 {
-    private static Version AssemblyVersion =>
-        System.Reflection.Assembly.GetAssembly(typeof(Utils))!.GetName().Version!;
-
     [Test]
-    public async Task GetVersionInfo_KeepsTheModRevision()
+    public async Task ProductAndUpdaterShareTheAssemblyVersion()
     {
-        var version = AssemblyVersion;
-        var expected = version.Revision > 0 ? version.ToString(4) : version.ToString(3);
-
-        await Utils.GetVersionInfo().Should().BeEqualTo(expected);
-    }
-
-    [Test]
-    public async Task GetDisplayVersion_UsesDashRevisionNotationForFourPartVersions()
-    {
-        var version = AssemblyVersion;
-        var expected = version.Revision > 0
-            ? $"{version.Major}.{version.Minor}.{version.Build}-{version.Revision:00}"
-            : version.ToString(3);
-
-        await Utils.GetDisplayVersion().Should().BeEqualTo(expected);
-        await Utils.GetVersion().Should().Contain(expected);
-        await Utils.GetVersion(false).Should().Contain(expected);
+        var version = typeof(Utils).Assembly.GetName().Version!.ToString(3);
+        await Utils.GetVersionInfoFull().Should().BeEqualTo(version);
+        await Utils.GetDisplayVersion().Should().BeEqualTo(version);
+        await Utils.GetVersion().Should().Contain($"v2Flux {version} | Core (v2RayN) {V2FluxConstants.CoreVersion}");
+        await Utils.GetVersion(false).Should().BeEqualTo($"v2Flux/{version}");
+        await V2FluxConstants.UserAgentV2Flux.Should().BeEqualTo($"v2Flux/{version}");
+        await V2FluxConstants.UserAgentV2RayN.Should().BeEqualTo($"v2rayN/{V2FluxConstants.CoreVersion}");
     }
 }

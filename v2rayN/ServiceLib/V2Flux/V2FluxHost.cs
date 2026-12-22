@@ -14,6 +14,11 @@ public static class V2FluxHost
         set => _current = value ?? new NoopHost();
     }
 
+    public static IV2FluxGuardHost Guard => Current;
+    public static IV2FluxPlanHost Plan => Current;
+    public static IV2FluxConfigViewHost ConfigView => Current;
+    public static IV2FluxUiHost Ui => Current;
+
     public static void Reset() => _current = new NoopHost();
 
     private sealed class NoopHost : IV2FluxHost
@@ -42,7 +47,7 @@ public static class V2FluxHost
         public Task<RetResult> ArmTransitionGuardAsync() => Task.FromResult(new RetResult(true, "no host", null));
         public Task RecoverEgressGuardAsync() => Task.CompletedTask;
         public Task OnAppClosingAsync() => Task.CompletedTask;
-        public Task SetKillSwitchAsync(bool enabled) => Task.CompletedTask;
+        public Task<RetResult> SetKillSwitchAsync(bool enabled) => Task.FromResult(new RetResult(true, null, null));
         public Task<RetResult> ExportDiagnosticLogAsync()
             => Task.FromResult(new RetResult(false, "v2Flux host is not registered.", null));
 

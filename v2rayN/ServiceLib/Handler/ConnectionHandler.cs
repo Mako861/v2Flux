@@ -7,10 +7,11 @@ public static class ConnectionHandler
     /// <summary>
     /// Runs ping and IP checks.
     /// </summary>
-    public static async Task<AvailabilityCheckResult> RunAvailabilityCheck()
+    public static async Task<AvailabilityCheckResult> RunAvailabilityCheck(Func<bool>? isCurrent = null)
     {
-        var time = await GetRealPingTimeInfo();
-        var ip = time > 0 ? await GetIPInfo() : Global.None;
+        if (isCurrent?.Invoke() == false) return new(-1, Global.None);
+        var time = await GetRealPingTimeInfo(isCurrent);
+        var ip = time > 0 && isCurrent?.Invoke() != false ? await GetIPInfo() : Global.None;
 
         return new AvailabilityCheckResult(time, ip);
     }
@@ -32,13 +33,14 @@ public static class ConnectionHandler
     /// <summary>
     /// Measures real ping time using configured test URL.
     /// </summary>
-    private static async Task<int> GetRealPingTimeInfo()
+    private static async Task<int> GetRealPingTimeInfo(Func<bool>? isCurrent)
     {
         var responseTime = -1;
         try
         {
             for (var i = 0; i < 2; i++)
             {
+                if (isCurrent?.Invoke() == false) return -1;
                 responseTime = await GetRealPingTime(!CoreManager.Instance.IsManagedCoreRunning);
                 if (responseTime > 0)
                 {

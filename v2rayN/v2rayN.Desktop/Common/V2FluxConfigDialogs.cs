@@ -1,6 +1,7 @@
 using ServiceLib.Common;
 using ServiceLib.Manager;
 using ServiceLib.V2Flux;
+using ServiceLib.V2Flux.Application;
 using v2rayN.Desktop.Views;
 
 namespace v2rayN.Desktop.Common;
@@ -43,11 +44,11 @@ public static class V2FluxConfigDialogs
         try
         {
             var config = mihomo
-                ? V2FluxHost.Current.GetLoadedMihomoConfig()
-                : V2FluxHost.Current.GetLoadedXrayConfig();
+                ? V2FluxHost.ConfigView.GetLoadedMihomoConfig()
+                : V2FluxHost.ConfigView.GetLoadedXrayConfig();
             if (config is null)
             {
-                var running = CoreManager.Instance.IsManagedCoreRunning;
+                var running = ConnectionService.Instance.IsManagedCoreRunning;
                 Logging.SaveLog($"V2FluxConfigDialogs: loaded {(mihomo ? "Mihomo" : "Xray")} config is null (managedRunning={running})");
                 NoticeManager.Instance.SendMessageEx(mihomo
                     ? (running

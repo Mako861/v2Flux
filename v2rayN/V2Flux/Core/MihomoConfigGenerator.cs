@@ -10,7 +10,9 @@ public static class MihomoConfigGenerator
     public const string ProxyName = "→ Xray";
 
 
-    public static string Generate(MihomoGenerationInput input)
+    public static string Generate(MihomoGenerationInput input) => Generate(input, out _);
+
+    internal static string Generate(MihomoGenerationInput input, out int ruleCount)
     {
         var tun = input.Tun ?? new TunSettings();
         if (tun.DnsMode is not ("fake-ip" or "redir-host")) throw new ArgumentException("Unsupported DNS enhanced mode.");
@@ -18,9 +20,21 @@ public static class MihomoConfigGenerator
         if (Convert.FromBase64String(input.Plan.ProtectKeyBase64).Length != 16) throw new ArgumentException("AES-128 protect key must contain exactly 16 bytes.");
         if (input.ControllerPort is < 1 or > 65535 || input.ControllerPort == input.Plan.BridgePort || input.ControllerPort == input.Plan.ProtectPort)
             throw new ArgumentException("Invalid or conflicting controller port.");
-        var serverValues = input.ServerDomainsOrIps ?? [];
-        var report = input.ConvertedRules.Report;
         var builder = new StringBuilder();
+        AppendGeneralSettings(builder, input, tun);
+        AppendTun(builder, tun);
+        AppendBridge(builder, input.Plan);
+        AppendDns(builder, tun, input.ServerDomainsOrIps ?? []);
+        AppendRouting(builder, input);
+
+        var yaml = builder.ToString();
+        ruleCount = ValidateYaml(yaml);
+        return yaml;
+    }
+
+    private static void AppendGeneralSettings(StringBuilder builder, MihomoGenerationInput input, TunSettings tun)
+    {
+        var report = input.ConvertedRules.Report;
         builder.AppendLine($"# v2Flux routing conversion: skipped={report.Skipped.Count}, incomplete={Bool(report.Incomplete)}");
         builder.AppendLine("mode: rule");
         builder.AppendLine($"ipv6: {Bool(tun.IPv6)}");
@@ -31,6 +45,10 @@ public static class MihomoConfigGenerator
         builder.AppendLine("unified-delay: true");
         builder.AppendLine($"external-controller: '127.0.0.1:{input.ControllerPort}'");
         if (input.ControllerSecret is { } secret) builder.AppendLine($"secret: {Quote(secret)}");
+    }
+
+    private static void AppendTun(StringBuilder builder, TunSettings tun)
+    {
         builder.AppendLine("tun:");
         builder.AppendLine("  enable: true");
         builder.AppendLine($"  stack: {Quote(tun.Stack)}");
@@ -53,28 +71,36 @@ public static class MihomoConfigGenerator
             builder.AppendLine("  route-exclude-address:");
             foreach (var value in tun.RouteExcludeAddress) builder.AppendLine($"    - {Quote(value)}");
         }
+    }
+
+    private static void AppendBridge(StringBuilder builder, BridgePlan plan)
+    {
         builder.AppendLine("listeners:");
         builder.AppendLine("  - name: v2fl-protect");
         builder.AppendLine("    type: shadowsocks");
         builder.AppendLine("    listen: 127.0.0.1");
-        builder.AppendLine($"    port: {input.Plan.ProtectPort}");
+        builder.AppendLine($"    port: {plan.ProtectPort}");
         builder.AppendLine("    cipher: 2022-blake3-aes-128-gcm");
-        builder.AppendLine($"    password: {Quote(input.Plan.ProtectKeyBase64)}");
+        builder.AppendLine($"    password: {Quote(plan.ProtectKeyBase64)}");
         builder.AppendLine("    udp: true");
         builder.AppendLine("    proxy: DIRECT");
         builder.AppendLine("proxies:");
         builder.AppendLine($"  - name: {Quote(ProxyName)}");
         builder.AppendLine("    type: socks5");
         builder.AppendLine("    server: 127.0.0.1");
-        builder.AppendLine($"    port: {input.Plan.BridgePort}");
-        builder.AppendLine($"    username: {Quote(input.Plan.BridgeUser)}");
-        builder.AppendLine($"    password: {Quote(input.Plan.BridgePass)}");
+        builder.AppendLine($"    port: {plan.BridgePort}");
+        builder.AppendLine($"    username: {Quote(plan.BridgeUser)}");
+        builder.AppendLine($"    password: {Quote(plan.BridgePass)}");
         builder.AppendLine("    udp: true");
         builder.AppendLine("proxy-groups:");
         builder.AppendLine("  - name: GLOBAL");
         builder.AppendLine("    type: select");
         builder.AppendLine("    proxies:");
         builder.AppendLine($"      - {Quote(ProxyName)}");
+    }
+
+    private static void AppendDns(StringBuilder builder, TunSettings tun, IEnumerable<string> serverValues)
+    {
         builder.AppendLine("dns:");
         builder.AppendLine("  enable: true");
         builder.AppendLine($"  ipv6: {Bool(tun.IPv6)}");
@@ -100,6 +126,11 @@ public static class MihomoConfigGenerator
         builder.AppendLine("    - '+.in-addr.arpa'");
         builder.AppendLine("    - '+.ip6.arpa'");
         foreach (var value in serverValues.Where(x => !IsIp(x))) builder.AppendLine($"    - {Quote(value)}");
+    }
+
+    private static void AppendRouting(StringBuilder builder, MihomoGenerationInput input)
+    {
+        var report = input.ConvertedRules.Report;
         builder.AppendLine("rules:");
         builder.AppendLine("  #region v2Flux system rules");
         var processRule = input.XrayProcessPath.Contains('/') || input.XrayProcessPath.Contains('\\')
@@ -142,10 +173,6 @@ public static class MihomoConfigGenerator
             else fallback = input.ConvertedRules.CatchAllPolicy ?? ProxyName;
         }
         builder.AppendLine($"  - {Quote($"MATCH,{fallback}")}");
-
-        var yaml = builder.ToString();
-        ValidateYaml(yaml);
-        return yaml;
     }
 
     private static void AppendUserRules(StringBuilder builder, IReadOnlyList<UserRule>? rules,
@@ -167,9 +194,11 @@ public static class MihomoConfigGenerator
                     throw new ArgumentException("The no-resolve flag is supported only for IP-CIDR, IP-CIDR6, SRC-IP-CIDR and GEOIP user rules.");
             }
             var flags = rule.Flags is { Count: > 0 } ? "," + string.Join(',', rule.Flags) : string.Empty;
-            var line = $"{rule.Type},{rule.Value},{rule.Policy}{flags}";
+            var policy = UserRulesDocument.TryNormalizePolicy(rule.Policy, out var normalized) && normalized == "PROXY"
+                ? ProxyName : rule.Policy;
+            var line = $"{rule.Type},{rule.Value},{policy}{flags}";
             ValidateRuleLine(line);
-            builder.AppendLine($"  # user-rule-{i + 1}: {rule.Type} -> {rule.Policy}");
+            builder.AppendLine($"  # user-rule-{i + 1}: {rule.Type} -> {policy}");
             builder.AppendLine($"  - {Quote(line)}");
         }
         builder.AppendLine($"  #endregion {regionName}");
@@ -204,10 +233,12 @@ public static class MihomoConfigGenerator
     }
     private static string Bool(bool value) => value ? "true" : "false";
 
-    private static void ValidateYaml(string yaml)
+    private static int ValidateYaml(string yaml)
     {
         using var reader = new StringReader(yaml);
         var stream = new YamlStream();
         stream.Load(reader);
+        var root = (YamlMappingNode)stream.Documents[0].RootNode;
+        return ((YamlSequenceNode)root["rules"]).Children.Count;
     }
 }

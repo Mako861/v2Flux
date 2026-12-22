@@ -17,9 +17,9 @@ public static class CoreConfigHandler
 
         if (node.ConfigType == EConfigType.Custom)
         {
-            if (V2FluxHost.Current.IsV2Flux(node))
+            if (V2FluxHost.Plan.IsV2Flux(node))
             {
-                result = V2FluxHost.Current.GenerateAdaptedXrayConfig(node, fileName ?? string.Empty);
+                result = V2FluxHost.Plan.GenerateAdaptedXrayConfig(node, fileName ?? string.Empty);
             }
             else
             {
@@ -36,7 +36,7 @@ public static class CoreConfigHandler
         }
         else if (context.RunCoreType == ECoreType.mihomo)
         {
-            result = V2FluxHost.Current.GenerateMihomoConfig(context, fileName ?? string.Empty);
+            result = V2FluxHost.Plan.GenerateMihomoConfig(context, fileName ?? string.Empty);
         }
         else
         {

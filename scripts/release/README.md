@@ -3,8 +3,29 @@
 Инструкция только для того, что делаете вы. Подготовка release note, тесты и
 сборка – в [AGENT.md](AGENT.md).
 
+## Переход на 0.1.0
+
+В `v2rayN/Directory.Build.props` поле `Version` задаёт версию интерфейса, updater и ZIP.
+`CoreVersion` и `CoreRevision` фиксируют базу v2RayN.
+
+1. Для старых клиентов один раз используйте тег `v8.0.5.14` на коммите 0.1.0.
+   Сборка из чистого тега – `python3 scripts/release/build.py --require-tag --expect-tag v8.0.5.14`.
+   В манифесте тег совпадает с GitHub, приложение уже сообщает 0.1.0.
+2. Оставьте переходный выпуск последним стабильным на время миграции.
+   Проверьте обновление с 8.0.5.13 на Windows. Клиент 0.1.0 игнорирует четырёхчастные теги.
+3. Следующий стабильный выпуск использует обычный тег `v0.1.1`.
+   Пропустившим переходный выпуск потребуется вручную установить новый ZIP,
+   поскольку старый клиент сравнивает номер последнего стабильного тега с 8.x.
+
 **Git – на Windows:** коммит, тег и push делаете вы. Контейнер или агент
 тестирует и собирает ZIP. Публикация также выполняется с Windows.
+
+## Тестовый пакет Windows x64
+
+Для обычной тестовой сборки запускается `python scripts/release/build.py --test`.
+Готовый ZIP и сопутствующие файлы всегда записываются в `artifacts/release/test-win-x64/`.
+Предыдущий комплект заменяется после успешной сборки и проверки нового ZIP.
+Версионные папки предназначены для самостоятельных релизных комплектов.
 
 ## Сценарий «давай сделаем релиз»
 
@@ -46,8 +67,8 @@ git --no-pager status --short --branch --untracked-files=all
 ```powershell
 $props   = [xml](Get-Content -Raw -LiteralPath 'v2rayN/Directory.Build.props')
 $version = [string]$props.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
-if ($version -notmatch '^\d+(\.\d+){3}$') {
-    throw "Нужна четырёхчастная версия, сейчас: '$version'"
+if ($version -notmatch '^\d+(\.\d+){2}$') {
+    throw "Нужна трёхчастная версия, сейчас: '$version'"
 }
 
 $tag = "v$version"
@@ -100,7 +121,7 @@ git push origin $tag
 ## Публикация и проверка
 
 Готовый комплект лежит в `v2Flux/artifacts/release/<тег>/`. Откройте
-PowerShell 7 в папке готового выпуска (например, `v8.0.5.13`).
+PowerShell 7 в папке готового выпуска (например, `v0.1.0`).
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -108,8 +129,8 @@ $PSNativeCommandUseErrorActionPreference = $true
 
 $dist = (Get-Location).Path
 $tag  = Split-Path -Leaf $dist
-if ($tag -notmatch '^v\d+(\.\d+){3}$') {
-    throw "Откройте PowerShell в папке выпуска вида v8.0.5.13, а не в: $dist"
+if ($tag -notmatch '^(v\d+(\.\d+){2}|v8\.0\.5\.14)$') {
+    throw "Откройте PowerShell в папке выпуска вида v0.1.0, а не в: $dist"
 }
 
 python .\publish.py --dist $dist --expect-tag $tag --dry-run

@@ -911,7 +911,7 @@ public class Utils
         try
         {
             return blFull
-                ? $"{Global.DisplayName} - V{GetDisplayVersion()} - {RuntimeInformation.ProcessArchitecture}"
+                ? $"{Global.DisplayName} {GetDisplayVersion()} | Core (v2RayN) {V2FluxConstants.CoreVersion} | {RuntimeInformation.ProcessArchitecture}"
                 : $"{Global.DisplayName}/{GetDisplayVersion()}";
         }
         catch (Exception ex)
@@ -922,19 +922,7 @@ public class Utils
         return Global.DisplayName;
     }
 
-    /// <summary>
-    /// Human-readable product version: four-part builds use the
-    /// <c>8.0.5-06</c> form, three-part builds stay as-is. The window title and
-    /// diagnostics must show the mod revision, not only the upstream base
-    /// version, so a plain ToString(3) is not enough here.
-    /// </summary>
-    public static string GetDisplayVersion()
-    {
-        var full = GetVersionInfoFull();
-        return SemanticVersion.TryParse(full, out var version) && version is not null
-            ? version.ToDisplayVersionString()
-            : full;
-    }
+    public static string GetDisplayVersion() => GetVersionInfo();
 
     public static string GetVersionInfo()
     {
@@ -945,8 +933,6 @@ public class Utils
             {
                 return "0.0";
             }
-            // AssemblyVersion carries the mod revision in the fourth part; keep
-            // it visible instead of cutting the version down to three parts.
             return version.Revision > 0 ? version.ToString(4) : version.ToString(3);
         }
         catch (Exception ex)
@@ -956,18 +942,7 @@ public class Utils
         }
     }
 
-    public static string GetVersionInfoFull()
-    {
-        try
-        {
-            return Assembly.GetExecutingAssembly()?.GetName()?.Version?.ToString(4) ?? GetVersionInfo();
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog(_tag, ex);
-            return GetVersionInfo();
-        }
-    }
+    public static string GetVersionInfoFull() => GetVersionInfo();
 
     public static string GetRuntimeInfo()
     {

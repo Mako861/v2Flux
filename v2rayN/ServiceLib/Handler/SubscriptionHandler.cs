@@ -2,13 +2,32 @@ using ServiceLib.V2Flux;
 
 namespace ServiceLib.Handler;
 
-public class SubscriptionHandler(
-    Config config,
-    bool blProxy,
-    Func<bool, string, Task> updateFunc)
+public class SubscriptionHandler
 {
-    private readonly Config _config = config;
-    private readonly bool _blProxy = blProxy;
+    private readonly Config _config;
+    private readonly bool _blProxy;
+    private readonly Func<bool, string, Task>? _updateFunc;
+    private readonly Func<Func<Task>, CancellationToken, Task>? _runMutation;
+
+    public SubscriptionHandler(
+        Config config,
+        bool blProxy,
+        Func<bool, string, Task> updateFunc)
+        : this(config, blProxy, updateFunc, null)
+    {
+    }
+
+    public SubscriptionHandler(
+        Config config,
+        bool blProxy,
+        Func<bool, string, Task> updateFunc,
+        Func<Func<Task>, CancellationToken, Task>? runMutation)
+    {
+        _config = config;
+        _blProxy = blProxy;
+        _updateFunc = updateFunc;
+        _runMutation = runMutation;
+    }
 
     public async Task<bool> UpdateProcess(string subId)
     {
@@ -17,7 +36,17 @@ public class SubscriptionHandler(
 
     public async Task<bool> UpdateProcess(List<string> subIds)
     {
-        await updateFunc?.Invoke(false, ResUI.MsgUpdateSubscriptionStart);
+        return await UpdateProcessCore(subIds, CancellationToken.None);
+    }
+
+    public async Task<bool> UpdateProcess(List<string> subIds, CancellationToken cancellationToken)
+    {
+        return !cancellationToken.IsCancellationRequested && await UpdateProcessCore(subIds, cancellationToken);
+    }
+
+    private async Task<bool> UpdateProcessCore(List<string>? subIds, CancellationToken cancellationToken)
+    {
+        await _updateFunc?.Invoke(false, ResUI.MsgUpdateSubscriptionStart);
         var subItem = await ConfigDbQuery.SubscriptionSubItems();
         subIds = subIds?.Where(id => id.IsNotEmpty()).Distinct().ToList() ?? [];
         if (subIds is { Count: > 0 })
@@ -27,14 +56,34 @@ public class SubscriptionHandler(
 
         if (subItem is not { Count: > 0 })
         {
-            await updateFunc?.Invoke(false, ResUI.MsgNoValidSubscription);
+            await _updateFunc?.Invoke(false, ResUI.MsgNoValidSubscription);
             return false;
         }
 
-        await ConfigTextHandler.ResetDefaultServer();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        try
+        {
+            await RunMutationAsync(
+                async () => { await ConfigTextHandler.ResetDefaultServer(); },
+                cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
         var successCount = 0;
         foreach (var item in subItem)
         {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+
             try
             {
                 if (!IsValidSubscription(item))
@@ -43,41 +92,64 @@ public class SubscriptionHandler(
                 }
 
                 var hashCode = $"{item.Remarks}->";
-                if (!item.Enabled)
+                using var refresh = item.Enabled ? SubscriptionRefresh.TryBegin(item.Id) : null;
+                if (refresh is null)
                 {
-                    await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgSkipSubscriptionUpdate}");
+                    await _updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgSkipSubscriptionUpdate}");
                     continue;
                 }
 
                 using var processor = new SubscriptionHandlerProcessor(this, item);
-                await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgStartGettingSubscriptions}");
+                await _updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgStartGettingSubscriptions}");
 
                 // Get all subscription content (main subscription + additional subscriptions)
-                var result = await processor.DownloadAllSubscriptions();
+                var result = await processor.DownloadAllSubscriptions(cancellationToken);
 
                 // Process download result
-                var imported = await ProcessDownloadResult(item.Id, result, hashCode);
-                if (imported)
+                if (await ProcessDownloadResult(item, result, hashCode, cancellationToken))
                 {
                     successCount++;
+                    ManagedSubscriptionDownload.NotifyAdaptation(processor.RequiresAdaptation, true,
+                        NoticeManager.Instance.SendMessageAndEnqueue);
                 }
-                ManagedSubscriptionDownload.NotifyFallback(processor.UsedFallback, imported,
-                    NoticeManager.Instance.SendMessageAndEnqueue);
 
-                await updateFunc?.Invoke(false, "-------------------------------------------------------");
+                await _updateFunc?.Invoke(false, "-------------------------------------------------------");
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
             }
             catch (Exception ex)
             {
                 var hashCode = $"{item.Remarks}->";
                 Logging.SaveLog($"UpdateSubscriptionFailed: {ex.GetType().Name}");
-                await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgFailedImportSubscription}");
-                await updateFunc?.Invoke(false, "-------------------------------------------------------");
+                await _updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgFailedImportSubscription}");
+                await _updateFunc?.Invoke(false, "-------------------------------------------------------");
             }
         }
 
         var success = successCount > 0;
-        await updateFunc?.Invoke(success, $"{ResUI.MsgUpdateSubscriptionEnd}");
+        await _updateFunc?.Invoke(success, $"{ResUI.MsgUpdateSubscriptionEnd}");
         return success;
+    }
+
+    private Task RunMutationAsync(Func<Task> mutation, CancellationToken cancellationToken)
+    {
+        return _runMutation is null
+            ? mutation()
+            : _runMutation(mutation, cancellationToken);
+    }
+
+    private async Task<int> RunMutationForResultAsync(Func<Task<int>> mutation, CancellationToken cancellationToken)
+    {
+        if (_runMutation is null)
+        {
+            return await mutation();
+        }
+
+        var result = 0;
+        await _runMutation(async () => { result = await mutation(); }, cancellationToken);
+        return result;
     }
 
     private bool IsValidSubscription(SubItem item)
@@ -98,27 +170,28 @@ public class SubscriptionHandler(
         return true;
     }
 
-    private async Task<bool> ProcessDownloadResult(string id, string result, string hashCode)
+    private async Task<bool> ProcessDownloadResult(SubItem item, string result, string hashCode, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (result.IsNullOrEmpty())
         {
-            await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgSubscriptionDecodingFailed}");
+            await _updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgSubscriptionDecodingFailed}");
             return false;
         }
 
-        await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgGetSubscriptionSuccessfully}");
+        await _updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgGetSubscriptionSuccessfully}");
 
-        await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgStartParsingSubscription}");
+        await _updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgStartParsingSubscription}");
 
-        // Add servers to configuration
-        var ret = await ConfigDbHandler.AddBatchServers(result, id, true);
+        var ret = await RunMutationForResultAsync(
+            () => SubscriptionRefresh.ImportAsync(item, result, cancellationToken), cancellationToken);
         if (ret <= 0)
         {
             Logging.SaveLog($"FailedImportSubscription: length={result.Length}, code={ret}");
         }
 
         // Update completion message
-        await updateFunc?.Invoke(false, ret > 0
+        await _updateFunc?.Invoke(false, ret > 0
             ? $"{hashCode}{ResUI.MsgUpdateSubscriptionEnd}"
             : $"{hashCode}{ResUI.MsgFailedImportSubscription}");
 
@@ -127,113 +200,52 @@ public class SubscriptionHandler(
 
     private class SubscriptionHandlerProcessor : IDisposable
     {
-        private readonly Dictionary<string, DownloadService> _downloadServices = new(StringComparer.Ordinal);
+        private readonly DownloadService _download;
+        public bool RequiresAdaptation { get; private set; }
         private readonly SubscriptionHandler _handler;
         private readonly SubItem _item;
-        public bool UsedFallback { get; private set; }
 
         public SubscriptionHandlerProcessor(SubscriptionHandler handler, SubItem item)
         {
             _handler = handler;
             _item = item;
+            _download = ManagedSubscriptionDownload.CreateClient(item, handler._blProxy);
         }
 
-        private DownloadService CreateDownloadHandler(string userAgent)
+        private async Task<string> DownloadSubscriptionContent(string url, CancellationToken token)
         {
-            if (!HttpRequestHeadersHelper.TryParse(_item.RequestHeaders, out var requestHeaders))
-            {
-                throw new FormatException(ResUI.SubRequestHeadersInvalid);
-            }
-
-            // Managed negotiation owns the User-Agent even if a custom header was saved.
-            if (_item.PreSocksPort == V2FluxConstants.PreSocksSentinel)
-            {
-                requestHeaders.Remove("User-Agent");
-            }
-            var handler = HttpClientHelper.Instance.CreateFallbackHandler(_handler._blProxy, new());
-            var headersHandler = HttpRequestHeadersHelper.CreateHandler(handler, userAgent, "*/*", requestHeaders);
-            return new DownloadService { Handler = headersHandler, DisposeHandler = true };
+            token.ThrowIfCancellationRequested();
+            return await _download.TryDownloadString(url, token) ?? string.Empty;
         }
 
-        private async Task<string> DownloadSubscriptionContent(string url)
+        public async Task<string> DownloadAllSubscriptions(CancellationToken cancellationToken)
         {
-            var userAgent = _item.UserAgent.IsNullOrEmpty() ? V2FluxConstants.UserAgentV2RayN : _item.UserAgent;
-            var result = await ManagedSubscriptionDownload.Download(url,
-                _item.PreSocksPort == V2FluxConstants.PreSocksSentinel, userAgent, DownloadWithAgent);
-            UsedFallback |= result.UsedFallback;
-            return result.Content;
-
-            async Task<string> DownloadWithAgent(string address, string agent)
+            if (ManagedProfilePolicy.IsManagedSubscription(_item))
             {
-                if (!_downloadServices.TryGetValue(agent, out var service))
-                {
-                    service = CreateDownloadHandler(agent);
-                    _downloadServices.Add(agent, service);
-                }
-                return await service.TryDownloadString(address);
+                var response = await ManagedSubscriptionDownload.DownloadAllAsync(_item, DownloadSubscriptionContent, cancellationToken);
+                RequiresAdaptation = response.RequiresAdaptation;
+                return response.Content;
             }
-        }
 
-        public async Task<string> DownloadAllSubscriptions()
-        {
             // Download main subscription content
-            var result = await DownloadMainSubscription();
-
-            if (_item.PreSocksPort == V2FluxConstants.PreSocksSentinel)
-            {
-                // Managed feeds are JSON documents, not newline-delimited lists. Validate each
-                // response independently and do not replace the subscription on a partial refresh.
-                if (_item.MoreUrl.TrimEx().IsNullOrEmpty())
-                {
-                    return result;
-                }
-                return await CombineManagedSubscriptions(result);
-            }
+            var result = await DownloadMainSubscription(cancellationToken);
 
             // Process additional subscription links (if any)
             if (_item.ConvertTarget.IsNullOrEmpty() && _item.MoreUrl.TrimEx().IsNotEmpty())
             {
-                result = await DownloadAdditionalSubscriptions(result);
+                result = await DownloadAdditionalSubscriptions(result, cancellationToken);
             }
 
             return result;
         }
 
-        private async Task<string> CombineManagedSubscriptions(string mainResult)
-        {
-            var configs = new JsonArray();
-            if (!TryAdd(mainResult))
-            {
-                return string.Empty;
-            }
-            foreach (var url in _item.MoreUrl.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                var result = await DownloadSubscriptionContent(Utils.GetPunycode(url));
-                if (!TryAdd(result))
-                {
-                    return string.Empty;
-                }
-            }
-            return configs.ToJsonString();
-
-            bool TryAdd(string result)
-            {
-                var parsed = V2rayFmt.ParseManagedSubscription(result);
-                foreach (var config in parsed)
-                {
-                    configs.Add(config.DeepClone());
-                }
-                return parsed.Count > 0;
-            }
-        }
-
-        private async Task<string> DownloadMainSubscription()
+        private async Task<string> DownloadMainSubscription(CancellationToken cancellationToken)
         {
             // Prepare subscription URL and download directly
             var url = Utils.GetPunycode(_item.Url.TrimEx());
 
-            // Managed subscriptions require the provider's raw Xray JSON.
-            if (_item.PreSocksPort != V2FluxConstants.PreSocksSentinel && _item.ConvertTarget.IsNotEmpty())
+            // If conversion is needed
+            if (_item.ConvertTarget.IsNotEmpty())
             {
                 var subConvertUrl = _handler._config.GuiItem.SubConvertUrl.IsNullOrEmpty()
                     ? Global.SubConvertUrls.FirstOrDefault()
@@ -253,10 +265,10 @@ public class SubscriptionHandler(
             }
 
             // Download and return result directly
-            return await DownloadSubscriptionContent(url);
+            return await DownloadSubscriptionContent(url, cancellationToken);
         }
 
-        private async Task<string> DownloadAdditionalSubscriptions(string mainResult)
+        private async Task<string> DownloadAdditionalSubscriptions(string mainResult, CancellationToken cancellationToken)
         {
             var result = mainResult;
 
@@ -276,7 +288,7 @@ public class SubscriptionHandler(
                     continue;
                 }
 
-                var additionalResult = await DownloadSubscriptionContent(url2);
+                var additionalResult = await DownloadSubscriptionContent(url2, cancellationToken);
 
                 if (additionalResult.IsNotEmpty())
                 {
@@ -295,12 +307,6 @@ public class SubscriptionHandler(
             return result;
         }
 
-        public void Dispose()
-        {
-            foreach (var downloadService in _downloadServices.Values)
-            {
-                downloadService.Dispose();
-            }
-        }
+        public void Dispose() => _download.Dispose();
     }
 }

@@ -90,8 +90,8 @@ public partial class FirstRunLanguageWindow : Window
                 Thread.CurrentThread.CurrentUICulture = new CultureInfo(config.UiItem.CurrentLanguage);
                 (Application.Current as App)?.RefreshTrayMenu();
             }
-            if (_step == 1 && chkEnableHard.IsChecked != true && V2FluxHost.Current.IsHardKillSwitchArmed)
-                await V2FluxHost.Current.DisarmHardKillSwitchAsync();
+            if (_step == 1 && chkEnableHard.IsChecked != true && V2FluxHost.Guard.IsHardKillSwitchArmed)
+                await V2FluxHost.Guard.DisarmHardKillSwitchAsync();
             if (_step == 2) { Completed = true; _saving = false; Close(); }
             else { _step++; ShowStep(); }
         }

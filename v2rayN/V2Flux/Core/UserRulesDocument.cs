@@ -225,9 +225,9 @@ public static class UserRulesDocument
         }
     }
 
-    private static bool TryParseRule(string line, out UserRule rule, out string error)
+    internal static bool TryParseRule(string line, out UserRule rule, out string error)
     {
-        rule = new UserRule(string.Empty, string.Empty, string.Empty);
+        rule = null!;
         error = string.Empty;
         var firstComma = line.IndexOf(',');
         if (firstComma < 0)
@@ -288,6 +288,8 @@ public static class UserRulesDocument
             error = "неизвестная политика: " + policyText;
             return false;
         }
+        if (type is "PROCESS-PATH" or "PROCESS-PATH-WILDCARD")
+            value = RuleValueUtil.NormalizeProcessPath(value);
         rule = new UserRule(type, value, policy, flags);
         return true;
     }
@@ -295,7 +297,8 @@ public static class UserRulesDocument
     private static string ToRawLine(UserRule rule)
     {
         var flags = rule.Flags is { Count: > 0 } ? "," + string.Join(',', rule.Flags) : string.Empty;
-        return $"{rule.Type.Trim().ToUpperInvariant()},{rule.Value.Trim()},{rule.Policy.Trim().ToUpperInvariant()}{flags}";
+        var policy = TryNormalizePolicy(rule.Policy, out var normalized) ? normalized : rule.Policy.Trim().ToUpperInvariant();
+        return $"{rule.Type.Trim().ToUpperInvariant()},{rule.Value.Trim()},{policy}{flags}";
     }
 
     private static string SanitizeComment(string? comment)

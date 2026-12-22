@@ -1,4 +1,4 @@
-using ServiceLib.Manager;
+using ServiceLib.V2Flux.Runtime;
 
 namespace V2Flux.Tests;
 
@@ -16,7 +16,7 @@ public class CoreRollbackTests
             await File.WriteAllTextAsync(target, "old");
             await File.WriteAllTextAsync(candidate, "new");
 
-            var rollback = new CoreManager.ConfigRollback(target);
+            var rollback = new ConfigRollback(target);
             rollback.InstallCandidate(candidate);
             await Assert.That(await File.ReadAllTextAsync(target)).IsEqualTo("new");
 
@@ -43,7 +43,7 @@ public class CoreRollbackTests
             await File.WriteAllTextAsync(target, "old");
             await File.WriteAllTextAsync(candidate, "new");
 
-            var rollback = new CoreManager.ConfigRollback(target);
+            var rollback = new ConfigRollback(target);
             rollback.InstallCandidate(candidate);
             rollback.Finish(started: true);
 
@@ -67,7 +67,7 @@ public class CoreRollbackTests
         {
             await File.WriteAllTextAsync(candidate, "new");
 
-            var rollback = new CoreManager.ConfigRollback(target);
+            var rollback = new ConfigRollback(target);
             rollback.InstallCandidate(candidate);
             rollback.Finish(started: false);
 

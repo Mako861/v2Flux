@@ -33,6 +33,22 @@ internal static class JsonSupport
 
     public static string? StrictString(JsonNode? node) => node is JsonValue scalar && scalar.TryGetValue<string>(out var text) ? text : null;
 
+    /// <summary>Reject differently cased aliases whose effective JSON value could be ambiguous.</summary>
+    public static bool TryGetUniquePropertyIgnoreCase(JsonObject? obj, string name, out JsonNode? value)
+    {
+        value = null;
+        if (obj is null) return true;
+        var found = false;
+        foreach (var pair in obj)
+        {
+            if (!pair.Key.Equals(name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (found) return false;
+            value = pair.Value;
+            found = true;
+        }
+        return true;
+    }
+
     public static IEnumerable<string> Strings(JsonNode? node)
     {
         if (node is JsonArray array)

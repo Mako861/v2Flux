@@ -37,81 +37,31 @@ public static class UserRuleTextParser
                 continue;
             }
 
-            var firstComma = raw.IndexOf(',');
-            if (firstComma < 0)
-            {
-                continue;
-            }
-            var type = raw[..firstComma].Trim().ToUpperInvariant();
-            if (!SupportedTypes.Contains(type))
-            {
-                continue;
-            }
-
-            string value;
-            string policyText;
-            List<string> rawFlags;
-            if (RuleValueUtil.IsRegexType(type))
-            {
-                // Regex payloads may contain commas and are parsed from the last
-                // comma, matching Mihomo's regex rule grammar.
-                var lastComma = raw.LastIndexOf(',');
-                if (lastComma <= firstComma)
-                {
-                    continue;
-                }
-                value = raw[(firstComma + 1)..lastComma].Trim();
-                policyText = raw[(lastComma + 1)..].Trim();
-                rawFlags = [];
-            }
-            else
-            {
-                var parts = raw.Split(',', StringSplitOptions.TrimEntries);
-                if (parts.Length < 3)
-                {
-                    continue;
-                }
-                value = parts[1];
-                policyText = parts[2];
-                rawFlags = parts.Skip(3).ToList();
-            }
-
-            if (string.IsNullOrEmpty(value) || value.Any(char.IsControl))
+            // The editor and runtime use the same grammar. Runtime deliberately
+            // tolerates legacy flags instead of discarding a whole rule.
+            if (!UserRulesDocument.TryParseRule(raw, out var rule, out _) ||
+                !SupportedTypes.Contains(rule.Type) || rule.Value.Any(char.IsControl))
             {
                 continue;
             }
 
-            if (RuleValueUtil.IsRegexType(type) &&
+            var value = rule.Value;
+            if (RuleValueUtil.IsRegexType(rule.Type) &&
                 (RuleValueUtil.HasRegexWhitespaceHazard(value) ||
-                 !RuleValueUtil.TryNormalizeRegex(value, escapeWindowsPath: type != "DOMAIN-REGEX", out value)))
+                 !RuleValueUtil.TryNormalizeRegex(value, escapeWindowsPath: rule.Type != "DOMAIN-REGEX", out value)))
             {
                 continue;
             }
 
-            var policy = policyText.ToUpperInvariant() switch
+            IReadOnlyList<string> flags = RuleValueUtil.SupportsNoResolve(rule.Type)
+                ? rule.Flags?.Where(flag => flag == "no-resolve").ToList() ?? []
+                : [];
+            result.Add(rule with
             {
-                "DIRECT" => "DIRECT",
-                "REJECT" or "BLOCK" => "REJECT",
-                "PROXY" or "XRAY" or "→ XRAY" => proxyName,
-                _ => null
-            };
-            if (policy is null)
-            {
-                continue;
-            }
-
-            // Runtime generation is backward compatible with previously saved
-            // files: flags are dropped, never the rule itself (otherwise an old
-            // REJECT rule could silently disappear). The editor validates flags
-            // and refuses to save unsupported ones; no-resolve is kept only for
-            // IP/GEOIP matchers where Mihomo actually supports it.
-            var flags = rawFlags
-                .Where(x => x.Length > 0)
-                .Select(x => x.ToLowerInvariant())
-                .Where(x => x == "no-resolve" && RuleValueUtil.SupportsNoResolve(type))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            result.Add(new UserRule(type, value, policy, flags));
+                Value = value,
+                Policy = rule.Policy == "PROXY" ? proxyName : rule.Policy,
+                Flags = flags
+            });
         }
 
         return result;
@@ -146,6 +96,11 @@ internal static class RuleValueUtil
 
     public static bool IsWindowsDrivePath(string value)
         => value.Length >= 3 && char.IsAsciiLetter(value[0]) && value[1] == ':' && value[2] is '\\' or '/';
+
+    // Wildcards and literal paths aren't regexes. YAML single quotes preserve
+    // every backslash pasted from JSON, including redundant separators.
+    public static string NormalizeProcessPath(string value)
+        => IsWindowsDrivePath(value) ? Regex.Replace(value, @"[\\/]+", @"\") : value;
 
     public static bool TryNormalizeRegex(string value, bool escapeWindowsPath, out string pattern)
     {

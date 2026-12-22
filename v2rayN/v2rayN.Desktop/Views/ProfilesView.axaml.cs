@@ -225,21 +225,25 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
         }
     }
 
-    private void LstProfiles_DoubleTapped(object? sender, TappedEventArgs e)
+    private async void LstProfiles_DoubleTapped(object? sender, TappedEventArgs e)
     {
-        var source = e.Source as Border;
-        if (source?.Name == "HeaderBackground")
-        {
+        if (ViewModel is null || e.Source is not Visual source)
             return;
-        }
+        var row = source as DataGridRow ?? source.FindAncestorOfType<DataGridRow>();
+        if (row?.DataContext is not ProfileItemModel profile)
+            return;
 
-        if (_config.UiItem.DoubleClick2Activate)
+        try
         {
-            ViewModel?.SetDefaultServer();
+            if (_config.UiItem.DoubleClick2Activate)
+                await ViewModel.SetDefaultServer(profile.IndexId);
+            else
+                await ViewModel.EditServerAsync();
         }
-        else
+        catch (Exception ex)
         {
-            ViewModel?.EditServerAsync();
+            Logging.SaveLog(_tag, ex);
+            NoticeManager.Instance.SendMessageEx("Не удалось выполнить действие с профилем. Проверьте журнал.");
         }
     }
 

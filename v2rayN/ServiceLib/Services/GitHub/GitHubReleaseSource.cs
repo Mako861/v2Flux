@@ -50,14 +50,19 @@ public class GitHubReleaseSource(DownloadService downloadService, Func<GitHubRel
         if (!preRelease)
         {
             var release = JsonUtils.Deserialize<GitHubRelease>(response);
-            return release is { Draft: false, Prerelease: false } ? release : null;
+            return release is { Draft: false, Prerelease: false } && IsGuiTag(release.TagName) ? release : null;
         }
 
         // For the GUI, only consider published releases, not git tags without asset metadata.
         return JsonUtils.Deserialize<List<GitHubRelease>>(response)?
-            .Where(release => !release.Draft && SemanticVersion.TryParse(release.TagName, out _))
+            .Where(release => !release.Draft && IsGuiTag(release.TagName))
             .MaxBy(release => SemanticVersion.ParseOrZero(release.TagName));
     }
+
+    // v2Flux restarted at 0.1.0. Four-part legacy tags would outrank every new release.
+    private static bool IsGuiTag(string? tag) =>
+        tag is not null && Regex.IsMatch(tag, @"^v?[0-9]+\.[0-9]+\.[0-9]+(?:[-+].+)?$") &&
+        SemanticVersion.TryParse(tag, out _);
 
     private async Task Report(CoreInfo coreInfo, EGitHubReleaseStage stage)
     {

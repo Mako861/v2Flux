@@ -1,3 +1,5 @@
+using ServiceLib.V2Flux.Application;
+
 namespace ServiceLib.ViewModels;
 
 public partial class CheckUpdateViewModel : MyReactiveObject
@@ -53,7 +55,7 @@ public partial class CheckUpdateViewModel : MyReactiveObject
             return;
         }
 
-        var models = CoreInfoManager.Instance.GetCheckUpdateCoreTypes()
+        var models = V2FluxGuiUpdate.GetUpdateTypes()
                         .Select(t => GetCheckUpdateModel(t))
                         .ToList();
 
@@ -320,7 +322,7 @@ public partial class CheckUpdateViewModel : MyReactiveObject
         }
         else
         {
-            await CoreManager.Instance.CoreStop();
+            await ConnectionService.Instance.StopCoreAsync();
         }
     }
 

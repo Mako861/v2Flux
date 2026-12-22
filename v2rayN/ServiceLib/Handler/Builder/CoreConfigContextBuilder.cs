@@ -546,7 +546,7 @@ public class CoreConfigContextBuilder
     private static ProfileItem? GetPreSocksItem(Config config, ProfileItem node, ECoreType coreType)
     {
         // v2Flux: Mihomo replaces the stock TUN pre-core.
-        var v2flPreCore = V2FluxHost.Current.CreateTunPreCore(node, config);
+        var v2flPreCore = V2FluxHost.Plan.CreateTunPreCore(node, config);
         if (v2flPreCore is not null)
         {
             return v2flPreCore;

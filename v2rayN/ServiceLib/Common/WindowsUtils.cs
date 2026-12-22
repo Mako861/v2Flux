@@ -54,10 +54,8 @@ internal static class WindowsUtils
 
     public static async Task RemoveTunDevice()
     {
-        var tunNameList = new List<string> { "v2flux_tun", "wintunsingbox_tun", "xray_tun" };
-        // pnputil is a separate process per device; run both removals in parallel
-        // so TUN startup does not pay their latency sequentially.
-        await Task.WhenAll(tunNameList.Select(async tunName =>
+        var tunNameList = new List<string> { "wintunsingbox_tun", "xray_tun" };
+        foreach (var tunName in tunNameList)
         {
             try
             {
@@ -73,6 +71,6 @@ internal static class WindowsUtils
             {
                 Logging.SaveLog(_tag, ex);
             }
-        }));
+        }
     }
 }

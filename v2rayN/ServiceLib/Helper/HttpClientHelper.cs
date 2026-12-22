@@ -19,6 +19,9 @@ public class HttpClientHelper
     {
         get
         {
+            // v2Flux: never cache credentials across profile switches.
+            if (V2FluxHost.Current.CreateRunningProxy() is { } bridge)
+                return CreateProxySocketsHttpHandler(bridge);
             var port = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
             var proxyUri = new Uri($"socks5://{Global.Loopback}:{port}");
             if (_proxyUri != proxyUri)
@@ -54,6 +57,10 @@ public class HttpClientHelper
                 UseCookies = false,
                 ConnectTimeout = Global.DirectDownloadConnect,
             };
+        }
+        else if (V2FluxHost.Current.CreateRunningProxy() is { } bridge)
+        {
+            return CreateProxySocketsHttpHandler(bridge);
         }
         else
         {

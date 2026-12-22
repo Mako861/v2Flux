@@ -8,6 +8,8 @@ using ServiceLib.Models.Configs;
 using ServiceLib.Models.CoreConfigs;
 using ServiceLib.Models.Entities;
 using ServiceLib.V2Flux;
+using ServiceLib.V2Flux.Runtime;
+using ServiceLib.V2Flux.Application;
 using V2Flux.Integration;
 using V2Flux.KillSwitch;
 using YamlDotNet.RepresentationModel;
@@ -37,6 +39,25 @@ public class HostTests
 
         var normal = new ProfileItem { IndexId = "normal", PreSocksPort = 0 };
         await Assert.That(host.CreateTunPreCore(normal, TestConfig())).IsNull();
+    }
+
+    [Test]
+    public async Task RebuildingRejectedCandidateAllocatesDifferentPorts()
+    {
+        var store = new PlanStore();
+        var host = new V2FluxHostImpl(store);
+        var node = new ProfileItem { IndexId = "retry", PreSocksPort = V2FluxConstants.PreSocksSentinel };
+        var first = host.CreateTunPreCore(node, TestConfig())!;
+        await Assert.That(store.TryGet(first.IndexId, out var firstState)).IsTrue();
+
+        var second = host.CreateTunPreCore(node, TestConfig())!;
+        await Assert.That(store.TryGet(second.IndexId, out var secondState)).IsTrue();
+        await Assert.That(secondState.Plan.BridgePort).IsNotEqualTo(firstState.Plan.BridgePort);
+        await Assert.That(secondState.Plan.BridgePort).IsNotEqualTo(firstState.Plan.ProtectPort);
+        await Assert.That(secondState.Plan.ProtectPort).IsNotEqualTo(firstState.Plan.BridgePort);
+        await Assert.That(secondState.Plan.ProtectPort).IsNotEqualTo(firstState.Plan.ProtectPort);
+        host.DiscardCandidate(first);
+        await Assert.That(store.TryGet(second.IndexId, out _)).IsTrue();
     }
 
     [Test]
@@ -91,8 +112,8 @@ public class HostTests
             var archive = ServiceLib.Common.Utils.GetBinConfigPath("v2flux-archive");
             var archivedXray = await File.ReadAllTextAsync(Path.Combine(archive, "latest-config.json"));
             var archivedMihomo = await File.ReadAllTextAsync(Path.Combine(archive, "latest-configPre.yaml"));
-            await Assert.That(archivedXray).IsEqualTo(V2FluxHostImpl.SanitizeArchiveContent("config", json.ToJsonString()));
-            await Assert.That(archivedMihomo).IsEqualTo(V2FluxHostImpl.SanitizeArchiveContent("configPre", yaml));
+            await Assert.That(archivedXray).IsEqualTo(ConfigArchiveService.SanitizeArchiveContent("config", json.ToJsonString()));
+            await Assert.That(archivedMihomo).IsEqualTo(ConfigArchiveService.SanitizeArchiveContent("configPre", yaml));
             await Assert.That(archivedXray).DoesNotContain(state.Plan.BridgePass).And.DoesNotContain(state.Plan.ProtectKeyBase64);
             await Assert.That(archivedMihomo).DoesNotContain(state.Plan.BridgePass).And.DoesNotContain(state.Plan.ProtectKeyBase64)
                 .And.DoesNotContain(state.ControllerSecret!);
@@ -133,7 +154,7 @@ public class HostTests
             }
             """);
 
-        var sanitized = V2FluxHostImpl.SanitizeArchiveContent("config", input);
+        var sanitized = ConfigArchiveService.SanitizeArchiveContent("config", input);
 
         await Assert.That(JsonNode.DeepEquals(JsonNode.Parse(sanitized), expected)).IsTrue();
         await Assert.That(sanitized).DoesNotContain("bridge-password").And.DoesNotContain("d129aa1e-4e51-46d8-9d8d-fc438d89615f");
@@ -148,7 +169,7 @@ public class HostTests
               "tlsSettings":{"certificates":[{"certificate":["public-cert"],"key":["pem-key-secret"]}]}
             }}]}
             """;
-        var sanitized = V2FluxHostImpl.SanitizeArchiveContent("config", input);
+        var sanitized = ConfigArchiveService.SanitizeArchiveContent("config", input);
 
         await Assert.That(sanitized).DoesNotContain("hdr-secret").And.DoesNotContain("cookie-secret").And.DoesNotContain("pem-key-secret")
             .And.DoesNotContain("hdr-user-secret").And.DoesNotContain("hdr-username-secret");
@@ -194,7 +215,7 @@ public class HostTests
                 - 'https://1.1.1.1/dns-query'
             """.ReplaceLineEndings("\r\n");
 
-        var sanitized = V2FluxHostImpl.SanitizeArchiveContent("configPre", input);
+        var sanitized = ConfigArchiveService.SanitizeArchiveContent("configPre", input);
         var yaml = new YamlStream();
         yaml.Load(new StringReader(sanitized));
 
@@ -209,7 +230,7 @@ public class HostTests
     [Arguments("{\"\\uD800\":\"truncated-secret\"}")]
     public async Task SanitizeArchiveJsonDiscardsEmptyOrUnusableInput(string input)
     {
-        var sanitized = V2FluxHostImpl.SanitizeArchiveContent("config", input);
+        var sanitized = ConfigArchiveService.SanitizeArchiveContent("config", input);
 
         await Assert.That(sanitized).DoesNotContain("truncated-secret");
         await Assert.That(JsonNode.Parse(sanitized)!["archive"]!.GetValue<string>()).IsEqualTo("***");
@@ -259,6 +280,12 @@ public class HostTests
 
             var (candidate, candidateState, candidateYaml) = await PrepareCandidate();
             var candidateSecret = candidateState.ControllerSecret!;
+            // Even when the OS no longer reports the old listeners, their
+            // ports belong to the running pair until the switch commits.
+            await Assert.That(candidateState.Plan.BridgePort).IsNotEqualTo(firstState.Plan.BridgePort);
+            await Assert.That(candidateState.Plan.BridgePort).IsNotEqualTo(firstState.Plan.ProtectPort);
+            await Assert.That(candidateState.Plan.ProtectPort).IsNotEqualTo(firstState.Plan.BridgePort);
+            await Assert.That(candidateState.Plan.ProtectPort).IsNotEqualTo(firstState.Plan.ProtectPort);
             // One random controller secret per app run: Mihomo ignores a
             // changed secret during hot reload, so the candidate must keep the
             // running secret for in-place mode/rules/profile switches.
@@ -421,6 +448,43 @@ public class HostTests
         });
 
     [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public Task FailedOffKeepsTheNextClickAsRemovalEvenWhenPlatformStateIsUnknown(bool armed)
+        => WithTestGuardAsync(async (host, guard, settings) =>
+        {
+            if (armed) await host.OnCoreFailedAsync(UnexpectedExit);
+            guard.FailDisarm = true;
+            var failure = await host.SetKillSwitchAsync(false);
+            await Assert.That(failure.Success).IsFalse();
+            await Assert.That(settings.KillSwitchEnabled).IsFalse();
+            var state = GuardSwitch.Read(host, true);
+            await Assert.That(state.On).IsTrue();
+            await Assert.That(host.GuardCleanupPending).IsTrue();
+
+            guard.FailDisarm = false;
+            var retry = await host.SetKillSwitchAsync(!state.On);
+            await Assert.That(retry.Success).IsTrue();
+            await Assert.That(guard.DisarmCalls).IsEqualTo(2);
+            await Assert.That(host.GuardCleanupPending).IsFalse();
+            await Assert.That(GuardSwitch.Read(host, true).On).IsFalse();
+        });
+
+    [Test]
+    public Task RetryAfterRemovalExceptionDoesNotRequireArmedFlag()
+        => WithTestGuardAsync(async (host, guard, _) =>
+        {
+            guard.BeforeDisarm = () => throw new InvalidOperationException();
+            var failure = await host.DisarmHardKillSwitchAsync();
+            await Assert.That(failure.Success).IsFalse();
+            guard.BeforeDisarm = null;
+            await host.OnCoreStoppedAsync();
+            await Assert.That(guard.DisarmCalls).IsEqualTo(2);
+            await Assert.That(host.GuardCleanupPending).IsFalse();
+            await Assert.That(host.EgressGuardStatus).IsNull();
+        });
+
+    [Test]
     public Task FailedDisarmReturnsFailureAndLeavesTheGuardEligibleForRetryOnStop()
         => WithTestGuardAsync(async (host, guard, _) =>
         {
@@ -475,6 +539,23 @@ public class HostTests
             await host.OnCoreStoppedAsync();
             await Assert.That(guard.ArmCalls).IsEqualTo(1);
             await Assert.That(guard.IsArmed).IsTrue();
+            await host.DisarmHardKillSwitchAsync();
+        });
+
+    [Test]
+    public Task FailedRetryCannotDisarmAnInFlightCrashGuard()
+        => WithTestGuardAsync(async (host, guard, _) =>
+        {
+            var armed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            guard.BeforeArm = () => armed.Task;
+            var crash = host.OnCoreFailedAsync(UnexpectedExit);
+            var retry = host.OnCoreFailedAsync("start-failed");
+            armed.SetResult();
+            await Task.WhenAll(crash, retry);
+            await host.OnCoreStoppedAsync();
+
+            await Assert.That(guard.IsArmed).IsTrue();
+            await Assert.That(guard.DisarmCalls).IsEqualTo(0);
             await host.DisarmHardKillSwitchAsync();
         });
 
@@ -570,6 +651,57 @@ public class HostTests
     }
 
     [Test]
+    public async Task InjectedUiHostHandlesDialogsWithoutStaticDelegates()
+    {
+        var oldDialog = V2FluxHostImpl.DialogHandler;
+        var oldError = V2FluxHostImpl.ErrorDialogHandler;
+        var staticCalls = 0;
+        var ui = new RecordingUiHost();
+        try
+        {
+            V2FluxHostImpl.DialogHandler = _ => { staticCalls++; return Task.FromResult<SubscriptionMode?>(SubscriptionMode.V2RayN); };
+            V2FluxHostImpl.ErrorDialogHandler = _ => { staticCalls++; return Task.CompletedTask; };
+            var host = new V2FluxHostImpl(new PlanStore(), ui);
+            var mode = await host.AskSubscriptionModeAsync(["https://example.test/sub"]);
+            await host.ShowErrorAsync("injected error");
+            await Assert.That(mode).IsEqualTo(SubscriptionMode.V2Flux);
+            await Assert.That(ui.Errors).IsEquivalentTo(["injected error"]);
+            await Assert.That(staticCalls).IsEqualTo(0);
+        }
+        finally
+        {
+            V2FluxHostImpl.DialogHandler = oldDialog;
+            V2FluxHostImpl.ErrorDialogHandler = oldError;
+        }
+    }
+
+    private sealed class RecordingUiHost : IV2FluxUiHost
+    {
+        public List<string> Errors { get; } = [];
+        public Task<SubscriptionMode?> AskSubscriptionModeAsync(IReadOnlyList<string> urls)
+            => Task.FromResult<SubscriptionMode?>(SubscriptionMode.V2Flux);
+        public Task ShowErrorAsync(string message)
+        {
+            Errors.Add(message);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Test]
+    [Arguments(ECoreType.Xray)]
+    [Arguments(ECoreType.mihomo)]
+    public async Task ValidationRejectsMissingCoreAndHonorsCancellation(ECoreType core)
+    {
+        var result = await CoreManager.ValidateConfigAsync(core, "candidate", null, CancellationToken.None);
+        await Assert.That(result.Success).IsFalse();
+        await Assert.That(result.Message!).Contains(core.ToString());
+
+        var cancelled = new CancellationToken(canceled: true);
+        var validation = CoreManager.ValidateConfigAsync(core, "candidate", null, cancelled);
+        await Assert.That(validation.IsCanceled).IsTrue();
+    }
+
+    [Test]
     public async Task ConfigRollbackRestorePutsTheOldConfigBackBeforeRestart()
     {
         var dir = Path.Combine(Path.GetTempPath(), $"v2fl-rollback-{Guid.NewGuid():N}");
@@ -579,7 +711,7 @@ public class HostTests
         try
         {
             await File.WriteAllTextAsync(target, "old-config");
-            var rollback = new CoreManager.ConfigRollback(target);
+            var rollback = new ConfigRollback(target);
             await File.WriteAllTextAsync(candidate, "new-config");
             rollback.InstallCandidate(candidate);
             await Assert.That(await File.ReadAllTextAsync(target)).IsEqualTo("new-config");

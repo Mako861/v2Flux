@@ -539,10 +539,18 @@ public partial class V2FluxUserRulesWindow : Window
             // Apply to a running managed Mihomo without dropping TUN/cores; a
             // full reload is only needed when no managed plan is running or TUN
             // settings changed.
-            var hotReload = await V2FluxHost.Current.TryHotReloadConfigAsync();
+            var globalMode = string.Equals(config.V2FluxItem.RoutingMode, "global", StringComparison.OrdinalIgnoreCase);
+            if (globalMode != _globalRules)
+            {
+                var target = _globalRules ? "Global" : "Rules";
+                NoticeManager.Instance.SendMessageEx($"Правила сохранены ({count}). Они действуют только в режиме {target}.");
+                Close();
+                return;
+            }
+            var hotReload = await V2FluxHost.Plan.TryHotReloadConfigAsync();
             if (hotReload.Success)
             {
-                NoticeManager.Instance.SendMessageEx($"Правила сохранены и применены без перезапуска ядер ({count}).");
+                NoticeManager.Instance.SendMessageEx($"Mihomo подтвердил загрузку правил ({count}). Они действуют для новых соединений.");
             }
             else
             {

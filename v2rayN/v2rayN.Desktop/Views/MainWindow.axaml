@@ -21,6 +21,7 @@
     mc:Ignorable="d">
     <Window.Resources>
         <conv:HealthToBrushConverter x:Key="HealthToBrush" />
+        <SolidColorBrush x:Key="V2FluxHealthReadyBrush" Color="#22C55E" />
     </Window.Resources>
     <dialogHost:DialogHost CloseOnClickAway="True" DisableOpeningAnimation="True">
         <DockPanel>
@@ -160,10 +161,10 @@
                                 <StackPanel IsVisible="{Binding !StatusBarViewModel.IsHealthBusy}" Spacing="1" HorizontalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
                                         <Grid Width="8" Height="8" VerticalAlignment="Center">
-                                            <Ellipse Fill="{DynamicResource SemiColorDanger}" IsVisible="{Binding StatusBarViewModel.HealthText, Converter={StaticResource HealthToBrush}, ConverterParameter=error}" />
-                                            <Ellipse Fill="{DynamicResource SemiColorWarning}" IsVisible="{Binding StatusBarViewModel.HealthText, Converter={StaticResource HealthToBrush}, ConverterParameter=warning}" />
-                                            <Ellipse Fill="{DynamicResource SemiColorSuccess}" IsVisible="{Binding StatusBarViewModel.HealthText, Converter={StaticResource HealthToBrush}, ConverterParameter=success}" />
-                                            <Ellipse Fill="{DynamicResource SemiColorInformation}" IsVisible="{Binding StatusBarViewModel.HealthText, Converter={StaticResource HealthToBrush}, ConverterParameter=info}" />
+                                            <Ellipse Fill="{DynamicResource SemiColorDanger}" IsVisible="{Binding StatusBarViewModel.HealthState, Converter={StaticResource HealthToBrush}, ConverterParameter=error}" />
+                                            <Ellipse Fill="{DynamicResource SemiColorWarning}" IsVisible="{Binding StatusBarViewModel.HealthState, Converter={StaticResource HealthToBrush}, ConverterParameter=warning}" />
+                                            <Ellipse Fill="{StaticResource V2FluxHealthReadyBrush}" IsVisible="{Binding StatusBarViewModel.HealthState, Converter={StaticResource HealthToBrush}, ConverterParameter=success}" />
+                                            <Ellipse Fill="{DynamicResource SemiColorInformation}" IsVisible="{Binding StatusBarViewModel.HealthState, Converter={StaticResource HealthToBrush}, ConverterParameter=info}" />
                                         </Grid>
                                         <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorText0}" VerticalAlignment="Center" Text="{Binding StatusBarViewModel.HealthTitle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                         <Border Padding="5,1" VerticalAlignment="Center" Background="{DynamicResource SemiColorFill2}" CornerRadius="7" IsVisible="{Binding StatusBarViewModel.EnableTun}">

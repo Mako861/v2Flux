@@ -619,7 +619,7 @@ public class ClashApiPanelTests
         public Task OnCoreStartedAsync(CoreConfigContext? managedPreContext) => Task.CompletedTask;
         public Task OnCoreStoppedAsync() => Task.CompletedTask;
         public Task OnCoreFailedAsync(string reason) => Task.CompletedTask;
-        public Task SetKillSwitchAsync(bool enabled) => Task.CompletedTask;
+        public Task<RetResult> SetKillSwitchAsync(bool enabled) => Task.FromResult(new RetResult(true, null, null));
         public Task<RetResult> ExportDiagnosticLogAsync() => Task.FromResult(new RetResult(false, "test host", null));
         public bool IsV2Flux(ProfileItem node) => false;
         public Task<SubscriptionMode?> AskSubscriptionModeAsync(IReadOnlyList<string> urls) => Task.FromResult<SubscriptionMode?>(null);

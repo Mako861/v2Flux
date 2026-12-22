@@ -1,7 +1,9 @@
 <Project>
 
     <PropertyGroup>
-        <Version>8.0.5.13</Version>
+        <Version>0.1.4</Version>
+        <CoreVersion>8.0.5</CoreVersion>
+        <CoreRevision>c564ea0a83ef83833766a1245f1ea771342332bf</CoreRevision>
         <!-- Make the product/file version visible in Windows Explorer too; the
              default single-file apphost otherwise reports the .NET host version. -->
         <AssemblyVersion>$(Version)</AssemblyVersion>
@@ -13,6 +15,11 @@
         <Company>v2Flux contributors</Company>
         <Description>v2Flux - fork of v2RayN with Mihomo TUN and Xray transport</Description>
     </PropertyGroup>
+
+    <ItemGroup>
+        <AssemblyMetadata Include="CoreVersion" Value="$(CoreVersion)" />
+        <AssemblyMetadata Include="CoreRevision" Value="$(CoreRevision)" />
+    </ItemGroup>
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>

@@ -47,7 +47,7 @@ public static class XrayPayloadParser
     internal static UserRulesMarker? DetectMarker(JsonArray? rules, List<string>? warnings = null)
     {
         if (rules is null) return null;
-        var markers = rules.Select((node, index) => (Index: index, Tag: node is JsonObject rule ? JsonSupport.StrictString(rule["ruleTag"]) : null))
+        var markers = rules.Select((node, index) => (Index: index, Tag: node is JsonObject rule && JsonSupport.TryGetUniquePropertyIgnoreCase(rule, "ruleTag", out var tag) ? JsonSupport.StrictString(tag) : null))
             .Where(x => ContainsMarker(x.Tag))
             .Select(x => (x.Index, x.Tag, Kind: ClassifyMarker(x.Tag!)))
             .ToList();
@@ -83,7 +83,7 @@ public static class XrayPayloadParser
             ?? JsonSupport.String(source["ps"])
             ?? string.Empty;
         var warnings = new List<string>();
-        var marker = DetectMarker((source["routing"] as JsonObject)?["rules"] as JsonArray, warnings);
+        var marker = DetectMarker(RoutingInput.Read(source).Rules, warnings);
         return new(source, remarks, tag, protocol, marker, JsonSupport.Hash(source)) { Warnings = warnings.AsReadOnly() };
     }
 

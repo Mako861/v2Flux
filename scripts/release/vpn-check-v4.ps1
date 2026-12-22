@@ -17,14 +17,13 @@
     Что скрипт делает, чтобы не собрать лишнего:
       - всегда скрывает ссылки подписок, ключи, пароли, токены и пути в URL,
         имя пользователя и компьютера, MAC-адреса, BSSID и DUID;
-      - без -Full не собирает SSID Wi-Fi, город по IP, полные списки программ, расширений,
+      - без -Full не собирает SSID Wi-Fi, полные списки программ, расширений,
         задач, автозагрузки, угроз и исключений Defender, адреса корпоративных VPN и NRPT,
         а в логах клиентов прячет домены, внешние IP и UUID.
 
     Куда скрипт обращается по сети (владельцы этих сервисов видят IP пользователя):
-      ya.ru, google.com, youtube.com, github.com, raw.githubusercontent.com: проверка доступа;
-      ipinfo.io: внешний IP и страна;
-      DNS 1.1.1.1, 8.8.8.8, 77.88.8.8 и ping до них: проверка DNS и связи;
+      www.gstatic.com/generate_204, google.com, youtube.com, github.com, raw.githubusercontent.com: проверка доступа;
+      DNS 1.1.1.1, 8.8.8.8 и ping до них: проверка DNS и связи;
       сервер из -Server, если он задан.
 
     Чужие программы скрипт не запускает: версии берёт из свойств файлов.
@@ -189,9 +188,9 @@ $UninstallKeys = @(
 )
 
 # Адреса для проверок
-$TestSites      = 'https://ya.ru', 'https://www.google.com', 'https://www.youtube.com', 'https://github.com', 'https://raw.githubusercontent.com'
-$TestDnsServers = '1.1.1.1', '8.8.8.8', '77.88.8.8'
-$IpInfoUrl      = 'https://ipinfo.io/json'
+$ProbeUrl       = 'https://www.gstatic.com/generate_204'
+$TestSites      = $ProbeUrl, 'https://www.google.com', 'https://www.youtube.com', 'https://github.com', 'https://raw.githubusercontent.com'
+$TestDnsServers = '1.1.1.1', '8.8.8.8'
 
 #endregion
 
@@ -365,27 +364,15 @@ function Limit-Text([string] $Text, [int] $MaxLength) {
     if ($Text.Length -gt $MaxLength) { $Text.Substring(0, $MaxLength) + '...' } else { $Text }
 }
 
-# HTTP-код и время ответа, напрямую, мимо любых прокси. Пример результата: "200 0.153s"
-function Test-Url([string] $Url) {
-    "$(curl.exe -sS --noproxy '*' -o NUL -w '%{http_code} %{time_total}s' --max-time 8 $Url 2>&1)"
-}
-
-# GET-запрос и разбор JSON. Proxy: адрес вида socks5h://127.0.0.1:10808, пусто = напрямую
-function Get-JsonViaCurl([string] $Url, [string] $Proxy = '', [int] $TimeoutSec = 8) {
-    $curlArgs = @('-sS', '--max-time', $TimeoutSec)
-    if ($Proxy) { $curlArgs += @('-x', $Proxy) } else { $curlArgs += @('--noproxy', '*') }
-    $output = @(curl.exe @curlArgs $Url 2>$null)
-    try { ($output -join "`n") | ConvertFrom-Json } catch { $null }
-}
-
-# Ответ ipinfo.io одной строкой. Без -Full: IP без двух последних октетов и только страна, без города
-function Format-IpInfo($Info, [switch] $Detailed) {
-    if (-not $Info.ip) { return 'нет ответа' }
-    if ($Detailed) { return "$($Info.ip) $($Info.country) $($Info.region) $($Info.city) $($Info.org)" }
-    $ip = $Info.ip
-    if ($ip -match '^(\d+\.\d+)\.\d+\.\d+$') { $ip = "$($Matches[1]).x.x" }
-    elseif ($ip -match '^([0-9a-f]+:[0-9a-f]+):') { $ip = "$($Matches[1]):..." }
-    "$ip $($Info.country) $($Info.org)"
+# HTTPS status and duration. A system request may still travel via TUN.
+# Explicit proxy tests use the same destination and retain certificate validation.
+function Test-Url([string] $Url, [string] $Proxy = '', [int] $TimeoutSec = 8) {
+    $curlArgs = @('-4', '-sS', '-o', 'NUL', '-w', '%{http_code} %{time_total}s', '--max-time', $TimeoutSec)
+    if ($Proxy) { $curlArgs += @('--proxy', $Proxy, '--noproxy', 'localhost') }
+    else { $curlArgs += @('--noproxy', '*') }
+    $output = @(curl.exe @curlArgs $Url 2>&1)
+    if ($LASTEXITCODE -ne 0) { return "curl exit ${LASTEXITCODE}: $($output -join ' ')" }
+    $output -join ' '
 }
 
 #endregion
@@ -519,7 +506,7 @@ function Get-ListeningPorts {
         Select-Object LocalAddress, LocalPort, @{ Name = 'Process'; Expression = { $processNames[[int]$_.OwningProcess] } }
 }
 
-# Порты VPN-клиентов, через которые можно проверить VPN насквозь
+# Candidate local ports for the HTTPS reachability probe
 function Select-ClientProxyPorts($ListeningPorts) {
     $ListeningPorts | Where-Object {
         $_.Process -match $ClientPattern -and
@@ -644,8 +631,8 @@ function Get-DnsState {
 
 # Расхождение часов с реальным временем в секундах, по заголовку Date ответа сайта. $null, если сверить не удалось
 function Get-ClockSkewSeconds {
-    foreach ($url in 'https://ya.ru', 'https://www.google.com') {
-        $dateHeader = @(curl.exe -sSI --noproxy '*' --max-time 8 $url 2>$null) | Where-Object { $_ -match '^date:\s*(.+)$' } | Select-Object -First 1
+    foreach ($url in $ProbeUrl, 'https://www.google.com') {
+        $dateHeader = @(curl.exe -4 -sSI --noproxy '*' --max-time 8 $url 2>$null) | Where-Object { $_ -match '^date:\s*(.+)$' } | Select-Object -First 1
         if ($dateHeader -match '^date:\s*(.+)$') {
             try {
                 $serverTime = [DateTimeOffset]::Parse($Matches[1].Trim(), [Globalization.CultureInfo]::InvariantCulture)
@@ -658,28 +645,26 @@ function Get-ClockSkewSeconds {
 
 function Get-DirectConnectivity {
     [pscustomobject]@{
-        YaRu       = Test-Url 'https://ya.ru'
-        GitHubRaw  = Test-Url 'https://raw.githubusercontent.com'
-        ExternalIp = Get-JsonViaCurl $IpInfoUrl
+        Probe     = Test-Url $ProbeUrl
+        GitHubRaw = Test-Url 'https://raw.githubusercontent.com'
     }
 }
 
-# VPN насквозь: запрос к ipinfo.io через каждый локальный порт клиента (не больше 6 портов).
-# Здесь виден IP VPN-сервера, а не пользователя, поэтому он не маскируется
+# Probe detected TCP listener ports. A successful response proves reachability
+# through that listener only; it does not prove that the VPN owns the egress.
 function Test-ClientProxyPorts($Ports) {
     foreach ($port in @($Ports | Select-Object -First 6)) {
-        $result = $null
-        $country = $null
+        $attempts = @()
+        $ok = $false
         foreach ($scheme in 'socks5h', 'http') {
-            $info = Get-JsonViaCurl $IpInfoUrl -Proxy "${scheme}://127.0.0.1:$($port.LocalPort)" -TimeoutSec 6
-            if ($info.ip) {
-                $result = "$($info.ip) $($info.country) $($info.org) (через $scheme)"
-                $country = $info.country
+            $response = Test-Url $ProbeUrl -Proxy "${scheme}://127.0.0.1:$($port.LocalPort)" -TimeoutSec 6
+            $attempts += "${scheme}: $response"
+            if ($response -match '^204 ') {
+                $ok = $true
                 break
             }
         }
-        if (-not $result) { $result = 'не ответил (это не прокси-порт или VPN не работает)' }
-        [pscustomobject]@{ Port = $port.LocalPort; Process = $port.Process; Ok = [bool]$country; Country = $country; Result = $result }
+        [pscustomobject]@{ Port = $port.LocalPort; Process = $port.Process; Ok = $ok; Result = $attempts -join '; ' }
     }
 }
 
@@ -695,7 +680,7 @@ function Test-VpnServer([string] $Address) {
         Address  = "${hostName}:$port"
         Host     = $hostName
         TcpOk    = $tcpOk
-        TlsLines = @(curl.exe -skv --noproxy '*' --max-time 8 -o NUL "https://${hostName}:$port" 2>&1 | ForEach-Object { "$_" } |
+        TlsLines = @(curl.exe -4 -sv --noproxy '*' --max-time 8 -o NUL "https://${hostName}:$port" 2>&1 | ForEach-Object { "$_" } |
             Where-Object { $_ -match 'Connected to|SSL connection|TLS|reset|timed out|refused|Could not' } | Select-Object -First 10)
     }
 }
@@ -905,26 +890,17 @@ function Get-Findings($Data) {
         Add-Problem "Часы расходятся с реальным временем на $($Data.ClockSkew) с: VMess/Reality могут не работать"
     }
 
-    # --- интернет напрямую ---
+    # --- HTTPS reachability ---
     $direct = $Data.Direct
-    if ($direct.YaRu -notmatch '^[23]\d\d ') { Add-Problem "Нет доступа к ya.ru ($($direct.YaRu)): проблема в сети, а не в VPN" }
-    if ($direct.GitHubRaw -notmatch '^[2-4]\d\d ') { Add-Note "raw.githubusercontent.com недоступен ($($direct.GitHubRaw)): обновления Clash и списки правил будут падать без прокси" }
-    $externalIp = $direct.ExternalIp
-    if ($externalIp.country -and $externalIp.country -ne 'RU') {
-        if ($Data.Adapters.TunAdaptersUp.Count) { Add-Note "Весь трафик системы идёт через VPN (TUN): $(Format-IpInfo $externalIp)" }
-        else { Add-Note "Внешний IP без прокси не российский ($(Format-IpInfo $externalIp)): пользователь за границей, либо VPN работает на роутере или через неизвестный скрипту клиент" }
-    }
+    if ($direct.Probe -notmatch '^204 ') { Add-Note "Системный HTTPS-запрос не получил 204 ($($direct.Probe)); причина и путь трафика не установлены" }
+    if ($direct.GitHubRaw -notmatch '^[2-4]\d\d ') { Add-Note "raw.githubusercontent.com недоступен ($($direct.GitHubRaw))" }
 
-    # --- VPN насквозь ---
     $working = @($Data.EndToEnd | Where-Object Ok)
-    if ($working.Count) {
-        foreach ($check in $working) {
-            if ($check.Country -eq 'RU') { Add-Note "Через порт $($check.Port) ($($check.Process)) ipinfo.io видит российский IP: $($check.Result). Норма, если в маршрутизации VPN сайты проверки IP идут напрямую" }
-            else { Add-Note "VPN работает через порт $($check.Port) ($($check.Process)): $($check.Result)" }
-        }
+    foreach ($check in $working) {
+        Add-Note "Через порт $($check.Port) ($($check.Process)) получен HTTPS 204: $($check.Result). Маршрут и выход VPN этим не подтверждены."
     }
-    elseif ($Data.EndToEnd.Count) { Add-Problem 'Клиент запущен, но через его порты в интернет не выйти: смотреть подписку, сервер, логи' }
-    elseif (-not $running.Count) { Add-Note 'Ни один VPN-клиент сейчас не запущен, проверка VPN насквозь пропущена' }
+    if (-not $working.Count -and $Data.EndToEnd.Count) { Add-Note 'Проверенные локальные порты не дали HTTPS 204; это могут быть служебные порты, состояние VPN неизвестно' }
+    elseif (-not $running.Count) { Add-Note 'Запущенные VPN-клиенты не обнаружены' }
 
     # --- сервер ---
     if ($Data.ServerCheck -and -not $Data.ServerCheck.TcpOk) { Add-Problem "До сервера $($Data.ServerCheck.Address) не проходит TCP: сервер лежит или заблокирован" }
@@ -963,11 +939,12 @@ function Get-SummaryTiles($Data) {
     else { New-Tile 'VPN-клиент' 'не запущен' }
 
     $working = @($Data.EndToEnd | Where-Object Ok)
-    if ($working.Count) { New-Tile 'VPN насквозь' "работает: $($working[0].Country), порт $($working[0].Port)" 'ok' }
-    elseif ($Data.EndToEnd.Count) { New-Tile 'VPN насквозь' 'не работает' 'bad' }
-    else { New-Tile 'VPN насквозь' 'не проверялось' }
+    if ($working.Count) { New-Tile 'HTTPS через локальный порт' "204, порт $($working[0].Port)" 'ok' }
+    elseif ($Data.EndToEnd.Count) { New-Tile 'HTTPS через локальный порт' '204 не получен' }
+    else { New-Tile 'HTTPS через локальный порт' 'не проверялось' }
 
-    New-Tile 'Внешний IP напрямую' (Format-IpInfo $Data.Direct.ExternalIp -Detailed:$Full)
+    New-Tile 'Системный HTTPS (без явного прокси)' $Data.Direct.Probe
+    New-Tile 'Маршрут VPN / утечки' 'не установлены этой проверкой'
 
     $winInet = $Data.Proxy.WinInet
     if ($winInet.ProxyEnable -eq 1) { New-Tile 'Системный прокси' $winInet.ProxyServer } else { New-Tile 'Системный прокси' 'выключен' }
@@ -1311,7 +1288,7 @@ if (-not $OutFile) {
 }
 
 # Домены, которые не прячем в логах: наши проверочные сайты и проверяемый сервер
-$KeepDomains = @($TestSites | ForEach-Object { ([uri]$_).Host }) + 'ipinfo.io'
+$KeepDomains = @($TestSites | ForEach-Object { ([uri]$_).Host })
 
 Write-Host 'Диагностика VPN. Скрипт только читает систему и ничего не меняет.' -ForegroundColor Yellow
 Write-Host 'Ссылки подписок, пароли, имя пользователя и компьютера в отчёте будут скрыты.'
@@ -1337,7 +1314,7 @@ Write-Host '  DNS, hosts, время'
 $data.Dns       = Get-DnsState
 $data.ClockSkew = Get-ClockSkewSeconds
 
-Write-Host '  Интернет и VPN насквозь'
+Write-Host '  Системный HTTPS и локальные порты'
 $data.Direct   = Get-DirectConnectivity
 $data.EndToEnd = @(Test-ClientProxyPorts $data.ClientPorts)
 
@@ -1394,7 +1371,7 @@ $sections = @(& {
     }
 
     Set-ReportGroup 'VPN'
-    Invoke-Section 'VPN насквозь (через порты запущенных клиентов)' {
+    Invoke-Section 'HTTPS через локальные порты (маршрут не подтверждён)' {
         if ($data.EndToEnd.Count) { $data.EndToEnd | Select-Object Port, Process, Result } else { 'Нет слушающих портов VPN-клиентов' }
     }
     Invoke-Section 'Проверка сервера' {
@@ -1547,8 +1524,8 @@ $sections = @(& {
     Invoke-Section 'Проверка сайтов (как их видит система, через TUN если он включён)' {
         foreach ($url in $TestSites) { [pscustomobject]@{ 'Сайт' = $url; 'Ответ (код, время)' = Test-Url $url } }
     }
-    Invoke-Section 'Внешний IP (напрямую, без прокси)' {
-        [pscustomobject]@{ 'Внешний IP' = Format-IpInfo $data.Direct.ExternalIp -Detailed:$Full } | Show-Properties
+    Invoke-Section 'HTTPS: системный запрос без явного прокси (TUN возможен)' {
+        [pscustomobject]@{ 'URL' = $ProbeUrl; 'Ответ (код, время)' = $data.Direct.Probe } | Show-Properties
     }
     Invoke-Section 'Слушающие порты' { $data.Listening | Select-Object LocalAddress, LocalPort, Process }
 

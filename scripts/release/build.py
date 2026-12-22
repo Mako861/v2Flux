@@ -111,35 +111,49 @@ def snapshot():
 
 
 def version_info():
-    version = ET.parse(SOURCE / "Directory.Build.props").findtext("./PropertyGroup/Version")
-    if not version or not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){3}", version):
-        raise ValueError("Directory.Build.props must specify a four-part release Version")
-    base, revision = version.rsplit(".", 1)
-    suffix = f"-{int(revision):02d}"
+    props = ET.parse(SOURCE / "Directory.Build.props")
+    version = props.findtext("./PropertyGroup/Version", "")
+    core = props.findtext("./PropertyGroup/CoreVersion", "")
+    revision = props.findtext("./PropertyGroup/CoreRevision", "")
+    for number in (version, core):
+        if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", number):
+            raise ValueError(f"Expected a three-part version, got {number!r}")
+    if not re.fullmatch(r"[a-f0-9]{40}", revision):
+        raise ValueError("CoreRevision must be a full Git SHA")
     constants = (SOURCE / "ServiceLib/V2Flux/V2FluxConstants.cs").read_text(encoding="utf-8-sig")
-    if (f'BaseVersion = "{base}";' not in constants or f'DisplayVersion = BaseVersion + "{suffix}";' not in constants
-            or f'UpdateRepository = "{CHANNEL}";' not in constants):
-        raise ValueError("release metadata does not match V2FluxConstants.cs")
-    return version, base, base + suffix
+    if f'UpdateRepository = "{CHANNEL}";' not in constants:
+        raise ValueError("release channel does not match V2FluxConstants.cs")
+    return version, core, revision
 
 
-def publish_project(project, rid, output, *, bundle_native=False, trim=False):
+def release_tag(version, expected):
+    # The last legacy tag carries the same 0.1.0 binary for existing clients.
+    if version == "0.1.0" and expected == "v8.0.5.14":
+        return expected
+    tag = f"v{version}"
+    if expected is not None and tag != expected:
+        raise ValueError(f"requested tag {expected!r} does not match project version ({tag})")
+    return tag
+
+
+def publish_project(project, rid, output, *, bundle_native=False, trim=False, jobs=None):
     flags = ["-p:IncludeNativeLibrariesForSelfExtract=true"] if bundle_native else []
     if trim:
         flags += ["-p:PublishTrimmed=true", "-p:TrimMode=partial"]
+    parallel = "-m" if jobs is None else f"-m:{jobs}"
     subprocess.run(["dotnet", "publish", str(SOURCE / project / f"{project}.csproj"), "-c", "Release",
                     "-r", rid, "--self-contained", "true", "-p:PublishSingleFile=true", "-p:PublishTrimmed=false",
-                    "-p:PublishReadyToRun=false", "-nodeReuse:false", "-m:1", "-o", str(output), *flags],
+                    "-p:PublishReadyToRun=false", "-nodeReuse:false", parallel, "-o", str(output), *flags],
                    cwd=ROOT, check=True)
 
 
-def package(rid, tmp, result, version, base, tag, trim=False):
+def package(rid, tmp, result, version, base, tag, trim=False, jobs=None):
     root, name, os_name, arch = package_names(rid)
     windows = os_name == "windows"
     out = tmp / root
     helper = tmp / f"helper-{rid}"
-    publish_project("v2rayN.Desktop", rid, out, trim=trim)
-    publish_project("AmazTool", rid, helper, bundle_native=True)
+    publish_project("v2rayN.Desktop", rid, out, trim=trim, jobs=jobs)
+    publish_project("AmazTool", rid, helper, bundle_native=True, jobs=jobs)
     updater = "AmazTool.exe" if windows else "AmazTool"
     shutil.copyfile(helper / updater, out / updater)
     for group in ("common", rid):
@@ -177,10 +191,10 @@ def package(rid, tmp, result, version, base, tag, trim=False):
     return dict(name=name, rid=rid, os=os_name, arch=arch, assetRoot=root, size=path.stat().st_size, sha256=digest(path))
 
 
-def release_notes(display, version, base, assets):
+def release_notes(version, base, assets):
     """Single deterministic release body: one header and one list of ZIPs."""
     lines = [
-        f"# v2Flux {display} ({version})",
+        f"# v2Flux {version}",
         "",
         f"Based on v2RayN {base}. Unzip the package for your OS and CPU into a separate directory.",
         "",
@@ -189,14 +203,51 @@ def release_notes(display, version, base, assets):
     return "\n".join(lines) + "\n"
 
 
+def install_test_result(result, dist):
+    """Replace generated test assets only after the new package is verified."""
+    if dist.is_symlink() or (dist.exists() and not dist.is_dir()):
+        raise ValueError(f"invalid test output directory: {dist}")
+    if not dist.exists():
+        result.rename(dist)
+        return
+
+    sources = sorted(result.iterdir())
+    for source in sources:
+        destination = dist / source.name
+        if destination.is_symlink() or (destination.exists() and not destination.is_file()):
+            raise ValueError(f"invalid existing test asset: {destination}")
+
+    backup = dist / ".rollback"
+    backup.mkdir()  # A second installation cannot replace assets concurrently.
+    installed = []
+    try:
+        for source in sources:
+            destination = dist / source.name
+            if destination.exists():
+                destination.replace(backup / source.name)
+            source.replace(destination)
+            installed.append(destination)
+    except OSError:
+        # Preserve rollback files if restoration itself fails.
+        for destination in reversed(installed):
+            destination.unlink()
+        for old in backup.iterdir():
+            old.replace(dist / old.name)
+        backup.rmdir()
+        raise
+    shutil.rmtree(backup)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--targets", nargs="+", choices=TARGETS, default=TARGETS)
+    parser.add_argument("--targets", nargs="+", choices=TARGETS)
+    parser.add_argument("--test", action="store_true", help="Build Windows x64 into the single replaceable test-win-x64 directory")
     parser.add_argument("--dist", type=Path, help="New directory for the assembled release")
     parser.add_argument("--cache", type=Path, default=ROOT / "artifacts/release-cache")
     parser.add_argument("--require-tag", action="store_true", help="Require clean HEAD at v<Version> and all four targets")
     parser.add_argument("--expect-tag", help="Require the specified tag to equal v<Version>")
     parser.add_argument("--trim", action="store_true", help="Experimental: publish with PublishTrimmed=partial (smaller ZIP, lower RSS; needs smoke)")
+    parser.add_argument("--jobs", type=int, help="Limit MSBuild processes (default: parallel; 1 for restricted build environments)")
     parser.add_argument("--verify-zip", nargs=2, metavar=("RID", "ZIP"))
     args = parser.parse_args()
     try:
@@ -206,21 +257,28 @@ def main():
                 raise ValueError(f"unsupported target: {rid}")
             verify_zip(rid, Path(path))
             return
+        if args.test:
+            if args.dist is not None or args.require_tag or (args.targets is not None and args.targets != ["win-x64"]):
+                raise ValueError("--test uses the fixed test-win-x64 output and Windows x64 only")
+            args.targets = ["win-x64"]
+        elif args.targets is None:
+            args.targets = TARGETS
         if len(set(args.targets)) != len(args.targets):
             raise ValueError("duplicate target")
+        if args.jobs is not None and args.jobs < 1:
+            raise ValueError("--jobs must be positive")
         for tool in ("git", "dotnet", "curl"):
             if not shutil.which(tool):
                 raise ValueError(f"missing required tool: {tool}")
-        version, base, display = version_info()
-        tag = f"v{version}"
-        if args.expect_tag is not None and tag != args.expect_tag:
-            raise ValueError(f"requested tag {args.expect_tag!r} does not match project version ({tag})")
+        version, base, revision = version_info()
+        tag = release_tag(version, args.expect_tag)
         commit, status = snapshot()
         if args.require_tag and (status or set(args.targets) != set(TARGETS)
                                  or git("rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}") != commit):
             raise ValueError(f"release requires all targets and a clean checkout at {tag}")
-        dist = (args.dist or ROOT / "artifacts/release" / tag).absolute()
-        if dist.exists() or dist.is_symlink():
+        dist = (ROOT / "artifacts/release" / "test-win-x64" if args.test
+                else args.dist or ROOT / "artifacts/release" / tag).absolute()
+        if not args.test and (dist.exists() or dist.is_symlink()):
             raise ValueError(f"destination already exists; choose a new --dist: {dist}")
         dist.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".build-release-", dir=dist.parent) as temp:
@@ -229,21 +287,25 @@ def main():
             result.mkdir()
             subprocess.run([sys.executable, str(HERE / "prepare_inputs.py"), "--cache", str(args.cache),
                             "--out", str(tmp / "inputs"), *args.targets], check=True)
-            assets = [package(rid, tmp, result, version, base, tag) for rid in args.targets]
+            assets = [package(rid, tmp, result, version, base, tag, trim=args.trim, jobs=args.jobs) for rid in args.targets]
             if snapshot() != (commit, status):
                 raise ValueError("checkout changed while building")
-            manifest = dict(product="v2Flux", version=version, displayVersion=display, tag=tag, commit=commit,
+            manifest = dict(product="v2Flux", version=version, displayVersion=version, tag=tag, commit=commit,
+                            coreVersion=base, coreRevision=revision,
                             dirty=bool(status), base=f"v2RayN {base}", license="GPL-3.0", channel=CHANNEL,
                             inputs={"lockSha256": digest(LOCK)}, assets=assets,
                             builtAt=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
             (result / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
             (result / "SHA256SUMS.txt").write_text("".join(f"{a['sha256']}  {a['name']}\n" for a in assets), encoding="utf-8")
-            (result / "RELEASE_NOTES.md").write_text(release_notes(display, version, base, assets), encoding="utf-8")
+            (result / "RELEASE_NOTES.md").write_text(release_notes(version, base, assets), encoding="utf-8")
             # The handoff must be publishable from Windows where gh is
             # authenticated; include the publisher itself so a build cannot
             # produce a directory without it.
             shutil.copy2(HERE / "publish.py", result / "publish.py")
-            result.rename(dist)
+            if args.test:
+                install_test_result(result, dist)
+            else:
+                result.rename(dist)
         print(f"Release files: {dist}")
     except (OSError, ValueError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
         parser.exit(1, f"release build: {error}\n")

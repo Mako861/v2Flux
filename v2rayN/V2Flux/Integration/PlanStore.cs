@@ -1,3 +1,4 @@
+using ServiceLib.Models.Entities;
 using V2Flux.Core;
 
 namespace V2Flux.Integration;
@@ -5,6 +6,7 @@ namespace V2Flux.Integration;
 public sealed class PlanState
 {
     public required BridgePlan Plan { get; set; }
+    internal MihomoRuleCheck? RuleCheck { get; set; }
     public bool IsAdapted { get; internal set; }
     public ConvertedRules Converted { get; set; } = new([], new ConversionReport());
     public List<string> ServerDomainsOrIps { get; set; } = [];
@@ -44,6 +46,9 @@ public sealed class PlanState
 
     /// <summary>True when the running Mihomo received this YAML via hot-reload after start.</summary>
     public bool MihomoHotReloaded { get; set; }
+
+    /// <summary>Database identity of the profile that owns this plan.</summary>
+    public string? ProfileId { get; set; }
 
     /// <summary>Remarks of the managed profile that produced this plan (display only).</summary>
     public string? ProfileName { get; set; }
@@ -100,6 +105,15 @@ public sealed class PlanStore
         }
     }
 
+    internal PlanState? Prepared(ProfileItem preNode)
+    {
+        lock (SyncRoot)
+        {
+            return _prepared is { } entry && entry.PreId == preNode.IndexId && entry.State.Plan.BridgePort == preNode.Port
+                ? entry.State : null;
+        }
+    }
+
     internal bool TryPromote(string preId, int bridgePort, out PlanState state)
     {
         lock (SyncRoot)
@@ -123,13 +137,12 @@ public sealed class PlanStore
     {
         lock (SyncRoot)
         {
-            if (_prepared is null) return;
-            var matches = (!string.IsNullOrEmpty(preId) && _prepared.PreId == preId)
-                || _prepared.State.Plan.BridgePort == bridgePort;
-            if (!matches) return;
-            if (ReferenceEquals(_candidate, _prepared)) _candidate = null;
-            _prepared = null;
+            if (Matches(_candidate)) _candidate = null;
+            if (Matches(_prepared)) _prepared = null;
         }
+
+        bool Matches(Entry? entry) => entry is not null &&
+            (!string.IsNullOrEmpty(preId) ? entry.PreId == preId : entry.State.Plan.BridgePort == bridgePort);
     }
 
     internal bool TryGetRunning(out PlanState state)

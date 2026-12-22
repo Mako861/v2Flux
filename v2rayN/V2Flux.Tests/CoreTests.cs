@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json.Nodes;
 using ServiceLib.Manager;
 using ServiceLib.Models.Configs;
+using ServiceLib.Models.Dto;
 using V2Flux.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -22,6 +23,40 @@ public class CoreTests
           {"remarks":"Synthetic Shadowsocks profile","outbounds":[{"tag":"proxy","protocol":"shadowsocks"}]}
         ]
         """;
+
+    [Test]
+    public async Task HotReloadSerializesControllerUpdatesAndRejectsShutdown()
+    {
+        var manager = new CoreManager();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondEntered = false;
+        var first = manager.RunHotReloadAsync(async () =>
+        {
+            entered.SetResult();
+            await release.Task;
+            return new RetResult(true, null, null);
+        });
+        Task<RetResult> second;
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            second = manager.RunHotReloadAsync(() =>
+            {
+                secondEntered = true;
+                return Task.FromResult(new RetResult(true, null, null));
+            });
+            await Assert.That(second.IsCompleted).IsFalse();
+            manager.BeginShutdown();
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        await Assert.That((await first).Success).IsTrue();
+        await Assert.That((await second).Success).IsFalse();
+        await Assert.That(secondEntered).IsFalse();
+    }
 
     [Test]
     [NotInParallel]
@@ -267,6 +302,19 @@ public class CoreTests
     }
 
     [Test]
+    public async Task GeneratedConfigMapsEditorProxyPolicyToXrayInBothModes()
+    {
+        var rules = new UserRule[] { new("DOMAIN", "example.test", "PROXY") };
+        foreach (var mode in new[] { MihomoMode.Rule, MihomoMode.Global })
+        {
+            var yaml = MihomoConfigGenerator.Generate(new(Plan(), ConvertRules("[]"),
+                rules, Mode: mode, GlobalUserRules: rules));
+            await Assert.That(yaml).Contains("DOMAIN,example.test,→ Xray");
+            await Assert.That(yaml).DoesNotContain("DOMAIN,example.test,PROXY");
+        }
+    }
+
+    [Test]
     public async Task GeneratedConfigHasNoDirectFallbackGroupSoBridgeFailureCannotBypassXray()
     {
         var yaml = MihomoConfigGenerator.Generate(new(AdaptedPlan(),
@@ -484,6 +532,23 @@ public class CoreTests
     }
 
     [Test]
+    [Arguments(@"C:\Apps\qBittorrent\*")]
+    [Arguments(@"C:\\Apps\\qBittorrent\\*")]
+    [Arguments(@"C:\\\Apps\\\qBittorrent\*")]
+    [Arguments("C:/Apps/qBittorrent/*")]
+    public async Task WindowsWildcardUsesLiteralSeparatorsAndKeepsSubscriptionPriority(string path)
+    {
+        var raw = $"PROCESS-PATH-WILDCARD,{path},DIRECT";
+        var rules = UserRuleTextParser.Parse(raw, MihomoConfigGenerator.ProxyName);
+        var converted = new ConvertedRules(["DOMAIN,first.test,REJECT"], new());
+        var yaml = MihomoConfigGenerator.Generate(new(Plan(), converted, rules));
+        var index = yaml.IndexOf(@"PROCESS-PATH-WILDCARD,C:\Apps\qBittorrent\*,DIRECT", StringComparison.Ordinal);
+        await Assert.That(index).IsGreaterThan(yaml.IndexOf("DOMAIN,first.test,REJECT", StringComparison.Ordinal));
+        await Assert.That(index).IsLessThan(yaml.IndexOf("MATCH,→ Xray", StringComparison.Ordinal));
+        await Assert.That(rules.Single().Value).IsEqualTo(@"C:\Apps\qBittorrent\*");
+    }
+
+    [Test]
     public async Task RawUserRulesAreParsedAndInserted()
     {
         var rules = UserRuleTextParser.Parse("""
@@ -650,7 +715,11 @@ public class CoreTests
         await Assert.That(partialYaml.TrimEnd().EndsWith("'MATCH,→ Xray'")).IsTrue();
         await Assert.That(partialYaml).DoesNotContain("MATCH,DIRECT");
 
-        var complete = ConvertRules("""[false,{"network":"tcp,udp","outboundTag":"direct"}]""");
+        // A provably removed inbound remains informational. A malformed scalar
+        // is not a valid Xray routing rule and must now mark conversion incomplete.
+        var complete = XrayRuleConverter.Convert(JsonNode.Parse("""
+            [{"inboundTag":["absent-inbound"],"outboundTag":"remote"},{"network":"tcp,udp","outboundTag":"direct"}]
+            """)!.AsArray(), "remote", MihomoConfigGenerator.ProxyName, sourceInboundTags: ["tun"]);
         await Assert.That(complete.Report.Incomplete).IsFalse();
         await Assert.That(complete.Report.Skipped[0]).Contains("informational");
         await Assert.That(MihomoConfigGenerator.Generate(new(Plan(), complete)).TrimEnd().EndsWith("'MATCH,DIRECT'")).IsTrue();

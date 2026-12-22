@@ -34,9 +34,9 @@ public partial class HardKillSwitchIntroWindow : Window
             config.V2FluxItem.KillSwitchHard = enable;
             config.V2FluxItem.HardKillSwitchIntroShown = true;
             await ConfigTextHandler.SaveConfig();
-            if (!enable && V2FluxHost.Current.IsHardKillSwitchArmed)
+            if (!enable && V2FluxHost.Guard.IsHardKillSwitchArmed)
             {
-                await V2FluxHost.Current.DisarmHardKillSwitchAsync();
+                await V2FluxHost.Guard.DisarmHardKillSwitchAsync();
             }
         }
         catch (Exception ex)

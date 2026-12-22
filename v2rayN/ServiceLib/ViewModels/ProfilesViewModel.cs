@@ -1,3 +1,6 @@
+using ServiceLib.V2Flux.Application;
+using ServiceLib.V2Flux.Runtime;
+
 namespace ServiceLib.ViewModels;
 
 public partial class ProfilesViewModel : MyReactiveObject
@@ -19,6 +22,8 @@ public partial class ProfilesViewModel : MyReactiveObject
     private readonly Dictionary<string, bool> _dicHeaderSort = new();
     private SpeedtestService? _speedtestService;
     private string? _pendingSelectIndexId;
+    private long _activationRevision;
+    private readonly Func<Task>? _reloadActiveProfile;
 
     #endregion private prop
 
@@ -93,8 +98,13 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     #region Init
 
-    public ProfilesViewModel()
+    public ProfilesViewModel() : this(null)
     {
+    }
+
+    internal ProfilesViewModel(Func<Task>? reloadActiveProfile)
+    {
+        _reloadActiveProfile = reloadActiveProfile;
         _config = ConfigTextHandler.Config;
 
         #region WhenAnyValue && ReactiveCommand
@@ -586,14 +596,14 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     public async Task SetDefaultServer(string? indexId)
     {
-        if (indexId.IsNullOrEmpty())
-        {
+        if (indexId.IsNullOrEmpty()) return;
+        var snapshot = ConnectionService.Instance.GetSnapshot();
+        if (snapshot.Stage == ConnectionStage.Ready && indexId == snapshot.RunningProfileId)
             return;
-        }
-        if (indexId == _config.IndexId)
-        {
-            return;
-        }
+
+        var activation = Interlocked.Increment(ref _activationRevision);
+        var status = StatusBarViewModel.Instance;
+        var tunRevision = status.TunIntentRevision;
         var item = await ConfigDbQuery.GetProfileItem(indexId);
         if (item is null)
         {
@@ -601,20 +611,32 @@ public partial class ProfilesViewModel : MyReactiveObject
             return;
         }
 
-        if (await ConfigTextHandler.SetDefaultServerIndex(indexId) == 0)
+        if (activation != Interlocked.Read(ref _activationRevision)) return;
+        if (_config.IndexId != indexId)
         {
+            if (await ConfigTextHandler.SetDefaultServerIndex(indexId) != 0) return;
             await RefreshServers();
-            // Explicit profile activation is a connect action: a managed
-            // profile needs TUN. Ask for the switch transition first; reloads
-            // triggered by settings/rules/F5 never flip TUN on their own.
-            if (item.PreSocksPort == V2FluxConstants.PreSocksSentinel
-                && !_config.TunModeItem.EnableTun
-                && !await StatusBarViewModel.Instance.SetTunDesiredAsync(true, publishReload: false))
+        }
+        if (activation != Interlocked.Read(ref _activationRevision) || _config.IndexId != indexId) return;
+
+        if (ManagedProfilePolicy.IsManagedProfile(item))
+        {
+            var latest = status.TunIntentRevision;
+            if (latest != tunRevision && !status.EnableTun) return;
+            // With a stable ON intent no TUN transition is needed: dispatch the
+            // profile reload directly through the normal reload channel.
+            if (!status.CanReloadExistingTunnel(latest))
             {
+                Logging.SaveLog("Profile activation: requesting TUN transition.");
+                await status.SetTunDesiredAsync(true, latest);
                 return;
             }
-            Reload();
         }
+        Logging.SaveLog("Profile activation: requesting core reload.");
+        if (_reloadActiveProfile is { } reloadActiveProfile)
+            await reloadActiveProfile();
+        else
+            Reload();
     }
 
     public async Task ShareServerAsync()

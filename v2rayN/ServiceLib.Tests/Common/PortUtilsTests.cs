@@ -161,6 +161,24 @@ public class PortUtilsTests
     }
 
     [Test]
+    public async Task GetFreeLoopbackPort_AvoidsOccupiedAndReservedPorts()
+    {
+        using var tcp = new TcpListener(IPAddress.Loopback, 0);
+        tcp.Start();
+        using var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var tcpPort = ((IPEndPoint)tcp.LocalEndpoint).Port;
+        var udpPort = ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
+        var excluded = new HashSet<int> { tcpPort, udpPort };
+        await PortUtils.CanBindLoopbackPort(tcpPort).Should().BeFalse();
+        await PortUtils.CanBindLoopbackPort(udpPort).Should().BeFalse();
+        var first = PortUtils.GetFreeLoopbackPort(tcpPort, excluded);
+        excluded.Add(first);
+        var second = PortUtils.GetFreeLoopbackPort(first, excluded);
+        await excluded.Contains(second).Should().BeFalse();
+        await PortUtils.CanBindLoopbackPort(second).Should().BeTrue();
+    }
+
+    [Test]
     public async Task GetFreePort_WhenDefaultIsTcpOccupied_ReturnsAnotherFreePort()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

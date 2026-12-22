@@ -1,4 +1,5 @@
 using ServiceLib.V2Flux;
+using ServiceLib.V2Flux.Application;
 
 namespace ServiceLib.ViewModels;
 
@@ -11,7 +12,7 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     public bool DesignMode { get; set; }
 
-    public ProfilesViewModel ProfilesViewModel { get; } = new();
+    public ProfilesViewModel ProfilesViewModel { get; }
     public MsgViewModel MsgViewModel { get; } = new();
     public ClashProxiesViewModel ClashProxiesViewModel { get; } = new();
     public ClashConnectionsViewModel ClashConnectionsViewModel { get; } = new();
@@ -96,6 +97,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         _config = ConfigTextHandler.Config;
         BlIsWindows = Utils.IsWindows();
         MainGirdOrientation = _config.UiItem.MainGirdOrientation;
+        ProfilesViewModel = new ProfilesViewModel(() => Reload());
         SubscriptionWorkflowViewModel = new SubscriptionWorkflowViewModel(ProfilesViewModel);
 
         #region WhenAnyValue && ReactiveCommand
@@ -655,159 +657,74 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     #region core job
 
-    private bool _hasNextReloadJob = false;
-    private readonly SemaphoreSlim _reloadSemaphore = new(1, 1);
+    private readonly ReloadCoordinator _reloadCoordinator = new();
 
-    public async Task Reload(bool isStartup = false)
+    public Task Reload(bool isStartup = false)
     {
-        //If there are unfinished reload job, marked with next job.
-        if (!await _reloadSemaphore.WaitAsync(0))
-        {
-            _hasNextReloadJob = true;
-            return;
-        }
+        if (DesignMode) return Task.CompletedTask;
+        return _reloadCoordinator.RunAsync(isStartup, ReloadOnceAsync, busy => SetReloadEnabled(!busy));
+    }
 
-        if (DesignMode)
+    private async Task ReloadOnceAsync(bool isStartup)
+    {
+        RxSchedulers.MainThreadScheduler.Schedule(() =>
         {
-            _reloadSemaphore.Release();
-            return;
-        }
-
-        try
-        {
-            SetReloadEnabled(false);
-
-            RxSchedulers.MainThreadScheduler.Schedule(() =>
+            if (TabMainSelectedIndex < 0)
             {
-                if (TabMainSelectedIndex < 0)
-                {
-                    TabMainSelectedIndex = 0;
-                }
+                TabMainSelectedIndex = 0;
+            }
+        });
+        var previousIndexId = _config.IndexId;
+        var connections = ConnectionService.Instance;
+        var command = await connections.ConnectOrSwitchAsync(previousIndexId, isStartup,
+            StatusBarViewModel.Instance.EnsureStartupTunPrivilegesAsync,
+            result => NoticeManager.Instance.NotifyValidatorResult(result));
+        if (_config.IndexId != previousIndexId) await RefreshServersDispatcherAsync();
+        if (command.Outcome == ConnectionOutcome.MissingProfile)
+            NoticeManager.Instance.Enqueue("Активный профиль не выбран. Выберите профиль и нажмите Reload.");
+        if (command.Outcome == ConnectionOutcome.TunDisabled && !isStartup)
+            NoticeManager.Instance.SendMessageEx("TUN выключен. Включите переключатель TUN, чтобы запустить v2Flux-профиль.");
+        if (command.Generation is not long startedGeneration || command.ProfileId is not string profileId
+            || !connections.IsCurrent(profileId, startedGeneration)) return;
+
+        await ConfigTextHandler.ResetDefaultServer();
+        // The availability probe runs in the background after the cores
+        // are already considered started; it must not hold Reload (and the
+        // "wait" banner) for a full second on every switch.
+        RxSchedulers.MainThreadScheduler.Schedule(async () =>
+        {
+            await Task.Delay(1000);
+            if (!connections.IsCurrent(profileId, startedGeneration)) return;
+            var result = await StatusBarViewModel.TestServerAvailability(profileId, startedGeneration);
+            if (result == null || !connections.IsCurrent(profileId, startedGeneration) || profileId.IsNullOrEmpty())
+            {
+                return;
+            }
+
+            await ProfilesViewModel.SetSpeedTestResult(new()
+            {
+                IndexId = profileId,
+                IpInfo = result.Ip,
+                Delay = result.Time > 0 ? result.Time.ToString() : null
             });
-            var previousIndexId = _config.IndexId;
-            var profileItem = await ConfigTextHandler.GetDefaultServer();
-            if (_config.IndexId != previousIndexId)
-            {
-                // GetDefaultServer can select a fallback outside a list refresh.
-                await RefreshServersDispatcherAsync();
-            }
-            if (profileItem == null)
-            {
-                NoticeManager.Instance.Enqueue("Активный профиль не выбран. Выберите профиль и нажмите Reload.");
-                return;
-            }
+        });
 
-            var managedProfile = profileItem.PreSocksPort == V2FluxConstants.PreSocksSentinel;
-            if (isStartup)
-            {
-                // The TUN switch remembers its last position. OFF at launch
-                // means OFF: no auto-start, no privilege prompt, no cores.
-                if (!TunStartupPolicy.ShouldAutoStart(_config.TunModeItem.EnableTun, profileItem != null))
-                {
-                    Logging.SaveLog("Reload: startup with TUN OFF; profile is not auto-started");
-                    return;
-                }
-                // ON at launch: restore TUN and the selected profile. This may
-                // request UAC/sudo; if that is cancelled, keep the saved ON
-                // position pending and do not start a half-configured tunnel.
-                if (!await StatusBarViewModel.Instance.EnsureStartupTunPrivilegesAsync())
-                {
-                    Logging.SaveLog("Reload: startup with TUN ON but privileges are unavailable; profile is not started");
-                    return;
-                }
-            }
-            else if (managedProfile && TunStartupPolicy.ShouldBlockReload(_config.TunModeItem.EnableTun, managedProfile, isStartup))
-            {
-                // Settings/rules/F5/subscription reloads must never silently
-                // flip TUN ON. Only the switch or an explicit profile
-                // activation enables TUN for a managed profile.
-                NoticeManager.Instance.SendMessageEx("TUN выключен. Включите переключатель TUN, чтобы запустить v2Flux-профиль.");
-                return;
-            }
-
-            var allResult = await CoreConfigContextBuilder.BuildAll(_config, profileItem);
-            if (NoticeManager.Instance.NotifyValidatorResult(allResult.CombinedValidatorResult) && !allResult.Success)
-            {
-                return;
-            }
-
-            var coreStarted = await Task.Run(async () =>
-            {
-                // First try the in-place hot-switch. If it fails (for example the
-                // Mihomo controller reload timed out on Windows), retry as a full
-                // reload so the requested profile and TUN actually start instead of
-                // leaving the user with an error dialog and the old configuration.
-                var ok = await CoreManager.Instance.LoadCore(allResult.MainResult.Context,
-                    allResult.PreSocksResult?.Context, allowHotSwitch: true, showHotSwitchError: false);
-                if (!ok && CoreManager.Instance.LastLoadHotSwitchFailed)
-                {
-                    Logging.SaveLog("Reload: hot-switch failed; retrying as full reload to apply the requested profile");
-                    ok = await CoreManager.Instance.LoadCore(allResult.MainResult.Context,
-                        allResult.PreSocksResult?.Context, allowHotSwitch: false, showHotSwitchError: true);
-                }
-                if (!ok)
-                {
-                    return false;
-                }
-                await SysProxyHandler.UpdateSysProxy(_config, false);
-                return true;
-            });
-            if (!coreStarted)
-            {
-                return;
-            }
-            if (_config.IndexId == profileItem.IndexId)
-            {
-                await ConfigTextHandler.ResetDefaultServer();
-            }
-            // The availability probe runs in the background after the cores
-            // are already considered started; it must not hold Reload (and the
-            // "wait" banner) for a full second on every switch.
-            RxSchedulers.MainThreadScheduler.Schedule(async () =>
-            {
-                await Task.Delay(1000);
-                var result = await StatusBarViewModel.TestServerAvailability();
-                if (result == null || profileItem.IndexId.IsNullOrEmpty())
-                {
-                    return;
-                }
-
-                await ProfilesViewModel.SetSpeedTestResult(new()
-                {
-                    IndexId = profileItem.IndexId,
-                    IpInfo = result.Ip,
-                    Delay = result.Time > 0 ? result.Time.ToString() : null
-                });
-            });
-
-            var showClashUI = AppManager.Instance.IsRunningCore(ECoreType.sing_box);
-            if (showClashUI)
-            {
-                //await Observable.Start(async () =>
-                //{
-                //    await ClashProxiesViewModel.ProxiesReload();
-                //}, RxSchedulers.MainThreadScheduler);
-                await Signal.FromAsync(async () =>
-                    {
-                        await ClashProxiesViewModel.ProxiesReload();
-                        return RxVoid.Default;
-                    }).SubscribeOn(RxSchedulers.MainThreadScheduler)
-                    .ToTask();
-            }
-
-            ReloadResult(showClashUI);
-        }
-        finally
+        var showClashUI = AppManager.Instance.IsRunningCore(ECoreType.sing_box);
+        if (showClashUI)
         {
-            SetReloadEnabled(true);
-            _reloadSemaphore.Release();
-            //If there is a next reload job, execute it.
-            if (_hasNextReloadJob)
-            {
-                _hasNextReloadJob = false;
-                await Reload();
-            }
+            //await Observable.Start(async () =>
+            //{
+            //    await ClashProxiesViewModel.ProxiesReload();
+            //}, RxSchedulers.MainThreadScheduler);
+            await Signal.FromAsync(async () =>
+                {
+                    await ClashProxiesViewModel.ProxiesReload();
+                    return RxVoid.Default;
+                }).SubscribeOn(RxSchedulers.MainThreadScheduler)
+                .ToTask();
         }
+
+        ReloadResult(showClashUI);
     }
 
     private void ReloadResult(bool showClashUI)
@@ -824,12 +741,11 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     private void SetReloadEnabled(bool enabled)
     {
-        RxSchedulers.MainThreadScheduler.Schedule(() => BlReloadEnabled = enabled);
-    }
-
-    private async Task<bool> LoadCore(CoreConfigContext? mainContext, CoreConfigContext? preContext)
-    {
-        return await CoreManager.Instance.LoadCore(mainContext, preContext);
+        RxSchedulers.MainThreadScheduler.Schedule(() =>
+        {
+            BlReloadEnabled = enabled;
+            if (enabled) StatusBarViewModel.RefreshHealth();
+        });
     }
 
     #endregion core job

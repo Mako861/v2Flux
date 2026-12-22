@@ -149,7 +149,7 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
     private static string DetectSubscriptionMode(SubItem item)
     {
         var ua = item.UserAgent ?? string.Empty;
-        if (item.PreSocksPort == V2FluxConstants.PreSocksSentinel ||
+        if (ManagedProfilePolicy.IsManagedSubscription(item) ||
             ua.StartsWith(V2FluxConstants.UserAgentPrefix, StringComparison.OrdinalIgnoreCase))
         {
             return "v2Flux";
@@ -178,7 +178,7 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
             case "Свой":
                 // Custom mode: keep the fields the user filled in, but do not
                 // leave the managed sentinel that would force v2Flux behavior.
-                if (SelectedSource.PreSocksPort == V2FluxConstants.PreSocksSentinel)
+                if (ManagedProfilePolicy.IsManagedSubscription(SelectedSource))
                 {
                     SelectedSource.PreSocksPort = 0;
                 }

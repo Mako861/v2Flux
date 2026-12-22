@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO.Compression;
-using System.Text;
 
 namespace AmazTool;
 
@@ -15,96 +14,20 @@ internal class UpgradeApp
         if (!File.Exists(fileName))
         {
             Console.WriteLine(Resx.Resource.UpgradeFileNotFound);
+            Environment.ExitCode = 1;
             return;
         }
 
-        Console.WriteLine(Resx.Resource.TryTerminateProcess);
         try
         {
-            var existing = Process.GetProcessesByName(Utils.V2rayN);
-            foreach (var pp in existing)
-            {
-                var path = pp.MainModule?.FileName ?? "";
-                if (path.StartsWith(Utils.GetPath(Utils.V2rayN)))
-                {
-                    pp?.Kill();
-                    pp?.WaitForExit(1000);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            // Access may be denied without admin right. The user may not be an administrator.
-            Console.WriteLine(Resx.Resource.FailedTerminateProcess + ex.StackTrace);
-        }
-
-        Console.WriteLine(Resx.Resource.StartUnzipping);
-        StringBuilder sb = new();
-        try
-        {
-            var thisAppOldFile = $"{Utils.GetExePath()}.tmp";
-            File.Delete(thisAppOldFile);
-            var splitKey = "/";
-            var allowedBaseDir = Utils.StartupPath();
-            var pathComparison = Utils.GetPathComparison();
-
             using var archive = ZipFile.OpenRead(fileName);
-            foreach (var entry in archive.Entries)
-            {
-                try
-                {
-                    if (entry.Length == 0)
-                    {
-                        continue;
-                    }
-
-                    Console.WriteLine(entry.FullName);
-
-                    var lst = entry.FullName.Split(splitKey);
-                    if (lst.Length == 1)
-                    {
-                        continue;
-                    }
-
-                    var fullName = string.Join(splitKey, lst[1..lst.Length]);
-                    var entryOutputPath = Utils.GetPath(fullName);
-                    if (!Utils.IsPathUnderDirectory(allowedBaseDir, entryOutputPath))
-                    {
-                        Console.WriteLine($"{Resx.Resource.FailedUpgrade} blocked potential path traversal: {entry.FullName}");
-                        return;
-                    }
-
-                    if (string.Equals(Utils.GetExePath(), entryOutputPath, pathComparison))
-                    {
-                        File.Move(Utils.GetExePath(), thisAppOldFile);
-                    }
-
-                    Directory.CreateDirectory(Path.GetDirectoryName(entryOutputPath)!);
-                    //In the bin folder, if the file already exists, it will be skipped
-                    if (fullName.StartsWith("bin", pathComparison) && File.Exists(entryOutputPath))
-                    {
-                        continue;
-                    }
-
-                    TryExtractToFile(entry, entryOutputPath);
-
-                    Console.WriteLine(entryOutputPath);
-                }
-                catch (Exception ex)
-                {
-                    sb.Append(ex.StackTrace);
-                }
-            }
+            UpgradeFileTransaction.Apply(archive, Utils.StartupPath(), Utils.GetExePath(), StopApplication);
         }
         catch (Exception ex)
         {
-            Console.WriteLine(Resx.Resource.FailedUpgrade + ex.StackTrace);
-            //return;
-        }
-        if (sb.Length > 0)
-        {
-            Console.WriteLine(Resx.Resource.FailedUpgrade + sb.ToString());
-            //return;
+            Console.Error.WriteLine(Resx.Resource.FailedUpgrade + ex.Message);
+            Environment.ExitCode = 1;
+            return;
         }
 
         Console.WriteLine(Resx.Resource.Restartv2rayN);
@@ -113,23 +36,19 @@ internal class UpgradeApp
         Utils.StartV2RayN();
     }
 
-    private static bool TryExtractToFile(ZipArchiveEntry entry, string outputPath)
+    private static void StopApplication()
     {
-        var retryCount = 5;
-        var delayMs = 1000;
-
-        for (var i = 1; i <= retryCount; i++)
+        Console.WriteLine(Resx.Resource.TryTerminateProcess);
+        foreach (var process in Process.GetProcessesByName(Utils.V2rayN))
         {
-            try
+            using (process)
             {
-                entry.ExtractToFile(outputPath, true);
-                return true;
-            }
-            catch
-            {
-                Thread.Sleep(delayMs * i);
+                var path = process.MainModule?.FileName ?? "";
+                var executable = Utils.V2rayN + (OperatingSystem.IsWindows() ? ".exe" : "");
+                if (!path.Equals(Utils.GetPath(executable), Utils.GetPathComparison()) || process.HasExited) continue;
+                process.Kill();
+                if (!process.WaitForExit(5000)) throw new IOException("Application did not exit before the update.");
             }
         }
-        return false;
     }
 }

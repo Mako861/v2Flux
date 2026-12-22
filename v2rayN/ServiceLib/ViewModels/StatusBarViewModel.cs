@@ -1,4 +1,6 @@
 using ServiceLib.V2Flux;
+using ServiceLib.V2Flux.Application;
+using ServiceLib.V2Flux.Runtime;
 
 namespace ServiceLib.ViewModels;
 
@@ -102,18 +104,19 @@ public partial class StatusBarViewModel : MyReactiveObject
     [Reactive]
     public partial bool BlIsNonWindows { get; set; }
 
-    private static readonly TimeSpan TunPreflightWait = TimeSpan.FromSeconds(15);
-    private readonly TaskCompletionSource _tunPreflightTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private bool _tunPreflightRunning;
-    private bool _tunToggleBusy;
     private bool _suppressTunChange;
+    private readonly TunTransitionCoordinator _tunTransitions;
+    public long TunIntentRevision => _tunTransitions.Revision;
 
-    public bool TunPreflightReady { get; private set; }
+    public bool TunPreflightReady => _tunTransitions.PreflightReady;
 
     public Interaction<string, bool> ShowYesNoInteraction { get; } = new();
 
     [Reactive]
     public partial string HealthText { get; set; }
+
+    [Reactive]
+    public partial ClientHealthState HealthState { get; set; }
 
     [Reactive]
     public partial string HealthTooltip { get; set; }
@@ -167,19 +170,34 @@ public partial class StatusBarViewModel : MyReactiveObject
         BlSystemProxyVisible = false;
         BlIsNonWindows = Utils.IsNonWindows();
         _config.V2FluxItem ??= new();
+        HealthState = ClientHealthState.Info;
         HealthText = "ℹ️ Проверка состояния клиента…";
         HealthTooltip = "Проверяем состояние TUN, ядер и Kill Switch.";
         HealthTitle = "Проверка состояния клиента…";
         HealthDetail = HealthTooltip;
         HealthBusyDetail = "Применяем изменения…";
         _config.SystemProxyItem.SysProxyType = ESysProxyType.ForcedClear;
-        KillSwitchOn = V2FluxHost.Current.KillSwitchEnabled;
+        KillSwitchOn = V2FluxHost.Guard.KillSwitchEnabled;
         RefreshKillSwitchStatus();
 
         _config.TunModeItem ??= new();
         // Mirror the persisted switch position. Never erase ON merely because
         // the process is not privileged yet: startup asks for UAC/sudo itself.
         EnableTun = _config.TunModeItem.EnableTun;
+        _tunTransitions = new(
+            _config,
+            EnableTun,
+            SetTunUi,
+            BeginHealthBusy,
+            detail => HealthBusyDetail = detail,
+            EndHealthBusy,
+            () => ReloadRequested.Publish(),
+            NoticeManager.Instance.SendMessageEx,
+            async message => await ShowYesNoInteraction.HandleSafe(message),
+            RequestPrivilegesAsync,
+            () => ConnectionService.Instance.DisconnectAsync(),
+            () => ConnectionService.Instance.GetSnapshot().PairAlive,
+            ConfigTextHandler.SaveConfig);
 
         #region WhenAnyValue && ReactiveCommand
 
@@ -193,6 +211,9 @@ public partial class StatusBarViewModel : MyReactiveObject
             .SubscribeAsync(async _ => await DoSystemProxySelected());
 
         this.WhenAnyValue(x => x.EnableTun)
+            .Skip(1)
+            .Where(_ => !_suppressTunChange)
+            .Do(desired => _tunTransitions.RequestIntent(desired))
             .SubscribeAsync(async _ => await DoEnableTun());
 
         CopyProxyCmdToClipboardCmd = ReactiveCommand.CreateFromTask(async () =>
@@ -217,17 +238,12 @@ public partial class StatusBarViewModel : MyReactiveObject
         });
         ToggleKillSwitchCmd = ReactiveCommand.CreateFromTask(async () =>
         {
-            var target = !KillSwitchOn;
-            var disarm = target ? null : await V2FluxHost.Current.DisarmHardKillSwitchAsync();
-            await V2FluxHost.Current.SetKillSwitchAsync(target);
-            KillSwitchOn = V2FluxHost.Current.KillSwitchEnabled;
+            var target = !GuardSwitch.Read(V2FluxHost.Guard, _config.V2FluxItem?.KillSwitchHard == true).On;
+            var change = await V2FluxHost.Guard.SetKillSwitchAsync(target);
             RefreshKillSwitchStatus();
             RefreshHealth();
-            if (!target && disarm is { Success: false })
-            {
-                NoticeManager.Instance.SendMessageEx($"Не удалось снять Kill Switch: {disarm.Msg}. Сеть может оставаться заблокированной — проверьте статус и команды восстановления.");
-            }
-            else if (KillSwitchOn)
+            if (!change.Success) return; // GuardCoordinator already reported the failure.
+            if (KillSwitchOn)
             {
                 var hard = _config.V2FluxItem?.KillSwitchHard == true;
                 NoticeManager.Instance.SendMessageEx(hard
@@ -279,6 +295,15 @@ public partial class StatusBarViewModel : MyReactiveObject
         #endregion WhenAnyValue && ReactiveCommand
 
         #region AppEvents
+
+        ConnectionService.Instance.Changed
+            .ObserveOn(RxSchedulers.MainThreadScheduler)
+            .SubscribeAsync(_ =>
+            {
+                RefreshKillSwitchStatus();
+                RefreshHealth();
+                return ValueTask.CompletedTask;
+            });
 
         AppEvents.DispatcherStatisticsRequested
             .AsObservable()
@@ -381,17 +406,33 @@ public partial class StatusBarViewModel : MyReactiveObject
         return serverInfo;
     }
 
-    public async Task<AvailabilityCheckResult?> TestServerAvailability()
+    public async Task<AvailabilityCheckResult?> TestServerAvailability(string? expectedProfileId = null, long? expectedGeneration = null)
     {
+        var connections = ConnectionService.Instance;
+        var generation = expectedGeneration ?? connections.Generation;
         var item = await ConfigTextHandler.GetDefaultServer();
         if (item == null)
         {
             return null;
         }
 
-        await TestServerAvailabilitySub(ResUI.Speedtesting);
+        bool IsProfileCurrent() => (expectedProfileId is null || item.IndexId == expectedProfileId)
+            && connections.CanProbe(item, generation);
+        if (!IsProfileCurrent()) return null;
+        var availability = connections.Availability;
+        var revision = availability.Begin();
+        bool IsLatestProbe() => availability.IsLatest(revision);
+        bool IsCurrent() => IsLatestProbe() && IsProfileCurrent();
 
-        var result = await Task.Run(ConnectionHandler.RunAvailabilityCheck);
+        await TestServerAvailabilitySub(ResUI.Speedtesting, IsCurrent);
+
+        var result = await Task.Run(() => ConnectionHandler.RunAvailabilityCheck(IsCurrent));
+        var sample = new AvailabilitySample(item.IndexId, generation, DateTimeOffset.UtcNow, result);
+        if (!IsCurrent() || !availability.TryRecord(revision, sample, connections.Generation))
+        {
+            await TestServerAvailabilitySub(string.Empty, IsLatestProbe);
+            return null;
+        }
         var msg = string.Format(ResUI.TestMeOutput, result.Time, result.Ip);
 
         var ip = result.GetValidIp();
@@ -405,15 +446,15 @@ public partial class StatusBarViewModel : MyReactiveObject
         }
 
         NoticeManager.Instance.SendMessageEx(msg);
-        await TestServerAvailabilitySub(msg);
+        await TestServerAvailabilitySub(msg, IsCurrent);
         return result;
     }
 
-    private async Task TestServerAvailabilitySub(string msg)
+    private async Task TestServerAvailabilitySub(string msg, Func<bool>? stillCurrent = null)
     {
         RxSchedulers.MainThreadScheduler.Schedule(() =>
         {
-            _ = TestServerAvailabilityResult(msg);
+            if (stillCurrent?.Invoke() != false) _ = TestServerAvailabilityResult(msg);
         });
         await Task.CompletedTask;
     }
@@ -463,7 +504,7 @@ public partial class StatusBarViewModel : MyReactiveObject
         try
         {
             var profile = await ConfigTextHandler.GetDefaultServer();
-            var managed = profile?.PreSocksPort == V2FluxConstants.PreSocksSentinel;
+            var managed = ManagedProfilePolicy.IsManagedProfile(profile);
             if (managed)
             {
                 _config.V2FluxItem ??= new();
@@ -527,39 +568,21 @@ public partial class StatusBarViewModel : MyReactiveObject
             if (selected.Id is V2FluxRoutingGlobalId or V2FluxRoutingRulesId)
             {
                 var mode = selected.Id == V2FluxRoutingGlobalId ? "global" : "rule";
-                _config.V2FluxItem ??= new();
-                if (!string.Equals(_config.V2FluxItem.RoutingMode, mode, StringComparison.OrdinalIgnoreCase))
+                var change = (await ConnectionService.Instance.ApplyRoutingAsync(mode)).Outcome;
+                if (change == ConnectionOutcome.Unchanged) return;
+                if (change == ConnectionOutcome.SaveFailed)
                 {
-                    var previous = _config.V2FluxItem.RoutingMode;
-                    _config.V2FluxItem.RoutingMode = mode;
-                    if (await ConfigTextHandler.SaveConfig() != 0)
-                    {
-                        _config.V2FluxItem.RoutingMode = previous;
-                        if (ReferenceEquals(SelectedRouting, selected))
-                        {
-                            await RefreshRoutingsMenu();
-                        }
-                        NoticeManager.Instance.SendMessageEx("Не удалось сохранить режим маршрутизации.");
-                        return;
-                    }
-                    var modeText = mode == "global"
-                        ? "v2Flux: Global — трафик через Xray, кроме системных исключений и правил Global (RU по умолчанию — напрямую)."
-                        : "v2Flux: Rules — правила из подписки.";
-                    // A running managed pair can switch mode in-place via the
-                    // Mihomo controller without recreating TUN; fall back to a
-                    // full reload only when hot reload is unavailable.
-                    var hotReload = await V2FluxHost.Current.TryHotReloadConfigAsync();
-                    if (hotReload.Success)
-                    {
-                        NoticeManager.Instance.SendMessageEx(modeText + " Применено без перезапуска ядер.");
-                    }
-                    else
-                    {
-                        NoticeManager.Instance.SendMessageEx(modeText);
-                        ReloadRequested.Publish();
-                    }
-                    await DispatcherRefreshIconInteraction.HandleSafe(RxVoid.Default);
+                    if (ReferenceEquals(SelectedRouting, selected)) await RefreshRoutingsMenu();
+                    NoticeManager.Instance.SendMessageEx("Не удалось сохранить режим маршрутизации.");
+                    return;
                 }
+                var modeText = mode == "global"
+                    ? "v2Flux: Global — трафик через Xray, кроме системных исключений и правил Global (RU по умолчанию — напрямую)."
+                    : "v2Flux: Rules — правила из подписки.";
+                if (change == ConnectionOutcome.Applied) modeText += " Применено без перезапуска ядер.";
+                NoticeManager.Instance.SendMessageEx(modeText);
+                if (change == ConnectionOutcome.ReloadRequired) ReloadRequested.Publish();
+                await DispatcherRefreshIconInteraction.HandleSafe(RxVoid.Default);
                 return;
             }
 
@@ -594,34 +617,15 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     private async Task DoEnableTun()
     {
-        if (_suppressTunChange)
-        {
-            return;
-        }
-        await RunTunTransitionLoopAsync(publishReload: true);
+        await _tunTransitions.RunTransitionLoopAsync();
     }
 
-    /// <summary>
-    /// Explicit TUN switch transition used by the status bar toggle and by
-    /// managed-profile activation. Serializes with the switch event, persists
-    /// the desired position before slow work, and keeps UI/config/runtime
-    /// aligned even when the user flips the switch during a transition.
-    /// </summary>
-    public async Task<bool> SetTunDesiredAsync(bool desired, bool publishReload = true)
-    {
-        if (_config.TunModeItem.EnableTun == desired && EnableTun == desired)
-        {
-            return true;
-        }
-        if (_tunToggleBusy)
-        {
-            SetTunUi(desired);
-            return false;
-        }
-        SetTunUi(desired);
-        await RunTunTransitionLoopAsync(publishReload);
-        return _config.TunModeItem.EnableTun == desired && EnableTun == desired;
-    }
+    public bool CanReloadExistingTunnel(long expectedRevision)
+        => _tunTransitions.CanReloadExistingTunnel(expectedRevision);
+
+    /// <summary>Request ON for explicit profile activation, unless a newer switch intent superseded it.</summary>
+    public Task<bool> SetTunDesiredAsync(bool desired, long expectedRevision)
+        => _tunTransitions.SetDesiredAsync(desired, expectedRevision);
 
     private void SetTunUi(bool value)
     {
@@ -636,168 +640,19 @@ public partial class StatusBarViewModel : MyReactiveObject
         }
     }
 
-    private async Task RunTunTransitionLoopAsync(bool publishReload)
+    private async Task<TunActivationResult> RequestPrivilegesAsync()
     {
-        if (_tunToggleBusy)
-        {
-            return;
-        }
-        _tunToggleBusy = true;
-        BeginHealthBusy(EnableTun ? "Настраиваем TUN и запускаем VPN…" : "Останавливаем VPN и отключаем TUN…");
-        try
-        {
-            while (_config.TunModeItem.EnableTun != EnableTun)
-            {
-                var desired = EnableTun;
-                if (desired)
-                {
-                    await ApplyTunOnAsync(publishReload);
-                }
-                else
-                {
-                    await ApplyTunOffAsync();
-                }
-            }
-        }
-        finally
-        {
-            _tunToggleBusy = false;
-            EndHealthBusy();
-        }
-    }
-
-    private async Task ApplyTunOffAsync()
-    {
-        // TUN off is the main "stop VPN" action: traffic goes directly through
-        // the user's network. Ask for confirmation if enabled.
-        if (_config.V2FluxItem?.ConfirmTunDisable != false)
-        {
-            var confirmed = await ShowYesNoInteraction.HandleSafe(
-                "Отключить TUN и остановить VPN? Трафик пойдёт напрямую через сеть пользователя.");
-            if (!confirmed)
-            {
-                SetTunUi(true);
-                return;
-            }
-        }
-
-        // Persist the user's OFF choice after confirmation and before slow
-        // disarm/stop work, so closing/killing the app remembers OFF.
-        var previous = _config.TunModeItem.EnableTun;
-        _config.TunModeItem.EnableTun = false;
-        if (await ConfigTextHandler.SaveConfig() != 0)
-        {
-            _config.TunModeItem.EnableTun = previous;
-            SetTunUi(true);
-            NoticeManager.Instance.SendMessageEx("Не удалось сохранить настройку TUN. TUN остаётся включённым.");
-            return;
-        }
-
-        // Do not report a direct network if the OS guard could not be removed:
-        // keep the switch ON and the saved position ON instead.
-        var disarm = await V2FluxHost.Current.DisarmHardKillSwitchAsync();
-        if (!disarm.Success)
-        {
-            _config.TunModeItem.EnableTun = previous;
-            await ConfigTextHandler.SaveConfig();
-            SetTunUi(true);
-            NoticeManager.Instance.SendMessageEx($"Не удалось снять Kill Switch: {disarm.Msg ?? "неизвестная ошибка"}. TUN остаётся включённым.");
-            return;
-        }
-
-        await CoreManager.Instance.CoreStop();
-        SetTunUi(false);
-        NoticeManager.Instance.SendMessageEx("TUN отключён. VPN остановлен, трафик идёт напрямую.");
-    }
-
-    private async Task ApplyTunOnAsync(bool publishReload)
-    {
-        var previous = _config.TunModeItem.EnableTun;
-
-        // Persist ON before requesting privileges or restarting: an elevated
-        // restart must come back with TUN ON, not OFF.
-        _config.TunModeItem.EnableTun = true;
-        if (await ConfigTextHandler.SaveConfig() != 0)
-        {
-            _config.TunModeItem.EnableTun = previous;
-            SetTunUi(false);
-            NoticeManager.Instance.SendMessageEx("Не удалось сохранить настройку TUN. TUN не включён.");
-            return;
-        }
-
-        if (!AllowEnableTun())
-        {
-            if (Utils.IsWindows())
-            {
-                NoticeManager.Instance.SendMessageEx("Для TUN нужны права администратора: приложение перезапустится с повышенными правами (это может занять несколько секунд).");
-                if (await AppManager.Instance.RebootAsAdmin())
-                {
-                    // This process exits; the elevated instance restores TUN=ON.
-                    return;
-                }
-                _config.TunModeItem.EnableTun = previous;
-                await ConfigTextHandler.SaveConfig();
-                SetTunUi(false);
-                NoticeManager.Instance.SendMessageEx("Права администратора не получены. TUN не включён.");
-                return;
-            }
-
-            var password = await PasswordInputInteraction.HandleSafe(RxVoid.Default);
-            if (password.IsNullOrEmpty())
-            {
-                _config.TunModeItem.EnableTun = previous;
-                await ConfigTextHandler.SaveConfig();
-                SetTunUi(false);
-                return;
-            }
-        }
-
-        SetTunUi(true);
-        if (publishReload)
-        {
-            ReloadRequested.Publish();
-        }
-        NoticeManager.Instance.SendMessageEx("TUN включён. VPN запускается.");
-    }
-
-    private bool AllowEnableTun()
-    {
+        if (TunActivation.HasPrivileges()) return TunActivationResult.Ready;
         if (Utils.IsWindows())
         {
-            return Utils.IsAdministrator();
+            NoticeManager.Instance.SendMessageEx("Для TUN нужны права администратора. Приложение запросит перезапуск с повышенными правами.");
+            return await AppManager.Instance.RebootAsAdmin() ? TunActivationResult.Restarting : TunActivationResult.Denied;
         }
-        else if (Utils.IsLinux())
-        {
-            return Environment.IsPrivilegedProcess || AppManager.Instance.LinuxSudoPwd.IsNotEmpty();
-        }
-        else if (Utils.IsMacOS())
-        {
-            return Environment.IsPrivilegedProcess || AppManager.Instance.LinuxSudoPwd.IsNotEmpty();
-        }
-        return false;
+        var password = await PasswordInputInteraction.HandleSafe(RxVoid.Default);
+        return password.IsNullOrEmpty() ? TunActivationResult.Denied : TunActivationResult.Ready;
     }
 
-    public void MarkTunPreflightReady()
-    {
-        TunPreflightReady = true;
-        _tunPreflightTcs.TrySetResult();
-    }
-
-    private async Task WaitForTunPreflightAsync()
-    {
-        if (TunPreflightReady)
-        {
-            return;
-        }
-        try
-        {
-            await _tunPreflightTcs.Task.WaitAsync(TunPreflightWait);
-        }
-        catch (TimeoutException)
-        {
-            Logging.SaveLog("StatusBarViewModel: TUN preflight handlers did not become ready in time");
-        }
-    }
+    public void MarkTunPreflightReady() => _tunTransitions.MarkPreflightReady();
 
     /// <summary>
     /// Startup restore for a persisted TUN=ON position. The profile itself is
@@ -806,81 +661,16 @@ public partial class StatusBarViewModel : MyReactiveObject
     /// if elevation/sudo is cancelled the switch stays ON (pending) and the
     /// app keeps running; the next launch retries the restore.
     /// </summary>
-    public async Task<bool> EnsureStartupTunPrivilegesAsync()
-    {
-        if (_config.TunModeItem.EnableTun != true || _tunPreflightRunning)
-        {
-            return false;
-        }
-        if (AllowEnableTun())
-        {
-            return true;
-        }
-        _tunPreflightRunning = true;
-        try
-        {
-            if (Utils.IsWindows())
-            {
-                NoticeManager.Instance.SendMessageEx("Для TUN нужны права администратора: приложение перезапустится с повышенными правами (это может занять несколько секунд).");
-                if (!await AppManager.Instance.RebootAsAdmin())
-                {
-                    NoticeManager.Instance.SendMessageEx("TUN включён в настройках, но права администратора не получены. Запустите приложение от имени администратора или выключите TUN.");
-                }
-                return false;
-            }
-
-            await WaitForTunPreflightAsync();
-            var password = await PasswordInputInteraction.HandleSafe(RxVoid.Default);
-            if (password.IsNullOrEmpty())
-            {
-                NoticeManager.Instance.SendMessageEx("TUN включён в настройках, но не удалось получить права sudo. Запустите приложение с правами или выключите TUN.");
-                return false;
-            }
-            return true;
-        }
-        finally
-        {
-            _tunPreflightRunning = false;
-        }
-    }
+    internal Task<TunActivationResult> EnsureStartupTunPrivilegesAsync()
+        => _tunTransitions.EnsureStartupPrivilegesAsync();
 
     public void RefreshHealth()
     {
-        var host = V2FluxHost.Current;
-        var guardStatus = host.EgressGuardStatus;
-        if (host.IsHardKillSwitchArmed)
-        {
-            HealthText = "⛔ Проблема: сеть заблокирована Kill Switch";
-            HealthTooltip = "Снимите Kill Switch переключателем в статус-баре или трее либо через меню v2Flux → «Снять Kill Switch сейчас» в главном окне.";
-        }
-        else if (guardStatus != null && (guardStatus.Contains("error", StringComparison.OrdinalIgnoreCase)
-                     || guardStatus.Contains("disarm", StringComparison.OrdinalIgnoreCase)
-                     || guardStatus.Contains("recovery", StringComparison.OrdinalIgnoreCase)
-                     || guardStatus.Contains("failed", StringComparison.OrdinalIgnoreCase)))
-        {
-            HealthText = "⚠️ Проблема в Kill Switch";
-            HealthTooltip = "Проверьте настройки Kill Switch.";
-        }
-        else if (!EnableTun)
-        {
-            HealthText = "ℹ️ VPN выключен (TUN OFF)";
-            HealthTooltip = "Включите TUN, чтобы использовать VPN.";
-        }
-        else if (!CoreManager.Instance.IsManagedCoreRunning && AppManager.Instance.RunningCoreType == default)
-        {
-            HealthText = "⚠️ TUN включён, но VPN не запущен";
-            HealthTooltip = "Выберите и запустите профиль или выключите TUN.";
-        }
-        else if (CoreManager.Instance.IsManagedCoreRunning && !CoreManager.Instance.IsTunInterfacePresent)
-        {
-            HealthText = "⚠️ Ядра запущены, но TUN не поднялся";
-            HealthTooltip = "Mihomo работает, но сетевой адаптер TUN не найден. Проверьте права администратора, Wintun и порты; при необходимости перезапустите профиль.";
-        }
-        else
-        {
-            HealthText = "✅ VPN запущен";
-            HealthTooltip = "Ядра запущены. Чтобы убедиться, что трафик идёт через VPN, откройте «Соединения» и включите «Автообновление» — появление строк означает готовность.";
-        }
+        var snapshot = ConnectionService.Instance.GetSnapshot(EnableTun, IsHealthBusy);
+        var health = CoreHealth.Evaluate(snapshot);
+        HealthState = health.State;
+        HealthText = health.Text;
+        HealthTooltip = health.Tooltip;
 
         // HealthText remains unchanged for existing consumers; the banner uses
         // an emoji-independent title and the existing actionable tooltip.
@@ -891,18 +681,14 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     public void RefreshKillSwitchStatus()
     {
-        var hardArmed = V2FluxHost.Current.IsHardKillSwitchArmed;
-        var hardConfigured = _config.V2FluxItem?.KillSwitchHard == true;
-        // Settings can be changed from another window; keep the bar switch in sync.
-        KillSwitchOn = V2FluxHost.Current.KillSwitchEnabled;
-        KillSwitchText = KillSwitchOn
-            ? (hardArmed ? "Kill Switch: ON (hard, блокирует)" : hardConfigured ? "Kill Switch: ON (hard)" : "Kill Switch: ON (soft)")
-            : "Kill Switch: OFF";
+        var state = GuardSwitch.Read(V2FluxHost.Guard, _config.V2FluxItem?.KillSwitchHard == true);
+        KillSwitchOn = state.On;
+        KillSwitchText = state.Text;
     }
 
     private async Task ExportDiagnosticLog()
     {
-        var result = await V2FluxHost.Current.ExportDiagnosticLogAsync();
+        var result = await V2FluxHost.ConfigView.ExportDiagnosticLogAsync();
         if (result.Success && result.Data is string path)
         {
             NoticeManager.Instance.SendMessageEx($"Диагностический лог: {path}");
