@@ -191,7 +191,7 @@ public static class MihomoConfigGenerator
                 if (rule.Flags.Any(flag => !string.Equals(flag, "no-resolve", StringComparison.OrdinalIgnoreCase)))
                     throw new ArgumentException("Only the no-resolve flag is supported for user rules.");
                 if (!RuleValueUtil.SupportsNoResolve(rule.Type))
-                    throw new ArgumentException("The no-resolve flag is supported only for IP-CIDR, IP-CIDR6 and GEOIP user rules.");
+                    throw new ArgumentException("The no-resolve flag is supported only for IP-CIDR, IP-CIDR6, GEOIP and IP-ASN user rules.");
             }
             var flags = rule.Flags is { Count: > 0 } ? "," + string.Join(',', rule.Flags) : string.Empty;
             var policy = UserRulesDocument.TryNormalizePolicy(rule.Policy, out var normalized) && normalized == "PROXY"

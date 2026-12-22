@@ -575,6 +575,95 @@ public class XrayRuleConversionTests
         }
     }
 
+    [Test]
+    public async Task P2SourcePortSourceIpExtGeoAndExampleFileConvertAndValidate()
+    {
+        var protocols = new Dictionary<string, string> { [Remote] = "vless", ["direct"] = "freedom", ["block"] = "blackhole" };
+        var rules = JsonNode.Parse("""
+        [
+          {"type":"field","sourcePort":"10000-20000,53","outboundTag":"direct"},
+          {"type":"field","sourcePort":8080,"outboundTag":"direct"},
+          {"type":"field","sourceIP":["192.168.1.0/24","2001:db8::/32","geoip:private","!ext:geoip.dat:cn"],"outboundTag":"direct"},
+          {"type":"field","source":["10.0.0.0/8"],"outboundTag":"direct"},
+          {"type":"field","domain":["ext:geosite.dat:private","geosite:google@cn"],"ip":["ext:geoip.dat:private"],"outboundTag":"direct"},
+          {"type":"field","sourcePort":"1-65535","outboundTag":"proxy"}
+        ]
+        """)!.AsArray();
+
+        var converted = XrayRuleConverter.Convert(rules, Remote, MihomoConfigGenerator.ProxyName, protocols);
+        await Assert.That(converted.Report.Incomplete).IsFalse();
+        await Assert.That(converted.Report.Skipped).IsEmpty();
+        await Assert.That(converted.Lines).Contains("SRC-PORT,10000-20000,DIRECT");
+        await Assert.That(converted.Lines).Contains("SRC-PORT,53,DIRECT");
+        await Assert.That(converted.Lines).Contains("SRC-PORT,8080,DIRECT");
+        await Assert.That(converted.Lines).Contains("SRC-IP-CIDR,192.168.1.0/24,DIRECT");
+        await Assert.That(converted.Lines).Contains("SRC-IP-CIDR,2001:db8::/32,DIRECT");
+        await Assert.That(converted.Lines).Contains("SRC-GEOIP,private,DIRECT");
+        await Assert.That(converted.Lines).Contains("NOT,((SRC-GEOIP,cn)),DIRECT");
+        await Assert.That(converted.Lines).Contains("SRC-IP-CIDR,10.0.0.0/8,DIRECT");
+        await Assert.That(converted.Lines).Contains("AND,((OR,((GEOSITE,private),(GEOSITE,google@cn))),(GEOIP,private,no-resolve)),DIRECT");
+        await Assert.That(converted.Lines.Any(l => l.Contains("SRC-IP-CIDR", StringComparison.Ordinal) && l.Contains("no-resolve", StringComparison.Ordinal))).IsFalse();
+        await Assert.That(converted.Lines.Any(l => l.Contains("SRC-GEOIP", StringComparison.Ordinal) && l.Contains("no-resolve", StringComparison.Ordinal))).IsFalse();
+        await Assert.That(converted.CatchAllPolicy).IsEqualTo(MihomoConfigGenerator.ProxyName);
+
+        // Duplicate source + sourceIP alias and arbitrary ext: files stay fail-safe.
+        foreach (var bad in new[]
+        {
+            """[{"type":"field","source":["10.0.0.0/8"],"sourceIP":["192.168.0.0/16"],"outboundTag":"direct"}]""",
+            """[{"type":"field","domain":["ext:custom.dat:tag"],"outboundTag":"direct"}]""",
+            """[{"type":"field","ip":["ext:custom.dat:tag"],"outboundTag":"direct"}]""",
+            """[{"type":"field","sourceIP":["ext:custom.dat:tag"],"outboundTag":"direct"}]""",
+        })
+        {
+            var rejected = XrayRuleConverter.Convert(JsonNode.Parse(bad)!.AsArray(), Remote, MihomoConfigGenerator.ProxyName, protocols);
+            await Assert.That(rejected.Report.Incomplete).IsTrue();
+            await Assert.That(rejected.Lines).IsEmpty();
+        }
+
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../"));
+        var mihomo = Path.Combine(root, "_ai_tmp", "bin", "mihomo");
+        var examplePath = Path.Combine(root, "docs", "examples", "v2flux-xray-routing.example.json");
+        ConvertedRules? exampleConverted = null;
+        if (File.Exists(examplePath))
+        {
+            var exampleRoot = JsonNode.Parse(await File.ReadAllTextAsync(examplePath))!.AsObject();
+            var exampleRouting = exampleRoot["routing"]!.AsObject();
+            var exampleRules = exampleRouting["rules"]!.AsArray();
+            exampleConverted = XrayRuleConverter.Convert(exampleRules, Remote, MihomoConfigGenerator.ProxyName,
+                protocols, domainStrategy: exampleRouting["domainStrategy"]?.GetValue<string>());
+            await Assert.That(exampleConverted.Report.Incomplete).IsFalse();
+            await Assert.That(exampleConverted.Report.Skipped).IsEmpty();
+            await Assert.That(exampleConverted.CatchAllPolicy).IsEqualTo(MihomoConfigGenerator.ProxyName);
+        }
+
+        Skip.When(!File.Exists(mihomo), "Mihomo binary is not installed.");
+        foreach (var (label, target) in new[] { ("p2", converted), ("example", exampleConverted) })
+        {
+            if (target is null) continue;
+            var yaml = MihomoConfigGenerator.Generate(new(Plan(), target));
+            var temp = Path.Combine(Path.GetTempPath(), $"v2flux-{label}-{Guid.NewGuid():N}.yaml");
+            await File.WriteAllTextAsync(temp, yaml);
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo(mihomo)
+                {
+                    ArgumentList = { "-t", "-d", Path.GetDirectoryName(mihomo)!, "-f", temp },
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                })!;
+                var stdout = await process.StandardOutput.ReadToEndAsync();
+                var stderr = await process.StandardError.ReadToEndAsync();
+                await process.WaitForExitAsync();
+                await Assert.That(process.ExitCode).IsEqualTo(0).Because($"[{label}] {stdout}{stderr}\n{yaml}");
+            }
+            finally
+            {
+                File.Delete(temp);
+            }
+        }
+    }
+
     private static BridgePlan Plan() => new(2080, "u", "p", 2081,
         Convert.ToBase64String(Enumerable.Range(1, 16).Select(x => (byte)x).ToArray()),
         "proxy", "vless", "hash");

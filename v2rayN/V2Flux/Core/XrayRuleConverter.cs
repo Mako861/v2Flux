@@ -12,9 +12,21 @@ public static class XrayRuleConverter
 {
     internal const string UserRulesInsertion = "# __V2FL_USER_RULES__";
     private const string NoResolve = ",no-resolve";
-    private static readonly Dictionary<string, string> RuleFields = new[]
-        { "ruleTag", "type", "outboundTag", "domain", "ip", "port", "network", "process", "inboundTag" }
-        .ToDictionary(key => key, StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, string> RuleFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ruleTag"] = "ruleTag",
+        ["type"] = "type",
+        ["outboundTag"] = "outboundTag",
+        ["domain"] = "domain",
+        ["ip"] = "ip",
+        ["sourceIP"] = "sourceIP",
+        ["source"] = "sourceIP",
+        ["port"] = "port",
+        ["sourcePort"] = "sourcePort",
+        ["network"] = "network",
+        ["process"] = "process",
+        ["inboundTag"] = "inboundTag",
+    };
 
     public static ConvertedRules Convert(JsonArray routingRules, string sourceMainTag, string targetProxyName)
         => Convert(routingRules, sourceMainTag, targetProxyName, null);
@@ -142,7 +154,7 @@ public static class XrayRuleConverter
             // inboundTag is allowed here only because it was proven above to match
             // the single bridge inbound (the condition is always true for adapted traffic).
             var unsupportedFields = rule.Select(pair => pair.Key)
-                .Where(key => key is not ("ruleTag" or "type" or "outboundTag" or "domain" or "ip" or "port" or "network" or "process" or "inboundTag"))
+                .Where(key => key is not ("ruleTag" or "type" or "outboundTag" or "domain" or "ip" or "sourceIP" or "port" or "sourcePort" or "network" or "process" or "inboundTag"))
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
             var badRuleType = rule.ContainsKey("type") && JsonSupport.StrictString(rule["type"]) != "field";
@@ -305,8 +317,9 @@ public static class XrayRuleConverter
         var aliases = false;
         foreach (var pair in source)
         {
-            if (!seen.Add(pair.Key)) return false;
-            if (RuleFields.TryGetValue(pair.Key, out var canonical) && canonical != pair.Key) aliases = true;
+            var canonical = RuleFields.GetValueOrDefault(pair.Key, pair.Key);
+            if (!seen.Add(canonical)) return false;
+            if (canonical != pair.Key) aliases = true;
         }
         if (!aliases) return true;
         rule = new JsonObject();
@@ -319,32 +332,35 @@ public static class XrayRuleConverter
     {
         groups = [];
         reason = string.Empty;
-        foreach (var key in new[] { "domain", "ip", "port", "network", "process" })
+        foreach (var key in new[] { "domain", "ip", "sourceIP", "port", "sourcePort", "network", "process" })
         {
             if (!rule.TryGetPropertyValue(key, out var node)) continue;
             IEnumerable<JsonNode?> values = node is JsonArray array ? array : new JsonNode?[] { node };
             if (!values.Any() || values.Any(value => value is not JsonValue scalar ||
-                    (scalar.GetValueKind() != JsonValueKind.String && !(key == "port" && scalar.GetValueKind() == JsonValueKind.Number)) ||
+                    (scalar.GetValueKind() != JsonValueKind.String && !(key is "port" or "sourcePort" && scalar.GetValueKind() == JsonValueKind.Number)) ||
                     string.IsNullOrWhiteSpace(value.ToString()) || HasUnsafeLineCharacters(value.ToString())))
             {
                 reason = $"invalid or empty {key} matcher";
                 return false;
             }
 
+            var isIpGroup = key is "ip" or "sourceIP";
             var group = new List<string>();
             var positives = new List<string>();
             var negatives = new List<string>();
             var strings = JsonSupport.Strings(node);
-            if (key is "port" or "network") strings = strings.SelectMany(text => text.Split(',', StringSplitOptions.TrimEntries));
+            if (key is "port" or "sourcePort" or "network") strings = strings.SelectMany(text => text.Split(',', StringSplitOptions.TrimEntries));
             foreach (var value in strings)
             {
-                if (key == "ip" && value.StartsWith('!'))
+                if (isIpGroup && value.StartsWith('!'))
                 {
                     var innerText = value[1..];
-                    if (string.IsNullOrWhiteSpace(innerText) || innerText.StartsWith('!') || !IsSingleArgument(innerText)
-                        || ConvertIp(innerText, noResolve: !resolveIpForRules) is not { } innerExpr)
+                    var innerExpr = !string.IsNullOrWhiteSpace(innerText) && !innerText.StartsWith('!') && IsSingleIpArgument(innerText)
+                        ? (key == "ip" ? ConvertIp(innerText, noResolve: !resolveIpForRules) : ConvertSourceIp(innerText))
+                        : null;
+                    if (innerExpr is null)
                     {
-                        reason = "malformed IP/CIDR or unsupported GEOIP matcher";
+                        reason = key == "ip" ? "malformed IP/CIDR or unsupported GEOIP matcher" : "malformed sourceIP/CIDR or unsupported GEOIP matcher";
                         return false;
                     }
                     var negExpr = $"NOT,(({innerExpr}))";
@@ -354,10 +370,12 @@ public static class XrayRuleConverter
 
                 IReadOnlyList<string>? expressions = key switch
                 {
-                    "domain" when IsSingleArgument(value) || IsRegexValue("domain", value) => ConvertDomain(value) is { } d ? [d] : null,
-                    "ip" when IsSingleArgument(value) => ConvertIp(value, noResolve: !resolveIpForRules) is { } ip ? [ip] : null,
+                    "domain" when IsSingleDomainArgument(value) || IsRegexValue("domain", value) => ConvertDomain(value) is { } d ? [d] : null,
+                    "ip" when IsSingleIpArgument(value) => ConvertIp(value, noResolve: !resolveIpForRules) is { } ip ? [ip] : null,
+                    "sourceIP" when IsSingleIpArgument(value) => ConvertSourceIp(value) is { } srcIp ? [srcIp] : null,
                     "process" when IsSingleArgument(value) || IsRegexValue("process", value) => ConvertProcess(value),
                     "port" when ValidPort(value) => [$"DST-PORT,{value}"],
+                    "sourcePort" when ValidPort(value) => [$"SRC-PORT,{value}"],
                     "network" when value.ToLowerInvariant() is "tcp" or "udp" => [$"NETWORK,{value.ToUpperInvariant()}"],
                     _ => null
                 };
@@ -366,18 +384,19 @@ public static class XrayRuleConverter
                     reason = key switch
                     {
                         "ip" => "malformed IP/CIDR or unsupported GEOIP matcher",
+                        "sourceIP" => "malformed sourceIP/CIDR or unsupported GEOIP matcher",
                         "domain" or "process" when value.Contains("regexp:", StringComparison.OrdinalIgnoreCase) => $"invalid or unsafe {key} regex",
                         _ => $"unsupported or ambiguous {key} matcher"
                     };
                     return false;
                 }
-                var target = key == "ip" ? positives : group;
+                var target = isIpGroup ? positives : group;
                 foreach (var expression in expressions)
                 {
                     if (!target.Contains(expression)) target.Add(expression);
                 }
             }
-            if (key == "ip")
+            if (isIpGroup)
             {
                 group.AddRange(positives);
                 if (negatives.Count > 0)
@@ -387,6 +406,7 @@ public static class XrayRuleConverter
                 }
             }
             if (key == "port" && group is ["DST-PORT,0-65535"] or ["DST-PORT,1-65535"]) continue;
+            if (key == "sourcePort" && group is ["SRC-PORT,0-65535"] or ["SRC-PORT,1-65535"]) continue;
             if (key == "network" && group.Count == 2) continue;
             groups.Add(group);
         }
@@ -396,6 +416,14 @@ public static class XrayRuleConverter
     private static string ToGroupExpression(List<string> group) => group.Count == 1 ? group[0] : $"OR,(({string.Join("),(", group)}))";
 
     private static bool IsSingleArgument(string value) => !value.Contains(',') && !value.StartsWith("ext:", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsSingleDomainArgument(string value)
+        => !value.Contains(',') && (!value.StartsWith("ext:", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith("ext:geosite.dat:", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsSingleIpArgument(string value)
+        => !value.Contains(',') && (!value.StartsWith("ext:", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith("ext:geoip.dat:", StringComparison.OrdinalIgnoreCase));
 
     // Regex bodies may legitimately contain commas (e.g. ^a{1,2}$); JSON keeps
     // the value as one string, so only non-regex matchers use comma ambiguity.
@@ -416,6 +444,9 @@ public static class XrayRuleConverter
         return value[..colon].ToLowerInvariant() switch
         {
             "geosite" => $"GEOSITE,{body}",
+            "ext" when body.StartsWith("geosite.dat:", StringComparison.OrdinalIgnoreCase)
+                => body["geosite.dat:".Length..] is { Length: > 0 } extTag && !string.IsNullOrWhiteSpace(extTag)
+                    ? $"GEOSITE,{extTag}" : null,
             "domain" => $"DOMAIN-SUFFIX,{body}",
             "full" => $"DOMAIN,{body}",
             // Mihomo forces ignore-case for DOMAIN-REGEX; Xray only does so if the expression asks for it.
@@ -430,21 +461,48 @@ public static class XrayRuleConverter
     private static string? ConvertIp(string value, bool noResolve)
     {
         var suffix = noResolve ? NoResolve : string.Empty;
+        if (TryExtractGeoIpCode(value, out var code))
+            return $"GEOIP,{code}{suffix}";
+        return TryFormatCidr(value, out var cidr, out var isV6)
+            ? $"{(isV6 ? "IP-CIDR6" : "IP-CIDR")},{cidr}{suffix}"
+            : null;
+    }
+
+    private static string? ConvertSourceIp(string value)
+    {
+        if (TryExtractGeoIpCode(value, out var code))
+            return $"SRC-GEOIP,{code}";
+        return TryFormatCidr(value, out var cidr, out _)
+            ? $"SRC-IP-CIDR,{cidr}"
+            : null;
+    }
+
+    private static bool TryExtractGeoIpCode(string value, out string code)
+    {
+        code = string.Empty;
         if (value.StartsWith("geoip:", StringComparison.OrdinalIgnoreCase))
-        {
-            var code = value[6..];
-            return string.IsNullOrWhiteSpace(code) || code.StartsWith('!') ? null : $"GEOIP,{code}{suffix}";
-        }
+            code = value[6..];
+        else if (value.StartsWith("ext:geoip.dat:", StringComparison.OrdinalIgnoreCase))
+            code = value["ext:geoip.dat:".Length..];
+        else
+            return false;
+        return !string.IsNullOrWhiteSpace(code) && !code.StartsWith('!');
+    }
+
+    private static bool TryFormatCidr(string value, out string cidr, out bool isV6)
+    {
+        cidr = string.Empty;
+        isV6 = false;
         var pair = value.Split('/', 2);
         var addressText = pair[0];
-        if (addressText.Contains('%') || !IPAddress.TryParse(addressText, out var address)) return null;
-        var isV6 = address.AddressFamily == AddressFamily.InterNetworkV6;
+        if (addressText.Contains('%') || !IPAddress.TryParse(addressText, out var address)) return false;
+        isV6 = address.AddressFamily == AddressFamily.InterNetworkV6;
         // IPAddress also accepts shorthand/octal/hex IPv4 forms that netip.ParsePrefix does not.
-        if (!isV6 && !string.Equals(addressText, address.ToString(), StringComparison.Ordinal)) return null;
+        if (!isV6 && !string.Equals(addressText, address.ToString(), StringComparison.Ordinal)) return false;
         var maxPrefix = isV6 ? 128 : 32;
         var prefix = maxPrefix;
         if (pair.Length == 2 && (!pair[1].All(char.IsAsciiDigit) ||
-            !int.TryParse(pair[1], NumberStyles.None, CultureInfo.InvariantCulture, out prefix) || prefix > maxPrefix)) return null;
+            !int.TryParse(pair[1], NumberStyles.None, CultureInfo.InvariantCulture, out prefix) || prefix > maxPrefix)) return false;
         if (prefix < maxPrefix)
         {
             var bytes = address.GetAddressBytes();
@@ -452,7 +510,8 @@ public static class XrayRuleConverter
                 bytes[i] = (byte)(bytes[i] & (0xFF << (8 - Math.Clamp(prefix - (i * 8), 0, 8))));
             address = new IPAddress(bytes);
         }
-        return $"{(isV6 ? "IP-CIDR6" : "IP-CIDR")},{address}/{prefix.ToString(CultureInfo.InvariantCulture)}{suffix}";
+        cidr = $"{address}/{prefix.ToString(CultureInfo.InvariantCulture)}";
+        return true;
     }
 
     private static IReadOnlyList<string>? ConvertProcess(string value)

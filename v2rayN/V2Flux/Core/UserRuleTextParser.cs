@@ -12,11 +12,11 @@ public static class UserRuleTextParser
 {
     public static readonly IReadOnlySet<string> SupportedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-REGEX",
-        "IP-CIDR", "IP-CIDR6", "SRC-IP-CIDR",
+        "DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-WILDCARD", "DOMAIN-REGEX",
+        "IP-CIDR", "IP-CIDR6", "IP-ASN", "SRC-IP-CIDR", "SRC-IP-ASN",
         "PROCESS-NAME", "PROCESS-NAME-REGEX", "PROCESS-NAME-WILDCARD",
         "PROCESS-PATH", "PROCESS-PATH-REGEX", "PROCESS-PATH-WILDCARD",
-        "GEOIP", "GEOSITE", "DST-PORT", "NETWORK"
+        "GEOIP", "SRC-GEOIP", "GEOSITE", "DST-PORT", "SRC-PORT", "NETWORK"
     };
 
     /// <summary>Policies accepted in the editor; normalized to Mihomo targets.</summary>
@@ -90,9 +90,9 @@ internal static class RuleValueUtil
         return false;
     }
 
-    /// <summary>no-resolve is a valid parameter only for target IP/GEOIP matchers in Mihomo.</summary>
+    /// <summary>no-resolve is a valid parameter only for target IP/GEOIP/ASN matchers in Mihomo.</summary>
     public static bool SupportsNoResolve(string? type)
-        => type?.Trim().ToUpperInvariant() is "IP-CIDR" or "IP-CIDR6" or "GEOIP";
+        => type?.Trim().ToUpperInvariant() is "IP-CIDR" or "IP-CIDR6" or "GEOIP" or "IP-ASN";
 
     public static bool IsWindowsDrivePath(string value)
         => value.Length >= 3 && char.IsAsciiLetter(value[0]) && value[1] == ':' && value[2] is '\\' or '/';

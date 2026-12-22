@@ -188,20 +188,22 @@ public static class UserRulesDocument
         }
         if (rule.Flags is { Count: > 0 } && !RuleValueUtil.SupportsNoResolve(type))
         {
-            return "флаг no-resolve поддерживается только для IP-CIDR, IP-CIDR6 и GEOIP";
+            return "флаг no-resolve поддерживается только для IP-CIDR, IP-CIDR6, GEOIP и IP-ASN";
         }
 
         return type switch
         {
             "IP-CIDR" or "SRC-IP-CIDR" => ValidateCidr(value, AddressFamily.InterNetwork),
             "IP-CIDR6" => ValidateCidr(value, AddressFamily.InterNetworkV6),
-            "DST-PORT" => ValidatePort(value),
+            "DST-PORT" or "SRC-PORT" => ValidatePort(value),
             "NETWORK" => value.ToLowerInvariant() is "tcp" or "udp" ? null : "NETWORK допускает tcp или udp",
             "DOMAIN" or "DOMAIN-SUFFIX" => ValidateDomain(value),
+            "DOMAIN-WILDCARD" => !value.Any(char.IsWhiteSpace) ? null : "DOMAIN-WILDCARD не должен содержать пробелы",
             "DOMAIN-KEYWORD" => value.Contains('.') || IsAlphaNumericText(value) ? null : "недопустимое значение ключевого слова",
             "DOMAIN-REGEX" or "PROCESS-NAME-REGEX" or "PROCESS-PATH-REGEX" => ValidateRegex(type, value),
             "PROCESS-NAME" or "PROCESS-NAME-WILDCARD" or "PROCESS-PATH" or "PROCESS-PATH-WILDCARD" => ValidateProcess(value),
-            "GEOIP" or "GEOSITE" => value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? null : "недопустимый код geo-категории",
+            "GEOIP" or "SRC-GEOIP" or "GEOSITE" => value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? null : "недопустимый код geo-категории",
+            "IP-ASN" or "SRC-IP-ASN" => value.All(char.IsAsciiDigit) && uint.TryParse(value, out var asn) && asn > 0 ? null : "недопустимый ASN",
             _ => null,
         };
     }

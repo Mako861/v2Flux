@@ -126,6 +126,38 @@ public class UserRuleSyntaxTests
         await Assert.That(UserRuleSyntax.Tokenize("PROCESS-NAME-REGEX,^curl$,PROXY,no-resolve").Last().Kind).IsEqualTo(UserRuleTokenKind.Invalid);
         await Assert.That(UserRuleTextParser.Parse("IP-CIDR,10.0.0.0/8,DIRECT,no-resolve", "→ Xray").Single().Flags).Contains("no-resolve");
         await Assert.That(UserRuleTextParser.Parse("GEOIP,private,DIRECT,no-resolve", "→ Xray").Single().Flags).Contains("no-resolve");
+        await Assert.That(UserRuleTextParser.Parse("IP-ASN,13335,DIRECT,no-resolve", "→ Xray").Single().Flags).Contains("no-resolve");
+    }
+
+    [Test]
+    public async Task ExtendedUserRuleTypesValidateCorrectly()
+    {
+        foreach (var valid in new[]
+        {
+            "DOMAIN-WILDCARD,*.example.com,DIRECT",
+            "SRC-PORT,10000-20000,DIRECT",
+            "SRC-GEOIP,private,DIRECT",
+            "IP-ASN,13335,DIRECT,no-resolve",
+            "SRC-IP-ASN,9808,PROXY",
+        })
+        {
+            var entry = UserRulesDocument.Parse(valid, "→ Xray").Single();
+            await Assert.That(entry.Error).IsNull();
+            await Assert.That(UserRuleTextParser.Parse(valid, "→ Xray")).Count().IsEqualTo(1);
+        }
+
+        foreach (var invalid in new[]
+        {
+            "DOMAIN-WILDCARD,bad wildcard,DIRECT",
+            "SRC-PORT,70000,DIRECT",
+            "SRC-GEOIP,bad!,DIRECT",
+            "IP-ASN,0,DIRECT",
+            "SRC-IP-ASN,9808,DIRECT,no-resolve",
+        })
+        {
+            var entry = UserRulesDocument.Parse(invalid, "→ Xray").Single();
+            await Assert.That(entry.Error).IsNotNull();
+        }
     }
 
     [Test]

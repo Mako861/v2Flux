@@ -730,7 +730,7 @@ public class CoreTests
     {
         var converted = ConvertRules("""
         [{"domain":"full:before.test","outboundTag":"remote"},
-         {"source":["unsupported"],"outboundTag":"remote"},
+         {"protocol":["bittorrent"],"outboundTag":"remote"},
          {"domain":"full:leak.test","outboundTag":"direct"},
          {"domain":"full:after.test","outboundTag":"direct"}]
         """);
