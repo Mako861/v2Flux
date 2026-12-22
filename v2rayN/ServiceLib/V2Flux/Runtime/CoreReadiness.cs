@@ -3,8 +3,8 @@ namespace ServiceLib.V2Flux.Runtime;
 internal static class CoreReadiness
 {
     private const string _tag = "CoreHandler";
-    private static readonly TimeSpan TunReadyTimeout = TimeSpan.FromSeconds(15);
-    private const int TunReadyPollMs = 100;
+    private static readonly TimeSpan TunReadyTimeout = TimeSpan.FromSeconds(30);
+    private const int TunReadyPollMs = 250;
 
     /// <summary>
     /// Waits until the managed TUN adapter really exists. A successful core
@@ -16,7 +16,6 @@ internal static class CoreReadiness
     internal static async Task<bool> WaitForManagedTunAsync(CancellationToken token, Func<bool> pairAlive)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var consecutive = 0;
         while (watch.Elapsed < TunReadyTimeout)
         {
             token.ThrowIfCancellationRequested();
@@ -28,8 +27,10 @@ internal static class CoreReadiness
             {
                 return false;
             }
-            consecutive = TunInterfaceProbe.IsReady(V2FluxConstants.TunDeviceName) ? consecutive + 1 : 0;
-            if (consecutive >= 2) return true;
+            if (TunInterfaceProbe.IsReady(V2FluxConstants.TunDeviceName))
+            {
+                return true;
+            }
             await Task.Delay(TunReadyPollMs, token);
         }
         return false;

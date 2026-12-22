@@ -42,6 +42,7 @@ public class XrayRuleConversionTests
         await Assert.That(converted.Lines.Any(line => line.StartsWith("PROCESS-NAME-REGEX,(?-i)(?i)^qbittorrent", StringComparison.Ordinal) && line.EndsWith(",DIRECT", StringComparison.Ordinal))).IsTrue();
 
         var yaml = MihomoConfigGenerator.Generate(new(Plan(), converted));
+        await Assert.That(yaml).Contains("geodata-loader: memconservative");
         await Assert.That(yaml).Contains("DST-PORT,6881-6999,DIRECT");
         await Assert.That(yaml).Contains("torrent-process");
         await Assert.That(yaml).Contains("incomplete=false");
@@ -219,6 +220,7 @@ public class XrayRuleConversionTests
         await Assert.That(converted.Report.Skipped.Single()).Contains("legacy user rules range");
         await Assert.That(converted.CatchAllPolicy).IsEqualTo("DIRECT");
         var yaml = MihomoConfigGenerator.Generate(new(Plan(), converted));
+        await Assert.That(yaml).Contains("geodata-loader: memconservative");
         await Assert.That(yaml.TrimEnd().EndsWith("'MATCH,DIRECT'")).IsTrue();
         await Assert.That(yaml).DoesNotContain("fail-safe fallback");
     }
@@ -268,6 +270,7 @@ public class XrayRuleConversionTests
         await Assert.That(converted.Lines).IsEmpty();
         await Assert.That(converted.CatchAllPolicy).IsNull();
         var yaml = MihomoConfigGenerator.Generate(new(Plan(), converted));
+        await Assert.That(yaml).Contains("geodata-loader: memconservative");
         await Assert.That(yaml.TrimEnd().EndsWith("'MATCH,→ Xray'")).IsTrue();
         await Assert.That(yaml).DoesNotContain("DOMAIN,scripted.test");
     }
@@ -476,6 +479,7 @@ public class XrayRuleConversionTests
         await Assert.That(converted.Report.Warnings.Any(warning => warning.Contains("explicit catch-all", StringComparison.Ordinal))).IsTrue();
 
         var yaml = MihomoConfigGenerator.Generate(new(Plan(), converted));
+        await Assert.That(yaml).Contains("geodata-loader: memconservative");
         await Assert.That(yaml.TrimEnd().EndsWith("'MATCH,DIRECT'")).IsTrue();
         await Assert.That(yaml).Contains("PROCESS-NAME,xray,DIRECT");
 
@@ -553,6 +557,7 @@ public class XrayRuleConversionTests
         var mihomo = Path.Combine(root, "_ai_tmp", "bin", "mihomo");
         Skip.When(!File.Exists(mihomo), "Mihomo binary is not installed.");
         var yaml = MihomoConfigGenerator.Generate(new(Plan(), converted));
+        await Assert.That(yaml).Contains("geodata-loader: memconservative");
         var temp = Path.Combine(Path.GetTempPath(), $"v2flux-p1-{Guid.NewGuid():N}.yaml");
         await File.WriteAllTextAsync(temp, yaml);
         try

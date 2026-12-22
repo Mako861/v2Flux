@@ -84,6 +84,10 @@ public partial class CoreManager
         if (!managed) return true;
         var error = await CheckManagedPairAsync(launch);
         if (error is null) return true;
+        // Stop partial cores before showing a blocking error dialog; otherwise
+        // Mihomo can finish creating TUN while the dialog is open and vanish
+        // only after the user clicks OK.
+        await StopPairAsync();
         await ReportLaunchErrorAsync(error);
         return false;
     }

@@ -42,6 +42,7 @@ public static class MihomoConfigGenerator
         builder.AppendLine("enable-process: true");
         builder.AppendLine("find-process-mode: always");
         builder.AppendLine("geodata-mode: true");
+        builder.AppendLine("geodata-loader: memconservative");
         builder.AppendLine("unified-delay: true");
         builder.AppendLine($"external-controller: '127.0.0.1:{input.ControllerPort}'");
         if (input.ControllerSecret is { } secret) builder.AppendLine($"secret: {Quote(secret)}");
