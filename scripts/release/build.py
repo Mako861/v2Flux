@@ -50,7 +50,7 @@ def check_arch(stream, os_name, arch, name):
 def verify_zip(rid, path):
     root, _, os_name, arch = package_names(rid)
     ext = ".exe" if os_name == "windows" else ""
-    executables = {f"{name}{ext}" for name in ("v2rayN", "AmazTool", "bin/xray/xray", "bin/mihomo/mihomo")}
+    executables = {f"{name}{ext}" for name in ("v2Flux", "AmazTool", "bin/xray/xray", "bin/mihomo/mihomo")}
     required = executables | {"LICENSE.txt", "licenses/Xray.txt", "licenses/Mihomo.txt", "RELEASE_INPUTS.json",
                               "bin/geoip.dat", "bin/geosite.dat", "bin/geoip.metadb", "bin/Country.mmdb",
                               "bin/geoip-only-cn-private.dat"}
@@ -163,10 +163,10 @@ def package(rid, tmp, result, version, base, tag, trim=False, jobs=None):
     if windows:
         (out / "tools").mkdir(exist_ok=True)
         shutil.copyfile(HERE / "vpn-check-v4.ps1", out / "tools/vpn-check-v4.ps1")
-        launch = "v2rayN.exe"
+        launch = "v2Flux.exe"
     else:
-        launch = "./v2rayN (unzip with Unix permissions preserved)"
-        for filename in ("v2rayN", updater, "bin/xray/xray", "bin/mihomo/mihomo"):
+        launch = "./v2Flux (unzip with Unix permissions preserved)"
+        for filename in ("v2Flux", updater, "bin/xray/xray", "bin/mihomo/mihomo"):
             executable = out / filename
             executable.chmod(executable.stat().st_mode | 0o111)
     (out / f"README-{os_name.upper()}.txt").write_text(

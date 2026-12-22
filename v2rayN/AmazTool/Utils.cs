@@ -46,16 +46,19 @@ internal class Utils
             : StringComparison.Ordinal;
     }
 
-    public static string V2rayN => "v2rayN";
+    public static string V2rayN => "v2Flux";
+    public static string LegacyV2rayN => "v2rayN";
 
     public static void StartV2RayN()
     {
+        var ext = OperatingSystem.IsWindows() ? ".exe" : "";
+        var target = File.Exists(GetPath(V2rayN + ext)) ? V2rayN : LegacyV2rayN;
         Process process = new()
         {
             StartInfo = new()
             {
                 UseShellExecute = true,
-                FileName = V2rayN,
+                FileName = GetPath(target + ext),
                 WorkingDirectory = StartupPath()
             }
         };

@@ -39,15 +39,19 @@ internal class UpgradeApp
     private static void StopApplication()
     {
         Console.WriteLine(Resx.Resource.TryTerminateProcess);
-        foreach (var process in Process.GetProcessesByName(Utils.V2rayN))
+        var ext = OperatingSystem.IsWindows() ? ".exe" : "";
+        foreach (var name in new[] { Utils.V2rayN, Utils.LegacyV2rayN })
         {
-            using (process)
+            foreach (var process in Process.GetProcessesByName(name))
             {
-                var path = process.MainModule?.FileName ?? "";
-                var executable = Utils.V2rayN + (OperatingSystem.IsWindows() ? ".exe" : "");
-                if (!path.Equals(Utils.GetPath(executable), Utils.GetPathComparison()) || process.HasExited) continue;
-                process.Kill();
-                if (!process.WaitForExit(5000)) throw new IOException("Application did not exit before the update.");
+                using (process)
+                {
+                    var path = process.MainModule?.FileName ?? "";
+                    var executable = name + ext;
+                    if (!path.Equals(Utils.GetPath(executable), Utils.GetPathComparison()) || process.HasExited) continue;
+                    process.Kill();
+                    if (!process.WaitForExit(5000)) throw new IOException("Application did not exit before the update.");
+                }
             }
         }
     }

@@ -64,7 +64,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 # Семейства клиентов: по началу имени процесса (регулярка) определяем, какой клиент запущен
 $ClientFamilies = @(
-    @{ Name = 'v2rayN';            Process = 'v2rayN' }
+    @{ Name = 'v2Flux';            Process = 'v2Flux' }
     @{ Name = 'Clash Verge';       Process = 'clash-verge|verge-mihomo' }
     @{ Name = 'Happ';              Process = 'happ' }
     @{ Name = 'Hiddify';           Process = 'hiddify' }

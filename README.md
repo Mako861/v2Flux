@@ -13,6 +13,6 @@ v2Flux – форк [v2RayN](https://github.com/2dust/v2rayN) на Avalonia с T
 | Linux x64 | `v2Flux-linux-64.zip` |
 | Linux arm64 | `v2Flux-linux-arm64.zip` |
 
-Распакуйте в отдельную папку и запустите `v2rayN.exe` (Windows) или `./v2rayN` (Linux; сохраняйте права при распаковке). Ядра, geodata и .NET runtime входят в архив. Контрольные суммы рядом с ZIP предназначены для проверки целостности, а не для проверки цифровой подписи. WPF, WebAPI и macOS не входят в этот канал.
+Распакуйте в отдельную папку и запустите `v2Flux.exe` (Windows) или `./v2Flux` (Linux; сохраняйте права при распаковке). Ядра, geodata и .NET runtime входят в архив. Контрольные суммы рядом с ZIP предназначены для проверки целостности, а не для проверки цифровой подписи. WPF, WebAPI и macOS не входят в этот канал.
 
 Базовый проект: [v2RayN](https://github.com/2dust/v2rayN). Лицензия: [GPL-3.0](LICENSE).
