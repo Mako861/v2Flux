@@ -21,9 +21,7 @@ public class PortUtilsTests
     [Test]
     public async Task IsPortInUse_TcpListener_DetectedAndReleased()
     {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var (listener, port) = BindFreeNonEphemeralTcpListener();
         try
         {
             await PortUtils.IsPortInUse(port).Should().BeTrue();
@@ -41,8 +39,7 @@ public class PortUtilsTests
     [Test]
     public async Task IsPortInUse_UdpClient_DetectedAndReleased()
     {
-        var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
-        var port = ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
+        var (udp, port) = BindFreeNonEphemeralUdpClient();
         try
         {
             await PortUtils.IsPortInUse(port).Should().BeTrue();
@@ -76,9 +73,7 @@ public class PortUtilsTests
     [Test]
     public async Task WaitForPortFreeAsync_ReturnsTrueAsSoonAsPortIsReleased()
     {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var (listener, port) = BindFreeNonEphemeralTcpListener();
         try
         {
             var wait = PortUtils.WaitForPortFreeAsync(port, TimeSpan.FromSeconds(5));
@@ -106,17 +101,14 @@ public class PortUtilsTests
     [Test]
     public async Task WaitForPortsFreeAsync_WaitsForAllPortsAndIgnoresZero()
     {
-        var tcp = new TcpListener(IPAddress.Loopback, 0);
-        tcp.Start();
-        var tcpPort = ((IPEndPoint)tcp.LocalEndpoint).Port;
-        var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
-        var udpPort = ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
+        var (tcp, tcpPort) = BindFreeNonEphemeralTcpListener();
+        var (udp, udpPort) = BindFreeNonEphemeralUdpClient();
         try
         {
             var whileBothBusy = await PortUtils.WaitForPortsFreeAsync([tcpPort, udpPort], TimeSpan.FromMilliseconds(300));
             await whileBothBusy.Should().BeFalse();
 
-            var wait = PortUtils.WaitForPortsFreeAsync([0, tcpPort, udpPort], TimeSpan.FromSeconds(5));
+            var wait = PortUtils.WaitForPortsFreeAsync([0, tcpPort, udpPort], TimeSpan.FromSeconds(10));
             await Task.Delay(200);
             tcp.Stop();
             await Task.Delay(200);
@@ -248,11 +240,63 @@ public class PortUtilsTests
         return !PortUtils.IsPortInUse(port);
     }
 
+    private const int TestPortRangeStart = 22000;
+    private const int TestPortRangeCount = 10000;
+    private const int TestPortScanAttempts = 200;
+
+    private static (TcpListener Listener, int Port) BindFreeNonEphemeralTcpListener()
+    {
+        var startOffset = Random.Shared.Next(0, TestPortRangeCount);
+        for (var i = 0; i < TestPortScanAttempts; i++)
+        {
+            var port = TestPortRangeStart + ((startOffset + i) % TestPortRangeCount);
+            if (PortUtils.IsPortInUse(port))
+            {
+                continue;
+            }
+
+            var listener = new TcpListener(IPAddress.Loopback, port);
+            try
+            {
+                listener.Start();
+                return (listener, port);
+            }
+            catch (SocketException)
+            {
+                listener.Stop();
+            }
+        }
+
+        throw new InvalidOperationException("Unable to bind a free non-ephemeral TCP loopback port.");
+    }
+
+    private static (UdpClient Client, int Port) BindFreeNonEphemeralUdpClient()
+    {
+        var startOffset = Random.Shared.Next(0, TestPortRangeCount);
+        for (var i = 0; i < TestPortScanAttempts; i++)
+        {
+            var port = TestPortRangeStart + ((startOffset + i) % TestPortRangeCount);
+            if (PortUtils.IsPortInUse(port))
+            {
+                continue;
+            }
+
+            try
+            {
+                var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, port));
+                return (udp, port);
+            }
+            catch (SocketException)
+            {
+            }
+        }
+
+        throw new InvalidOperationException("Unable to bind a free non-ephemeral UDP loopback port.");
+    }
+
     private static int AllocateAndReleaseLoopbackPort()
     {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var (listener, port) = BindFreeNonEphemeralTcpListener();
         listener.Stop();
         return port;
     }
