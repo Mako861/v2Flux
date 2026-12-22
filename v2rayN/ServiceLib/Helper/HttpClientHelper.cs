@@ -57,6 +57,7 @@ public class HttpClientHelper
                 UseCookies = false,
                 ConnectTimeout = Global.DirectDownloadConnect,
             };
+            handler.SslOptions.RemoteCertificateValidationCallback = CertPemManager.Instance.ValidateRemoteCertificate;
         }
         else if (V2FluxHost.Current.CreateRunningProxy() is { } bridge)
         {
@@ -66,12 +67,6 @@ public class HttpClientHelper
         {
             var port = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
             handler = CreateProxySocketsHttpHandler(port);
-        }
-        var certificateChainPolicy = CertPemManager.Instance.BuildCertificateChainPolicy();
-        if (certificateChainPolicy != null)
-        {
-            handler.SslOptions.CertificateChainPolicy = certificateChainPolicy;
-            handler.SslOptions.RemoteCertificateValidationCallback = null;
         }
         return handler;
     }
@@ -92,12 +87,7 @@ public class HttpClientHelper
             Proxy = proxy,
             ConnectTimeout = Global.ProxyDownloadConnect,
         };
-        var certificateChainPolicy = CertPemManager.Instance.BuildCertificateChainPolicy();
-        if (certificateChainPolicy != null)
-        {
-            handler.SslOptions.CertificateChainPolicy = certificateChainPolicy;
-            handler.SslOptions.RemoteCertificateValidationCallback = null;
-        }
+        handler.SslOptions.RemoteCertificateValidationCallback = CertPemManager.Instance.ValidateRemoteCertificate;
         return handler;
     }
 

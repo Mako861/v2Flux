@@ -2,8 +2,8 @@
 
     <PropertyGroup>
         <Version>0.1.4</Version>
-        <CoreVersion>8.0.5</CoreVersion>
-        <CoreRevision>c564ea0a83ef83833766a1245f1ea771342332bf</CoreRevision>
+        <CoreVersion>8.0.6</CoreVersion>
+        <CoreRevision>c7d410653685b9a656335ac69690d40bf219d141</CoreRevision>
         <!-- Make the product/file version visible in Windows Explorer too; the
              default single-file apphost otherwise reports the .NET host version. -->
         <AssemblyVersion>$(Version)</AssemblyVersion>

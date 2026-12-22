@@ -660,6 +660,7 @@ public sealed partial class V2rayRuntime
                 item = input;
                 item.Id = string.Empty;
                 item.IsActive = false;
+                item.RuleVersion = RoutingItem.CurrentRuleVersion;
                 var existing = await ConfigDbQuery.RoutingItems() ?? [];
                 item.Sort = item.Sort > 0 ? item.Sort : (existing.MaxBy(route => route.Sort)?.Sort ?? 0) + 1;
             }
@@ -1503,7 +1504,7 @@ public sealed partial class V2rayRuntime
             runtime.State,
             hasActiveChild,
             changed,
-            () => RestartCoreLockedAsync(CancellationToken.None, recoverPreviousOnFailure: false));
+            () => RestartCoreLockedAsync(CancellationToken.None));
         var action = execution.Action;
         if (action is CoreSettingsApplyAction.Busy or CoreSettingsApplyAction.Inconsistent)
         {

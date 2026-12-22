@@ -821,12 +821,13 @@ public static class ConfigDbHandler
                               IndexId = t.IndexId,
                               ConfigType = t.ConfigType,
                               Remarks = t.Remarks,
-                              SubRemarks = t.SubRemarks,
                               Address = t.Address,
                               Port = t.Port,
                               //Security = t.Security,
                               Network = t.Network,
                               StreamSecurity = t.StreamSecurity,
+                              Subid = t.Subid,
+                              SubRemarks = t.SubRemarks,
                               Delay = t33?.Delay ?? 0,
                               Speed = t33?.Speed ?? 0,
                               Sort = t33?.Sort ?? 0,
@@ -1189,9 +1190,9 @@ public static class ConfigDbHandler
             {
                 return 0;
             }
-            if (item.ConfigType == EConfigType.Custom)
+            if (item.ConfigType is EConfigType.Custom or EConfigType.Outbound)
             {
-                File.Delete(Utils.GetConfigPath(item.Address));
+                FileUtils.DeleteConfigFile(item.Address);
             }
 
             await SQLiteHelper.Instance.DeleteAsync(item);
@@ -2184,7 +2185,7 @@ public static class ConfigDbHandler
         }
         foreach (var item in customProfile)
         {
-            File.Delete(Utils.GetConfigPath(item.Address));
+            FileUtils.DeleteConfigFile(item.Address);
         }
 
         return 0;
@@ -2379,10 +2380,17 @@ public static class ConfigDbHandler
                 }
             case EMove.Position:
                 {
-                    var removeItem = rules[index];
+                    if (pos < 0 || pos >= count)
+                    {
+                        return -1;
+                    }
+                    if (pos == index)
+                    {
+                        return 0;
+                    }
                     var item = JsonUtils.DeepCopy(rules[index]);
+                    rules.RemoveAt(index);
                     rules.Insert(pos, item);
-                    rules.Remove(removeItem);
                     break;
                 }
         }
@@ -3275,7 +3283,7 @@ public static class ConfigDbHandler
             {
                 var extra = item.GetProtocolExtra();
 
-                extra = extra with { GroupType = nameof(item.ConfigType) };
+                extra = extra with { GroupType = item.ConfigType.ToString() };
                 groupItems.TryGetValue(item.IndexId, out var groupItem);
                 if (groupItem != null && !groupItem.NotHasChild())
                 {

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using ServiceLib.Helper;
 using ServiceLib.Services;
 using v2rayN.WebAPI.Contracts;
 
@@ -478,7 +479,7 @@ public sealed partial class V2rayRuntime
                         var result = await ApplyCoreUpdateAsync(stage, token, batch: true);
                         overallSuccess &= result.Success;
                         PublishCoreUpdateProgress(stage.CoreType,
-                            result.Success ? "completed" : "failed",
+                            CoreUpdateWorkflow.GetTerminalPhase(result.Success),
                             isComplete: true,
                             success: result.Success,
                             result.CoreWasRunning,
@@ -651,7 +652,7 @@ public sealed partial class V2rayRuntime
 
             PublishCoreUpdateProgress(
                 coreType,
-                "completed",
+                CoreUpdateWorkflow.GetTerminalPhase(result.Success),
                 isComplete: true,
                 success: result.Success,
                 result.CoreWasRunning,
@@ -729,10 +730,9 @@ public sealed partial class V2rayRuntime
             var stagedExecutable = FindCoreExecutable(coreInfo, packagePath)
                 ?? throw new InvalidDataException($"The downloaded {coreType} archive does not contain a usable executable.");
             await Utils.SetLinuxChmod(stagedExecutable);
-            var expectedVersion = check.Version ?? throw new InvalidDataException("The update has no expected version.");
-            var versionOutput = await VerifyCoreExecutableAsync(coreType, coreInfo, stagedExecutable, expectedVersion, cancellationToken);
+            var versionOutput = await VerifyCoreExecutableAsync(coreType, coreInfo, stagedExecutable, cancellationToken);
 
-            return new CoreUpdateStage(coreType, installPath, archivePath, packagePath, versionOutput, expectedVersion);
+            return new CoreUpdateStage(coreType, installPath, archivePath, packagePath, versionOutput);
         }
         catch
         {
@@ -789,29 +789,11 @@ public sealed partial class V2rayRuntime
 
             var coreInfo = CoreInfoManager.Instance.GetCoreInfo(stage.CoreType)
                 ?? throw new InvalidOperationException($"{stage.CoreType} version metadata is unavailable.");
-            var stagedExecutable = FindCoreExecutable(coreInfo, stage.PackagePath)
-                ?? throw new InvalidDataException($"The staged {stage.CoreType} directory has no executable.");
-            RemoveShadowingCoreAliases(coreInfo, candidatePath, Path.GetFileName(stagedExecutable));
             var candidateExecutable = FindCoreExecutable(coreInfo, candidatePath)
                 ?? throw new InvalidDataException($"The prepared {stage.CoreType} directory has no executable.");
             await Utils.SetLinuxChmod(candidateExecutable);
-            await VerifyCoreExecutableAsync(stage.CoreType, coreInfo, candidateExecutable, stage.ExpectedVersion, cancellationToken);
+            await VerifyCoreExecutableAsync(stage.CoreType, coreInfo, candidateExecutable, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-
-            // Prepare and validate the runtime candidate while the serving Core is still
-            // alive. This catches a context/generation/port failure before the stop below;
-            // the installed binary is revalidated by LoadCore after the swap.
-            if (originalCoreWasRunning && runningProfile is not null)
-            {
-                var restartPreflight = await BuildAndValidateCoreLaunchAsync(runningProfile);
-                if (restartPreflight.Failure is { } preflightFailure)
-                {
-                    var detail = $"The running Core was left unchanged because the restart preflight failed "
-                        + $"({preflightFailure.Code}): {CoreRestartRecovery.DescribeFailure(preflightFailure)}";
-                    AddLog("update", $"{stage.CoreType} update preflight failed: {detail}");
-                    return new CoreUpdateApplyResult(false, false, true, detail);
-                }
-            }
 
             PublishCoreUpdateProgress(stage.CoreType, "stopping-core", isComplete: false, success: false, originalCoreWasRunning, stage.VersionOutput,
                 originalCoreWasRunning ? null : "The updated Core was not running and will remain stopped.", batch);
@@ -844,14 +826,6 @@ public sealed partial class V2rayRuntime
             }
 
             await CoreManager.Instance.Init(Config, OnCoreMessageAsync);
-            var actualExecutable = CoreInfoManager.Instance.GetCoreExecFile(coreInfo, out var missingExecutable);
-            var installedExpected = Path.Combine(installPath, Path.GetFileName(candidateExecutable));
-            if (string.IsNullOrEmpty(actualExecutable) || !Path.GetFullPath(actualExecutable).Equals(
-                    Path.GetFullPath(installedExpected), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-            {
-                throw new InvalidDataException($"The installed executable is not the verified candidate: {missingExecutable}");
-            }
-            await VerifyCoreExecutableAsync(stage.CoreType, coreInfo, actualExecutable, stage.ExpectedVersion, cancellationToken);
             if (stage.CoreType == ECoreType.Xray)
             {
                 _xrayPath = FindXrayExecutable(out var missingXrayMessage);
@@ -1019,31 +993,17 @@ public sealed partial class V2rayRuntime
         ECoreType coreType,
         CoreInfo coreInfo,
         string executablePath,
-        SemanticVersion expectedVersion,
         CancellationToken cancellationToken)
     {
         var versionArgument = coreInfo.VersionArg
             ?? throw new InvalidDataException($"{coreType} has no version-check command configured.");
         var versionOutput = await Utils.GetCliWrapOutput(executablePath, versionArgument, cancellationToken);
         var expectedName = coreInfo.Match ?? coreType.ToString();
-        if (!CoreExecutableVersionCheck.MatchesVersion(versionOutput, expectedName, expectedVersion))
+        if (!CoreExecutableVersionCheck.IsValid(versionOutput, expectedName))
         {
-            throw new InvalidDataException($"The {coreType} executable did not report expected version {expectedVersion}.");
+            throw new InvalidDataException($"The staged {coreType} executable did not pass its version check.");
         }
         return versionOutput!.Trim();
-    }
-
-    internal static void RemoveShadowingCoreAliases(CoreInfo coreInfo, string directory, string stagedName)
-    {
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        foreach (var name in coreInfo.CoreExes ?? [])
-        {
-            var executable = Utils.GetExeName(name);
-            if (string.Equals(executable, stagedName, comparison)) return;
-            var path = Path.Combine(directory, executable);
-            if (File.Exists(path)) File.Delete(path);
-        }
-        throw new InvalidDataException("The staged executable is not a recognized core alias.");
     }
 
     private static string? FindCoreExecutable(CoreInfo coreInfo, string directory) =>
@@ -1061,14 +1021,7 @@ public sealed partial class V2rayRuntime
                 _ => null,
             }
             : Utils.IsLinux()
-                ? RuntimeInformation.ProcessArchitecture switch
-                {
-                    Architecture.Arm64 => coreInfo.DownloadUrlLinuxArm64,
-                    Architecture.RiscV64 => coreInfo.DownloadUrlLinuxRiscV64,
-                    Architecture.LoongArch64 => coreInfo.DownloadUrlLinuxLoong64,
-                    Architecture.X64 => coreInfo.DownloadUrlLinux64,
-                    _ => null,
-                }
+                ? coreInfo.GetLinuxDownloadUrl(RuntimeInformation.ProcessArchitecture)
                 : Utils.IsMacOS()
                     ? RuntimeInformation.ProcessArchitecture switch
                     {
@@ -1281,35 +1234,11 @@ public sealed partial class V2rayRuntime
         {
             foreach (var name in names.Distinct(StringComparer.Ordinal))
             {
-                files.Add(GetManagedSrsPath(srsDirectory, type, name));
+                files.Add(SrsFileHelper.GetManagedSrsPath(srsDirectory, type, name));
             }
         }
 
         return files.OrderBy(path => path, StringComparerForPaths).ToArray();
-    }
-
-    private static string GetManagedSrsPath(string srsDirectory, string type, string name)
-    {
-        if (string.IsNullOrWhiteSpace(name)
-            || name is "." or ".."
-            || name.Contains('/')
-            || name.Contains('\\')
-            || name.Contains(':')
-            || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
-            || !string.Equals(name, name.TrimEnd(' ', '.'), StringComparison.Ordinal)
-            || Path.GetFileName(name) != name)
-        {
-            throw new InvalidDataException("A GeoFiles rule-set name is not a safe file name.");
-        }
-
-        var directory = Path.GetFullPath(srsDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var path = Path.GetFullPath(Path.Combine(directory, $"{type}-{name}.srs"));
-        if (!string.Equals(Path.GetDirectoryName(path), directory,
-                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-        {
-            throw new InvalidDataException("A GeoFiles rule-set path escapes the managed rules directory.");
-        }
-        return path;
     }
 
     private static void AddPrefixedItems(IEnumerable<string>? items, string prefix, ICollection<string> output)
@@ -1321,7 +1250,7 @@ public sealed partial class V2rayRuntime
 
         foreach (var item in items)
         {
-            if (item.StartsWith(prefix, StringComparison.Ordinal))
+            if (!string.IsNullOrEmpty(item) && item.StartsWith(prefix, StringComparison.Ordinal))
             {
                 output.Add(item[prefix.Length..]);
             }
@@ -1456,7 +1385,7 @@ public sealed partial class V2rayRuntime
         }
     }
 
-    internal sealed record CoreUpdateStage(ECoreType CoreType, string InstallPath, string ArchivePath, string PackagePath, string VersionOutput, SemanticVersion ExpectedVersion);
+    internal sealed record CoreUpdateStage(ECoreType CoreType, string InstallPath, string ArchivePath, string PackagePath, string VersionOutput);
     private sealed record CoreUpdateCheckResult(UpdateResult Result, bool IsUpToDate);
     private sealed record CoreUpdateBatchCheck(ECoreType CoreType, UpdateResult Check, bool IsUpToDate, bool CheckFailed = false);
     private sealed record CoreUpdatePrepareResult(CoreUpdateStage? Stage, UpdateResult Check);
@@ -1471,6 +1400,8 @@ internal static class CoreUpdateRuntimePolicy
 
 internal static class CoreUpdateWorkflow
 {
+    public static string GetTerminalPhase(bool success) => success ? "completed" : "failed";
+
     public static void RestorePreviousDirectory(
         string installPath,
         string backupPath,

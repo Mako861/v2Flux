@@ -48,6 +48,8 @@ public sealed partial class V2rayRuntime(
     private CoreRuntimeSnapshot CurrentCoreRuntime => Volatile.Read(ref _coreRuntime);
     public bool RestoreAndRestartRequested => Volatile.Read(ref _restoreAndRestartRequested) != 0;
 
+    internal RuntimeTestHooks? TestHooks { get; set; }
+
     public int[] GetCoreProcessIds() => GetActiveCoreProcessIds();
 
     public string? GetCoreRuntimeProfileId() => CurrentCoreRuntime.ProfileId;
@@ -79,6 +81,10 @@ public sealed partial class V2rayRuntime(
 
     private async Task StartCoreMonitorAsync()
     {
+        if (TestHooks?.SuppressCoreMonitor == true)
+        {
+            return;
+        }
         await StopCoreMonitorAsync();
         var cancellation = new CancellationTokenSource();
         _coreMonitorCancellation = cancellation;
@@ -116,7 +122,9 @@ public sealed partial class V2rayRuntime(
     }
 
     private CoreProcessIdentity[] GetActiveCoreProcesses() =>
-        CoreProcessTracker.GetActiveProcesses(Volatile.Read(ref _trackedCoreProcesses));
+        TestHooks?.ActiveCoreProcesses is { } activeProcesses
+            ? activeProcesses()
+            : CoreProcessTracker.GetActiveProcesses(Volatile.Read(ref _trackedCoreProcesses));
 
     private int[] GetActiveCoreProcessIds() =>
         GetActiveCoreProcesses().Select(process => process.ProcessId).ToArray();
@@ -128,6 +136,12 @@ public sealed partial class V2rayRuntime(
 
     private async Task StopCoreAndConfirmAsync(CancellationToken cancellationToken)
     {
+        if (TestHooks?.StopCore is { } stopCore)
+        {
+            await stopCore(cancellationToken);
+            SetTrackedCoreProcesses([]);
+            return;
+        }
         await CoreManager.Instance.CoreStop();
 
         var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
@@ -514,7 +528,7 @@ public sealed partial class V2rayRuntime(
         return StartSubscriptionUpdateTask(id, useProxy, _operations.ShutdownToken) is not null;
     }
 
-    private Task? StartSubscriptionUpdateTask(string id, bool useProxy, CancellationToken operationToken)
+    internal Task? StartSubscriptionUpdateTask(string id, bool useProxy, CancellationToken operationToken)
     {
         lock (_subscriptionGate)
         {
@@ -528,32 +542,74 @@ public sealed partial class V2rayRuntime(
 
             var task = Task.Run(async () =>
             {
+                var updateSuccess = false;
                 try
                 {
-                    await using var operation = await _operations.EnterOperationAsync(operationToken);
-                    await _mutations.RunAsync(async () =>
+                    await using (var operation = await _operations.EnterOperationAsync(operationToken))
                     {
-                        var handler = new SubscriptionHandler(Config, useProxy, (success, message) =>
+                        var subscriptionIds = id.IsNullOrEmpty() ? new List<string>() : [id];
+                        if (TestHooks?.UpdateSubscriptions is { } simulator)
                         {
-                            var payload = new
+                            updateSuccess = await simulator(
+                                subscriptionIds,
+                                (action, token) => _mutations.RunAsync(action, token),
+                                operation.Token);
+                        }
+                        else
+                        {
+                            var handler = new SubscriptionHandler(Config, useProxy, (success, message) =>
                             {
-                                subscriptionId = id,
-                                success,
-                                code = success ? "ok" : "subscription_update_progress",
-                                messageKey = success ? ApiMessageKeys.SubscriptionSaved : ApiMessageKeys.SubscriptionUpdateProgress,
-                                rawLog = message,
-                            };
-                            _events.Publish("subscription-progress", payload);
-                            AddLog("subscription", message);
-                            return Task.CompletedTask;
-                        });
-                        await handler.UpdateProcess(id);
+                                var payload = new
+                                {
+                                    subscriptionId = id,
+                                    success,
+                                    code = success ? "ok" : "subscription_update_progress",
+                                    messageKey = success ? ApiMessageKeys.SubscriptionSaved : ApiMessageKeys.SubscriptionUpdateProgress,
+                                    rawLog = message,
+                                };
+                                _events.Publish("subscription-progress", payload);
+                                AddLog("subscription", message);
+                                return Task.CompletedTask;
+                            }, (action, token) => _mutations.RunAsync(action, token));
+                            updateSuccess = await handler.UpdateProcess(subscriptionIds, operation.Token);
+                        }
 
-                        operation.Token.ThrowIfCancellationRequested();
-                        await EnsureConfigSaveSucceededAsync(() => ConfigTextHandler.SaveConfig());
-                        await UpdateSubscriptionTimestampLockedAsync(id);
-                    }, operation.Token);
-                    _events.Publish("profiles-changed", new { subscriptionId = id });
+                        if (!operation.Token.IsCancellationRequested || updateSuccess)
+                        {
+                            // Once subscription nodes were committed, finish local bookkeeping independently
+                            // of the update operation token so cancellation cannot skip Core reconciliation.
+                            var commitToken = updateSuccess
+                                ? CancellationToken.None
+                                : operation.Token;
+                            try
+                            {
+                                if (updateSuccess && TestHooks?.BeforeSubscriptionFinalize is { } beforeSubscriptionFinalize)
+                                {
+                                    await beforeSubscriptionFinalize();
+                                }
+                                await _mutations.RunAsync(async () =>
+                                {
+                                    await EnsureConfigSaveSucceededAsync(() => ConfigTextHandler.SaveConfig());
+                                    await UpdateSubscriptionTimestampLockedAsync(id);
+                                }, commitToken);
+                            }
+                            catch (OperationCanceledException) when (!updateSuccess && commitToken.IsCancellationRequested)
+                            {
+                                // Expected when a failed update is canceled before bookkeeping.
+                            }
+                            catch (Exception exception)
+                            {
+                                AddLog("subscription", exception.Message);
+                            }
+                        }
+
+                        _events.Publish("profiles-changed", new { subscriptionId = id });
+                    }
+
+                    if (updateSuccess)
+                    {
+                        await ReconcileCoreRuntimeAfterCommittedChangeAsync("subscription update");
+                    }
                 }
                 catch (OperationCanceledException) when (_operations.IsStopping || operationToken.IsCancellationRequested)
                 {
@@ -713,41 +769,142 @@ public sealed partial class V2rayRuntime(
 
     public async Task<OperationView> SelectProfileAsync(string profileId, CancellationToken cancellationToken)
     {
-        var profile = await ConfigDbQuery.GetProfileItem(profileId);
-        if (profile is null)
-        {
-            return OperationView.Fail("profile_not_found", ApiMessageKeys.ProfileNotFound);
-        }
-
-        return await StartCoreAsync(profile, cancellationToken, selectProfile: true);
+        return await SelectOrStartCoreAsync(profileId, selectProfile: true, cancellationToken);
     }
 
     public async Task<OperationView> StartCoreAsync(string? profileId, CancellationToken cancellationToken)
     {
-        ProfileItem? profile = null;
-        if (!string.IsNullOrWhiteSpace(profileId))
-        {
-            profile = await ConfigDbQuery.GetProfileItem(profileId);
-            if (profile is null)
-            {
-                return OperationView.Fail("profile_not_found", ApiMessageKeys.ProfileNotFound);
-            }
-        }
-
-        return await StartCoreAsync(profile, cancellationToken);
+        return await SelectOrStartCoreAsync(
+            string.IsNullOrWhiteSpace(profileId) ? null : profileId,
+            selectProfile: false,
+            cancellationToken);
     }
 
-    private async Task<OperationView> StartCoreAsync(ProfileItem? requestedProfile, CancellationToken cancellationToken, bool selectProfile = false)
+    private async Task<OperationView> SelectOrStartCoreAsync(
+        string? requestedProfileId,
+        bool selectProfile,
+        CancellationToken cancellationToken)
     {
         await _coreGate.WaitAsync(cancellationToken);
         try
         {
-            return await StartCoreLockedAsync(requestedProfile, cancellationToken, selectProfile);
+            const int maxAttempts = 8;
+            for (var attempt = 0; ; attempt++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var version = _mutations.Version;
+                ProfileItem? profile;
+                if (requestedProfileId is not null)
+                {
+                    profile = await ConfigDbQuery.GetProfileItem(requestedProfileId);
+                    if (profile is null)
+                    {
+                        if (IsMutationStale(version))
+                        {
+                            if (await TryWaitForFreshMutationAsync(attempt, maxAttempts, cancellationToken))
+                            {
+                                continue;
+                            }
+                            return OperationView.Fail("core_runtime_busy", ApiMessageKeys.CoreRuntimeBusy);
+                        }
+                        return OperationView.Fail("profile_not_found", ApiMessageKeys.ProfileNotFound);
+                    }
+                }
+                else
+                {
+                    profile = await GetDefaultProfileAsync();
+                    if (profile is null)
+                    {
+                        return OperationView.Fail("profile_not_selected", ApiMessageKeys.ProfileNoneSelected);
+                    }
+                    version = _mutations.Version;
+                }
+
+                var current = CurrentCoreRuntime;
+                if (!selectProfile
+                    && current.State == CoreRuntimeState.Running
+                    && current.ProfileId == profile.IndexId
+                    && HasTrackedCoreProcesses)
+                {
+                    if (IsMutationStale(version))
+                    {
+                        if (await TryWaitForFreshMutationAsync(attempt, maxAttempts, cancellationToken))
+                        {
+                            continue;
+                        }
+                        return OperationView.Fail("core_runtime_busy", ApiMessageKeys.CoreRuntimeBusy);
+                    }
+                    return OperationView.Ok(ApiMessageKeys.CoreStarted,
+                        new { profileId = profile.IndexId, alreadyRunning = true });
+                }
+
+                var preflight = await BuildAndValidateCoreLaunchAsync(profile);
+                if (IsMutationStale(version))
+                {
+                    if (await TryWaitForFreshMutationAsync(attempt, maxAttempts, cancellationToken))
+                    {
+                        continue;
+                    }
+                    return OperationView.Fail("core_runtime_busy", ApiMessageKeys.CoreRuntimeBusy);
+                }
+                if (preflight.Failure is { } preflightFailure)
+                {
+                    return preflightFailure;
+                }
+
+                if (selectProfile)
+                {
+                    var selected = await _mutations.RunAsync(async () =>
+                    {
+                        if (_mutations.Version != version)
+                        {
+                            return false;
+                        }
+                        Config.IndexId = profile.IndexId;
+                        await EnsureConfigSaveSucceededAsync(() => ConfigTextHandler.SaveConfig());
+                        return true;
+                    }, cancellationToken);
+                    if (!selected)
+                    {
+                        if (attempt + 1 >= maxAttempts)
+                        {
+                            return OperationView.Fail("core_runtime_busy", ApiMessageKeys.CoreRuntimeBusy);
+                        }
+                        continue;
+                    }
+                    if (_mutations.Version != version + 1 || _mutations.IsActive)
+                    {
+                        if (await TryWaitForFreshMutationAsync(attempt, maxAttempts, cancellationToken))
+                        {
+                            continue;
+                        }
+                        return OperationView.Fail("core_runtime_busy", ApiMessageKeys.CoreRuntimeBusy);
+                    }
+                }
+
+                return await LaunchPreflightedCoreLockedAsync(preflight, cancellationToken);
+            }
         }
         finally
         {
             _coreGate.Release();
         }
+    }
+
+    private bool IsMutationStale(long version) =>
+        _mutations.IsActive || _mutations.Version != version;
+
+    private async Task<bool> TryWaitForFreshMutationAsync(
+        int attempt,
+        int maxAttempts,
+        CancellationToken cancellationToken)
+    {
+        if (attempt + 1 >= maxAttempts)
+        {
+            return false;
+        }
+        await _mutations.RunAsync(static () => Task.CompletedTask, cancellationToken);
+        return true;
     }
 
     private async Task<OperationView> StartCoreLockedAsync(ProfileItem? requestedProfile, CancellationToken cancellationToken, bool selectProfile = false)
@@ -782,61 +939,7 @@ public sealed partial class V2rayRuntime(
             }, cancellationToken);
         }
 
-        // Remember the serving profile before a replacement launch stops it. If the new
-        // candidate cannot start, the old profile is restarted instead of leaving the
-        // runtime Faulted with nothing serving.
-        var previousWorkingProfileId = current.State == CoreRuntimeState.Running
-            && HasTrackedCoreProcesses
-            && !string.IsNullOrEmpty(current.ProfileId)
-            && !string.Equals(current.ProfileId, profile.IndexId, StringComparison.Ordinal)
-            ? current.ProfileId
-            : null;
-
-        var launchResult = await LaunchPreflightedCoreLockedAsync(preflight, cancellationToken);
-        return launchResult.Success || previousWorkingProfileId is null
-            ? launchResult
-            : await RestorePreviousProfileAsync(previousWorkingProfileId, launchResult, cancellationToken);
-    }
-
-    /// <summary>
-    ///     Restarts the profile that was serving before a replacement start failed. The
-    ///     returned failure keeps the candidate error code and states explicitly whether
-    ///     the previous working profile is running again.
-    /// </summary>
-    private async Task<OperationView> RestorePreviousProfileAsync(
-        string profileId,
-        OperationView launchFailure,
-        CancellationToken cancellationToken)
-    {
-        if (cancellationToken.IsCancellationRequested)
-        {
-            AddLog("core", "Core start was canceled; the previous Core profile was not relaunched.");
-            return CoreRestartRecovery.PreviousCoreNotRestored(launchFailure,
-                OperationView.Fail("core_restore_canceled", ApiMessageKeys.CoreStartFailed,
-                    new { detail = "The start was canceled before the previous Core profile could be restored." }));
-        }
-
-        var previousProfile = await ConfigDbQuery.GetProfileItem(profileId);
-        if (previousProfile is null)
-        {
-            AddLog("core", $"The previous Core profile {profileId} no longer exists; it cannot be restored.");
-            return CoreRestartRecovery.PreviousCoreNotRestored(launchFailure,
-                OperationView.Fail("profile_not_found", ApiMessageKeys.ProfileNotFound, new { profileId }));
-        }
-
-        var restorePreflight = await BuildAndValidateCoreLaunchAsync(previousProfile);
-        if (restorePreflight.Failure is { } restorePreflightFailure)
-        {
-            AddLog("core", $"The previous Core profile {profileId} failed its restore preflight: {CoreRestartRecovery.DescribeFailure(restorePreflightFailure)}");
-            return CoreRestartRecovery.PreviousCoreNotRestored(launchFailure, restorePreflightFailure);
-        }
-
-        AddLog("core", $"Core start failed; restarting the previous working profile {profileId}.");
-        SetCoreRuntime(CurrentCoreRuntime with { State = CoreRuntimeState.Stopped, LastFailure = null });
-        var restored = await LaunchPreflightedCoreLockedAsync(restorePreflight, CancellationToken.None);
-        return restored.Success
-            ? CoreRestartRecovery.PreviousCoreRestored(launchFailure, profileId)
-            : CoreRestartRecovery.PreviousCoreNotRestored(launchFailure, restored);
+        return await LaunchPreflightedCoreLockedAsync(preflight, cancellationToken);
     }
 
     private async Task<ProfileItem?> GetDefaultProfileAsync() => await _mutations.RunAsync(async () =>
@@ -851,6 +954,11 @@ public sealed partial class V2rayRuntime(
 
     private async Task<CoreLaunchPreflightResult> BuildAndValidateCoreLaunchAsync(ProfileItem profile)
     {
+        if (TestHooks?.BuildPreflight is { } buildPreflight)
+        {
+            return await buildPreflight(profile);
+        }
+
         var preflight = await CoreLaunchPreflight.BuildAndValidateAsync(Config, profile, coreType =>
         {
             var coreInfo = CoreInfoManager.Instance.GetCoreInfo(coreType);
@@ -947,21 +1055,34 @@ public sealed partial class V2rayRuntime(
 
         try
         {
-            var existingProcessIds = CoreProcessTracker.CaptureExistingProcessIds();
-            var expectedExecutablePaths = GetExpectedCoreExecutablePaths(built);
-            var expectedConfigPaths = GetExpectedCoreConfigPaths(built);
-            var attempt = await CoreLaunchOutcome.LoadAndConfirmAsync(
-                () => CoreManager.Instance.LoadCore(built.MainResult.Context, built.PreSocksResult?.Context),
-                () => SetTrackedCoreProcesses(CoreProcessTracker.CaptureStartedProcesses(
-                    existingProcessIds,
-                    expectedExecutablePaths,
-                    expectedConfigPaths)),
-                () => WaitForListenerAsync(port, cancellationToken),
-                GetActiveCoreProcessIds);
-            var processIds = attempt.ProcessIds;
-            if (!attempt.Started)
+            if (TestHooks?.LaunchCoreProcess is { } launchCoreProcess)
             {
-                var failure = attempt.FailureDetail;
+                await launchCoreProcess(profile, cancellationToken);
+            }
+            else
+            {
+                var existingProcessIds = CoreProcessTracker.CaptureExistingProcessIds();
+                var expectedExecutablePaths = GetExpectedCoreExecutablePaths(built);
+                var expectedConfigPaths = GetExpectedCoreConfigPaths(built);
+                try
+                {
+                    await CoreManager.Instance.LoadCore(built.MainResult.Context, built.PreSocksResult?.Context);
+                }
+                finally
+                {
+                    SetTrackedCoreProcesses(CoreProcessTracker.CaptureStartedProcesses(
+                        existingProcessIds,
+                        expectedExecutablePaths,
+                        expectedConfigPaths));
+                }
+            }
+            var started = await WaitForListenerAsync(port, cancellationToken);
+            var processIds = GetActiveCoreProcessIds();
+            if (!started || processIds.Length == 0)
+            {
+                var failure = !started
+                    ? "The Core process did not open its configured proxy listener."
+                    : "The Web runtime could not identify a live Core child process.";
                 try
                 {
                     await StopCoreAndConfirmAsync(CancellationToken.None);
@@ -1091,9 +1212,7 @@ public sealed partial class V2rayRuntime(
         }
     }
 
-    private async Task<OperationView> RestartCoreLockedAsync(
-        CancellationToken cancellationToken,
-        bool recoverPreviousOnFailure = true)
+    private async Task<OperationView> RestartCoreLockedAsync(CancellationToken cancellationToken)
     {
         var previous = CurrentCoreRuntime;
         if (previous.State is not (CoreRuntimeState.Running or CoreRuntimeState.Faulted)
@@ -1128,10 +1247,7 @@ public sealed partial class V2rayRuntime(
                     SetCoreRuntime(CoreRuntimeSnapshot.Stopped);
                     restartStage = "start";
                 },
-                preflight => LaunchPreflightedCoreLockedAsync(preflight, cancellationToken),
-                recoverPreviousOnFailure
-                    ? preflight => RestorePreviousCoreAsync(preflight, cancellationToken)
-                    : null);
+                preflight => LaunchPreflightedCoreLockedAsync(preflight, cancellationToken));
         }
         catch (Exception exception)
         {
@@ -1151,45 +1267,6 @@ public sealed partial class V2rayRuntime(
                     new { detail = exception.Message, processIds })
                 : OperationView.Fail("core_restart_failed", ApiMessageKeys.CoreStartFailed,
                     new { stage = restartStage, detail = exception.Message, processIds });
-        }
-    }
-
-    /// <summary>
-    ///     Relaunches the exact context that was validated before the old Core was stopped.
-    ///     This is the last-resort recovery when the restart launch returns
-    ///     <c>LoadCore == false</c> or cannot confirm a listener. The failure result tells
-    ///     the caller whether the working profile is serving again or must be restored
-    ///     manually.
-    /// </summary>
-    private async Task<OperationView> RestorePreviousCoreAsync(
-        CoreLaunchPreflightResult previous,
-        CancellationToken cancellationToken)
-    {
-        if (cancellationToken.IsCancellationRequested)
-        {
-            AddLog("core", "Core restart was canceled; the previous Core profile was not relaunched.");
-            return OperationView.Fail("core_restore_canceled", ApiMessageKeys.CoreStartFailed,
-                new { detail = "The restart was canceled before the previous Core profile could be restored." });
-        }
-
-        AddLog("core", $"Core restart launch failed; restarting the previously validated profile {previous.Profile.IndexId}.");
-        SetCoreRuntime(CurrentCoreRuntime with { State = CoreRuntimeState.Stopped, LastFailure = null });
-        try
-        {
-            return await LaunchPreflightedCoreLockedAsync(previous, CancellationToken.None);
-        }
-        catch (Exception exception)
-        {
-            AddLog("core", $"Restoring the previous Core profile failed: {exception}");
-            SetCoreRuntime(CurrentCoreRuntime with
-            {
-                State = CoreRuntimeState.Faulted,
-                ProcessIds = GetActiveCoreProcessIds(),
-                LastFailure = $"The previous Core profile was not restored: {exception.Message}",
-            });
-            _events.Publish("status", await GetStatusAsync());
-            return OperationView.Fail("core_restore_failed", ApiMessageKeys.CoreStartFailed,
-                new { detail = exception.Message });
         }
     }
 
@@ -1471,7 +1548,7 @@ public sealed partial class V2rayRuntime(
         return null;
     }
 
-    private static async Task<bool> WaitForListenerAsync(int port, CancellationToken cancellationToken)
+    private async Task<bool> WaitForListenerAsync(int port, CancellationToken cancellationToken)
     {
         if (port is <= 0 or > 65535)
         {
@@ -1491,8 +1568,13 @@ public sealed partial class V2rayRuntime(
         return false;
     }
 
-    private static async Task<bool> IsListeningAsync(int port, CancellationToken cancellationToken)
+    private async Task<bool> IsListeningAsync(int port, CancellationToken cancellationToken)
     {
+        if (TestHooks?.IsListening is { } isListening)
+        {
+            return await isListening(port, cancellationToken);
+        }
+
         try
         {
             using var client = new TcpClient();

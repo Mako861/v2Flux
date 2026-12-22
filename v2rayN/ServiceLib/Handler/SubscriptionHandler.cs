@@ -198,6 +198,25 @@ public class SubscriptionHandler
         return ret > 0;
     }
 
+    private static bool IsSameSubscriptionForDownload(SubItem expected, SubItem? current)
+    {
+        return current is not null
+            && string.Equals(current.Id, expected.Id, StringComparison.Ordinal)
+            && current.SubItemType == expected.SubItemType
+            && current.Enabled == expected.Enabled
+            && string.Equals(current.Url, expected.Url, StringComparison.Ordinal)
+            && string.Equals(current.MoreUrl, expected.MoreUrl, StringComparison.Ordinal)
+            && string.Equals(current.UserAgent, expected.UserAgent, StringComparison.Ordinal)
+            && string.Equals(current.RequestHeaders, expected.RequestHeaders, StringComparison.Ordinal)
+            && string.Equals(current.Filter, expected.Filter, StringComparison.Ordinal)
+            && string.Equals(current.ConvertTarget, expected.ConvertTarget, StringComparison.Ordinal)
+            && string.Equals(current.PreResolver, expected.PreResolver, StringComparison.Ordinal)
+            && current.PreSocksPort == expected.PreSocksPort
+            && current.CustomCoreType == expected.CustomCoreType
+            && string.Equals(current.PrevProfile, expected.PrevProfile, StringComparison.Ordinal)
+            && string.Equals(current.NextProfile, expected.NextProfile, StringComparison.Ordinal);
+    }
+
     private class SubscriptionHandlerProcessor : IDisposable
     {
         private readonly DownloadService _download;
