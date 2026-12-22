@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using ServiceLib.V2Flux;
 
 namespace V2Flux.Core;
@@ -331,20 +332,36 @@ public static class XrayRuleConverter
             }
 
             var group = new List<string>();
+            var positives = new List<string>();
+            var negatives = new List<string>();
             var strings = JsonSupport.Strings(node);
             if (key is "port" or "network") strings = strings.SelectMany(text => text.Split(',', StringSplitOptions.TrimEntries));
             foreach (var value in strings)
             {
-                var expression = key switch
+                if (key == "ip" && value.StartsWith('!'))
                 {
-                    "domain" when IsSingleArgument(value) || IsRegexValue("domain", value) => ConvertDomain(value),
-                    "ip" when IsSingleArgument(value) => ConvertIp(value, noResolve: !resolveIpForRules),
+                    var innerText = value[1..];
+                    if (string.IsNullOrWhiteSpace(innerText) || innerText.StartsWith('!') || !IsSingleArgument(innerText)
+                        || ConvertIp(innerText, noResolve: !resolveIpForRules) is not { } innerExpr)
+                    {
+                        reason = "malformed IP/CIDR or unsupported GEOIP matcher";
+                        return false;
+                    }
+                    var negExpr = $"NOT,(({innerExpr}))";
+                    if (!negatives.Contains(negExpr)) negatives.Add(negExpr);
+                    continue;
+                }
+
+                IReadOnlyList<string>? expressions = key switch
+                {
+                    "domain" when IsSingleArgument(value) || IsRegexValue("domain", value) => ConvertDomain(value) is { } d ? [d] : null,
+                    "ip" when IsSingleArgument(value) => ConvertIp(value, noResolve: !resolveIpForRules) is { } ip ? [ip] : null,
                     "process" when IsSingleArgument(value) || IsRegexValue("process", value) => ConvertProcess(value),
-                    "port" when ValidPort(value) => $"DST-PORT,{value}",
-                    "network" when value.ToLowerInvariant() is "tcp" or "udp" => $"NETWORK,{value.ToUpperInvariant()}",
+                    "port" when ValidPort(value) => [$"DST-PORT,{value}"],
+                    "network" when value.ToLowerInvariant() is "tcp" or "udp" => [$"NETWORK,{value.ToUpperInvariant()}"],
                     _ => null
                 };
-                if (expression is null)
+                if (expressions is null)
                 {
                     reason = key switch
                     {
@@ -354,9 +371,22 @@ public static class XrayRuleConverter
                     };
                     return false;
                 }
-                if (!group.Contains(expression)) group.Add(expression);
+                var target = key == "ip" ? positives : group;
+                foreach (var expression in expressions)
+                {
+                    if (!target.Contains(expression)) target.Add(expression);
+                }
             }
-            if (key == "port" && group is ["DST-PORT,0-65535"]) continue;
+            if (key == "ip")
+            {
+                group.AddRange(positives);
+                if (negatives.Count > 0)
+                {
+                    var combinedNeg = negatives.Count == 1 ? negatives[0] : $"AND,(({string.Join("),(", negatives)}))";
+                    if (!group.Contains(combinedNeg)) group.Add(combinedNeg);
+                }
+            }
+            if (key == "port" && group is ["DST-PORT,0-65535"] or ["DST-PORT,1-65535"]) continue;
             if (key == "network" && group.Count == 2) continue;
             groups.Add(group);
         }
@@ -390,6 +420,8 @@ public static class XrayRuleConverter
             "full" => $"DOMAIN,{body}",
             // Mihomo forces ignore-case for DOMAIN-REGEX; Xray only does so if the expression asks for it.
             "regexp" when !RuleValueUtil.HasRegexWhitespaceHazard(body) && BalancedParentheses(body, regex: true) => $"DOMAIN-REGEX,(?-i){body}",
+            "dotless" when !body.Contains('.') && !RuleValueUtil.HasRegexWhitespaceHazard(body)
+                => $"DOMAIN-REGEX,(?-i)^[^.]*{Regex.Escape(body)}[^.]*$",
             "keyword" => $"DOMAIN-KEYWORD,{body}",
             _ => null
         };
@@ -423,15 +455,32 @@ public static class XrayRuleConverter
         return $"{(isV6 ? "IP-CIDR6" : "IP-CIDR")},{address}/{prefix.ToString(CultureInfo.InvariantCulture)}{suffix}";
     }
 
-    private static string? ConvertProcess(string value)
+    private static IReadOnlyList<string>? ConvertProcess(string value)
     {
+        // Xray runtime sugar (self/, xray/) depends on the Xray binary itself;
+        // fail-safe skip so subscriptions relying on it are not misrouted.
+        if (value.Equals("self/", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("xray/", StringComparison.OrdinalIgnoreCase))
+            return null;
+
         var colon = value.IndexOf(':');
         if (colon < 0 || RuleValueUtil.IsWindowsDrivePath(value))
-            return value.Contains('/') || value.Contains('\\') ? $"PROCESS-PATH,{RuleValueUtil.NormalizeProcessPath(value)}" : $"PROCESS-NAME,{value}";
+        {
+            if (value.Contains('/') || value.Contains('\\'))
+            {
+                var normalized = RuleValueUtil.NormalizeProcessPath(value);
+                return value.EndsWith('/') || value.EndsWith('\\')
+                    ? [$"PROCESS-PATH-WILDCARD,{normalized}*"]
+                    : [$"PROCESS-PATH,{normalized}"];
+            }
+            return value.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                ? [$"PROCESS-NAME,{value}"]
+                : [$"PROCESS-NAME,{value}", $"PROCESS-NAME,{value}.exe"];
+        }
 
         var body = value[(colon + 1)..];
         if (string.IsNullOrWhiteSpace(body)) return null;
-        return value[..colon].ToLowerInvariant() switch
+        string? single = value[..colon].ToLowerInvariant() switch
         {
             "name" or "legacy" => $"PROCESS-NAME,{body}",
             "path" => $"PROCESS-PATH,{RuleValueUtil.NormalizeProcessPath(body)}",
@@ -441,6 +490,7 @@ public static class XrayRuleConverter
             "path-wildcard" => $"PROCESS-PATH-WILDCARD,{RuleValueUtil.NormalizeProcessPath(body)}",
             _ => null
         };
+        return single is null ? null : [single];
     }
 
     private static string? ConvertProcessRegex(string type, string body)

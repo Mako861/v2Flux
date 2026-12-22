@@ -188,7 +188,7 @@ public static class UserRulesDocument
         }
         if (rule.Flags is { Count: > 0 } && !RuleValueUtil.SupportsNoResolve(type))
         {
-            return "флаг no-resolve поддерживается только для IP-CIDR, IP-CIDR6, SRC-IP-CIDR и GEOIP";
+            return "флаг no-resolve поддерживается только для IP-CIDR, IP-CIDR6 и GEOIP";
         }
 
         return type switch

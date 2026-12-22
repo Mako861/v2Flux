@@ -100,6 +100,7 @@ public class UserRuleSyntaxTests
             ("DOMAIN-REGEX,^test$,DIRECT,no-resolve", "DIRECT"),
             ("PROCESS-NAME-REGEX,^curl$,PROXY,no-resolve", "PROXY"),
             ("DOMAIN,example.com,DIRECT,no-resolve", "DIRECT"),
+            ("SRC-IP-CIDR,192.168.1.0/24,DIRECT,no-resolve", "DIRECT"),
             ("DOMAIN,example.com,REJECT,unknown", "REJECT"),
         })
         {

@@ -90,9 +90,9 @@ internal static class RuleValueUtil
         return false;
     }
 
-    /// <summary>no-resolve is a valid parameter only for IP/GEOIP matchers in Mihomo.</summary>
+    /// <summary>no-resolve is a valid parameter only for target IP/GEOIP matchers in Mihomo.</summary>
     public static bool SupportsNoResolve(string? type)
-        => type?.Trim().ToUpperInvariant() is "IP-CIDR" or "IP-CIDR6" or "SRC-IP-CIDR" or "GEOIP";
+        => type?.Trim().ToUpperInvariant() is "IP-CIDR" or "IP-CIDR6" or "GEOIP";
 
     public static bool IsWindowsDrivePath(string value)
         => value.Length >= 3 && char.IsAsciiLetter(value[0]) && value[1] == ':' && value[2] is '\\' or '/';

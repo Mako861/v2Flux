@@ -502,6 +502,79 @@ public class XrayRuleConversionTests
         }
     }
 
+    [Test]
+    public async Task P1ProcessFoldersBareNamesSugarPortCatchAllDotlessAndIpNegationConvertAndValidate()
+    {
+        var rules = JsonNode.Parse("""
+        [
+          {"type":"field","process":["C:/Program Files/App/","/usr/bin/","curl","curl.exe"],"outboundTag":"direct"},
+          {"type":"field","domain":["dotless:pc-"],"outboundTag":"direct"},
+          {"type":"field","ip":["!geoip:cn","!10.0.0.0/8","geoip:telegram"],"outboundTag":"proxy"},
+          {"type":"field","ip":["!geoip:ru"],"outboundTag":"proxy"},
+          {"type":"field","port":"1-65535","outboundTag":"direct"}
+        ]
+        """)!.AsArray();
+
+        var converted = XrayRuleConverter.Convert(rules, Remote, MihomoConfigGenerator.ProxyName,
+            new Dictionary<string, string> { [Remote] = "vless", ["direct"] = "freedom" },
+            domainStrategy: "IPIfNonMatch");
+
+        await Assert.That(converted.Report.Incomplete).IsFalse();
+        await Assert.That(converted.Report.Skipped).IsEmpty();
+        await Assert.That(converted.Lines).Contains(@"PROCESS-PATH-WILDCARD,C:\Program Files\App\*,DIRECT");
+        await Assert.That(converted.Lines).Contains("PROCESS-PATH-WILDCARD,/usr/bin/*,DIRECT");
+        await Assert.That(converted.Lines).Contains("PROCESS-NAME,curl,DIRECT");
+        await Assert.That(converted.Lines).Contains("PROCESS-NAME,curl.exe,DIRECT");
+        await Assert.That(converted.Lines).Contains("DOMAIN-REGEX,(?-i)^[^.]*pc-[^.]*$,DIRECT");
+        await Assert.That(converted.Lines).Contains("GEOIP,telegram,→ Xray,no-resolve");
+        await Assert.That(converted.Lines).Contains("AND,((NOT,((GEOIP,cn,no-resolve))),(NOT,((IP-CIDR,10.0.0.0/8,no-resolve)))),→ Xray");
+        await Assert.That(converted.Lines).Contains("NOT,((GEOIP,ru,no-resolve)),→ Xray");
+        await Assert.That(converted.CatchAllPolicy).IsEqualTo("DIRECT");
+        // port 1-65535 is a catch-all so IPIfNonMatch must not emit pass-2 duplicates.
+        await Assert.That(converted.Lines.Any(line => line.Contains("pass 2", StringComparison.Ordinal))).IsFalse();
+
+        // Xray runtime sugar (self/, xray/) and invalid dotless containing '.' stay fail-safe.
+        foreach (var bad in new[]
+        {
+            """[{"type":"field","process":["self/"],"outboundTag":"direct"}]""",
+            """[{"type":"field","process":["xray/"],"outboundTag":"direct"}]""",
+            """[{"type":"field","domain":["dotless:a.b"],"outboundTag":"direct"}]""",
+            """[{"type":"field","ip":["!!geoip:cn"],"outboundTag":"direct"}]""",
+            """[{"type":"field","ip":["!"],"outboundTag":"direct"}]""",
+        })
+        {
+            var rejected = XrayRuleConverter.Convert(JsonNode.Parse(bad)!.AsArray(), Remote, MihomoConfigGenerator.ProxyName);
+            await Assert.That(rejected.Report.Incomplete).IsTrue();
+            await Assert.That(rejected.Lines).IsEmpty();
+        }
+
+        // Validate generated Mihomo YAML against live mihomo binary when available.
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../"));
+        var mihomo = Path.Combine(root, "_ai_tmp", "bin", "mihomo");
+        Skip.When(!File.Exists(mihomo), "Mihomo binary is not installed.");
+        var yaml = MihomoConfigGenerator.Generate(new(Plan(), converted));
+        var temp = Path.Combine(Path.GetTempPath(), $"v2flux-p1-{Guid.NewGuid():N}.yaml");
+        await File.WriteAllTextAsync(temp, yaml);
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(mihomo)
+            {
+                ArgumentList = { "-t", "-d", Path.GetDirectoryName(mihomo)!, "-f", temp },
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            })!;
+            var stdout = await process.StandardOutput.ReadToEndAsync();
+            var stderr = await process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            await Assert.That(process.ExitCode).IsEqualTo(0).Because(stdout + stderr + "\n" + yaml);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+    }
+
     private static BridgePlan Plan() => new(2080, "u", "p", 2081,
         Convert.ToBase64String(Enumerable.Range(1, 16).Select(x => (byte)x).ToArray()),
         "proxy", "vless", "hash");
