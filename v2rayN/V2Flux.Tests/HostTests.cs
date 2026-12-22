@@ -344,6 +344,14 @@ public class HostTests
     }
 
     [Test]
+    public async Task AssemblyNameDoesNotCollideWithDesktopAndAvaAssetsTargetsV2Flux()
+    {
+        var name = typeof(V2FluxHostImpl).Assembly.GetName().Name;
+        await Assert.That(string.Equals(name, "v2Flux", StringComparison.OrdinalIgnoreCase)).IsFalse();
+        await Assert.That(ServiceLib.Global.AvaAssets).IsEqualTo("avares://v2Flux/Assets/");
+    }
+
+    [Test]
     public async Task HeadlessSubscriptionModeDefaultsToV2RayN()
     {
         V2FluxHostImpl.DialogHandler = null;

@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Library</OutputType>
+    <AssemblyName>V2Flux.Core</AssemblyName>
+    <RootNamespace>V2Flux</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="YamlDotNet" />
