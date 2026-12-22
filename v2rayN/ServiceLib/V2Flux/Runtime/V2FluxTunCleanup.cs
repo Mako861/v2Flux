@@ -13,7 +13,12 @@ internal static class V2FluxTunCleanup
 
     [SupportedOSPlatform("windows")]
     internal static Task RemoveTunDevicesAsync()
-        => Task.WhenAll(RemoveAsync(V2FluxConstants.TunDeviceName), RemoveAsync("wintunsingbox_tun"), RemoveAsync("xray_tun"));
+    {
+        var targets = new[] { V2FluxConstants.TunDeviceName, "wintunsingbox_tun", "xray_tun" }
+            .Where(TunInterfaceProbe.IsAdapterPresentInManagedApi)
+            .ToArray();
+        return targets.Length == 0 ? Task.CompletedTask : Task.WhenAll(targets.Select(RemoveAsync));
+    }
 
     [SupportedOSPlatform("windows")]
     private static async Task RemoveAsync(string name)

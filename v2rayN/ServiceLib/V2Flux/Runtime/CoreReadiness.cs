@@ -28,7 +28,7 @@ internal static class CoreReadiness
             {
                 return false;
             }
-            consecutive = TunInterfaceProbe.IsUp(V2FluxConstants.TunDeviceName, fresh: true) ? consecutive + 1 : 0;
+            consecutive = TunInterfaceProbe.IsReady(V2FluxConstants.TunDeviceName) ? consecutive + 1 : 0;
             if (consecutive >= 2) return true;
             await Task.Delay(TunReadyPollMs, token);
         }

@@ -113,4 +113,17 @@ public class CoreHealthTests
         var snapshot = new ConnectionSnapshot { DesiredTun = true, LastError = error }.WithStage(false);
         await Assert.That(CoreHealth.Evaluate(snapshot).Tooltip.Contains(explanation)).IsTrue();
     }
+
+    [Test]
+    [Arguments("core-exit", "⚠️ Ядро остановилось")]
+    [Arguments("tun-lost", "⚠️ Адаптер TUN потерян")]
+    [Arguments("privileges-denied", "⚠️ Нужны права администратора")]
+    [Arguments("validation-failed", "⚠️ Не удалось применить изменения")]
+    public async Task PostCrashAndDisarmErrorsUseSpecificTitles(string error, string expectedTitle)
+    {
+        var snapshot = new ConnectionSnapshot { DesiredTun = true, HardGuardArmed = false, LastError = error }.WithStage(false);
+        var status = CoreHealth.Evaluate(snapshot);
+        await Assert.That(status.State).IsEqualTo(ClientHealthState.Warning);
+        await Assert.That(status.Text).IsEqualTo(expectedTitle);
+    }
 }

@@ -23,18 +23,24 @@ internal static class CoreHealth
         {
             return new(ClientHealthState.Info, "ℹ️ VPN выключен (TUN OFF)", "Включите TUN, чтобы использовать VPN.");
         }
-        var errorText = snapshot.LastError switch
+        var errorStatus = snapshot.LastError switch
         {
-            "tun-lost" => "Адаптер TUN исчез. Проверьте Wintun и перезапустите профиль.",
-            "core-exit" => "Ядро неожиданно завершило работу. Проверьте журнал и перезапустите профиль.",
-            "privileges-denied" => "Недостаточно прав для запуска VPN. Проверьте права администратора.",
-            "validation-failed" => "Конфигурация не прошла проверку. Проверьте настройки профиля.",
-            "missing-profile" => "Профиль не найден. Выберите доступный профиль.",
-            "stop-failed" => "Не удалось остановить VPN. Проверьте журнал и повторите остановку.",
+            "tun-lost" => new Status(ClientHealthState.Warning, "⚠️ Адаптер TUN потерян",
+                "Адаптер TUN исчез. Проверьте Wintun и перезапустите профиль."),
+            "core-exit" => new Status(ClientHealthState.Warning, "⚠️ Ядро остановилось",
+                "Ядро неожиданно завершило работу. Перезапустите профиль или выключите TUN."),
+            "privileges-denied" => new Status(ClientHealthState.Warning, "⚠️ Нужны права администратора",
+                "Недостаточно прав для запуска VPN. Проверьте права администратора."),
+            "validation-failed" => new Status(ClientHealthState.Warning, "⚠️ Не удалось применить изменения",
+                "Конфигурация не прошла проверку. Проверьте настройки профиля."),
+            "missing-profile" => new Status(ClientHealthState.Warning, "⚠️ Не удалось применить изменения",
+                "Профиль не найден. Выберите доступный профиль."),
+            "stop-failed" => new Status(ClientHealthState.Warning, "⚠️ Не удалось применить изменения",
+                "Не удалось остановить VPN. Проверьте журнал и повторите остановку."),
             _ => null
         };
-        if (errorText != null)
-            return new(ClientHealthState.Warning, "⚠️ Не удалось применить изменения", errorText);
+        if (errorStatus != null)
+            return errorStatus;
         if (!snapshot.PairAlive || !snapshot.UsesTun || string.IsNullOrWhiteSpace(snapshot.RunningProfileId)
             || string.IsNullOrWhiteSpace(snapshot.RequestedProfileId))
         {

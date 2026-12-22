@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.NetworkInformation;
+using System.Net.Sockets;
 
 namespace ServiceLib.Common;
 
@@ -61,6 +63,71 @@ public static class TunInterfaceProbe
             _cachedValue = value;
         }
         return value;
+    }
+
+    /// <summary>
+    /// Readiness check used during startup: waits until the adapter exists in
+    /// the OS network stack AND has a usable unicast IP assigned (not APIPA or
+    /// link-local). Avoids reporting "TUN ready" before Windows finishes
+    /// assigning the tunnel address (e.g. 198.18.0.1).
+    /// </summary>
+    public static bool IsReady(string? deviceName)
+    {
+        if (string.IsNullOrWhiteSpace(deviceName))
+        {
+            return false;
+        }
+
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces().Any(nic =>
+                nic.NetworkInterfaceType != NetworkInterfaceType.Loopback
+                && MatchesAdapter(nic.Name, nic.Description, deviceName)
+                && HasUsableIp(nic.GetIPProperties().UnicastAddresses.Select(a => a.Address)));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Fast in-memory check (no ipconfig/netsh spawn) used before deciding
+    /// whether pnputil /remove-device needs to run.
+    /// </summary>
+    internal static bool IsAdapterPresentInManagedApi(string deviceName)
+        => !string.IsNullOrWhiteSpace(deviceName) && ProbeNetworkInterfaces(deviceName);
+
+    internal static bool HasUsableIp(IEnumerable<IPAddress> addresses)
+    {
+        foreach (var address in addresses)
+        {
+            if (IPAddress.IsLoopback(address))
+            {
+                continue;
+            }
+            if (address.AddressFamily == AddressFamily.InterNetwork)
+            {
+                if (address.Equals(IPAddress.Any))
+                {
+                    continue;
+                }
+                var bytes = address.GetAddressBytes();
+                if (bytes[0] == 169 && bytes[1] == 254)
+                {
+                    continue;
+                }
+                return true;
+            }
+            if (address.AddressFamily == AddressFamily.InterNetworkV6)
+            {
+                if (!address.Equals(IPAddress.IPv6Any) && !address.IsIPv6LinkLocal)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /// <summary>

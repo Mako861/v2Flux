@@ -24,4 +24,18 @@ public class TunInterfaceProbeTests
     {
         await Assert.That(TunInterfaceProbe.MatchesAdapter(name, description, "v2flux_tun")).IsFalse();
     }
+
+    [Test]
+    public async Task HasUsableIp_AcceptsTunnelAddressesAndRejectsLinkLocalLoopbackOrApipa()
+    {
+        await Assert.That(TunInterfaceProbe.HasUsableIp([IPAddress.Parse("198.18.0.1")])).IsTrue();
+        await Assert.That(TunInterfaceProbe.HasUsableIp([IPAddress.Parse("fd00::1")])).IsTrue();
+        await Assert.That(TunInterfaceProbe.HasUsableIp([])).IsFalse();
+        await Assert.That(TunInterfaceProbe.HasUsableIp([IPAddress.Loopback])).IsFalse();
+        await Assert.That(TunInterfaceProbe.HasUsableIp([IPAddress.IPv6Loopback])).IsFalse();
+        await Assert.That(TunInterfaceProbe.HasUsableIp([IPAddress.Any])).IsFalse();
+        await Assert.That(TunInterfaceProbe.HasUsableIp([IPAddress.IPv6Any])).IsFalse();
+        await Assert.That(TunInterfaceProbe.HasUsableIp([IPAddress.Parse("169.254.1.2")])).IsFalse();
+        await Assert.That(TunInterfaceProbe.HasUsableIp([IPAddress.Parse("fe80::1")])).IsFalse();
+    }
 }
