@@ -5,6 +5,7 @@ using ServiceLib.Models.Configs;
 using ServiceLib.Models.CoreConfigs;
 using ServiceLib.Models.Dto;
 using ServiceLib.Models.Entities;
+using ServiceLib.V2Flux;
 using V2Flux.Core;
 
 namespace V2Flux.Integration;
@@ -67,17 +68,17 @@ internal sealed class ManagedControllerService(PlanStore planStore)
         {
             if (!planStore.TryGetRunning(out state))
             {
-                return new RetResult(false, "Managed-профиль не запущен.", null);
+                return new RetResult(false, V2FluxText.HotReloadNotRunning, null);
             }
             if (string.IsNullOrEmpty(state.ControllerSecret) || state.ControllerPort <= 0)
             {
-                return new RetResult(false, "Controller Mihomo недоступен.", null);
+                return new RetResult(false, V2FluxText.HotReloadNoController, null);
             }
             var app = Config;
             var tun = ManagedConfigInputs.BuildTunSettings(app.TunModeItem);
             if (!string.Equals(ManagedConfigInputs.TunFingerprint(tun), state.TunFingerprint, StringComparison.Ordinal))
             {
-                return new RetResult(false, "Настройки TUN изменились — требуется полный перезапуск.", null);
+                return new RetResult(false, V2FluxText.HotReloadTunChanged, null);
             }
             var mode = ResolveRunningMode(app, state);
             var userRules = UserRuleTextParser.Parse(app.V2FluxItem?.UserRulesText, MihomoConfigGenerator.ProxyName);
@@ -104,7 +105,7 @@ internal sealed class ManagedControllerService(PlanStore planStore)
             catch (Exception ex)
             {
                 LogFailure(nameof(TryHotReloadConfigAsync), ex);
-                return Failure("Не удалось собрать конфигурацию Mihomo для горячей перезагрузки.");
+                return Failure(V2FluxText.HotReloadBuildFailed);
             }
         }
 
@@ -114,7 +115,7 @@ internal sealed class ManagedControllerService(PlanStore planStore)
         {
             if (!planStore.TryGetRunning(out var current) || !ReferenceEquals(current, state))
             {
-                return new RetResult(false, "План изменился во время подготовки hot-reload; повторите сохранение.", null);
+                return new RetResult(false, V2FluxText.HotReloadPlanChanged, null);
             }
         }
         var result = await ClashApiManager.ReloadConfigAtAsync(
@@ -134,7 +135,7 @@ internal sealed class ManagedControllerService(PlanStore planStore)
             {
                 lock (planStore.SyncRoot) state.ConfigSemanticHash = null;
                 Logging.SaveLog("v2Flux: could not confirm active Mihomo rules after reload");
-                return Failure("Mihomo не подтвердил активные правила. Требуется повторное применение.");
+                return Failure(V2FluxText.HotReloadRulesNotConfirmed);
             }
             lock (planStore.SyncRoot)
             {

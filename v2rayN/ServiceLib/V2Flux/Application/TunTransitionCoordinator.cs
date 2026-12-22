@@ -88,13 +88,13 @@ internal sealed class TunTransitionCoordinator
             return;
         }
         _toggleBusy = true;
-        _beginBusy(_intent.Current.Desired ? "Настраиваем TUN и запускаем VPN…" : "Останавливаем VPN и отключаем TUN…");
+        _beginBusy(_intent.Current.Desired ? V2FluxText.TunBusyEnabling : V2FluxText.TunBusyDisabling);
         try
         {
             while (_config.TunModeItem.EnableTun != _intent.Current.Desired)
             {
                 var request = _intent.Current;
-                _updateBusy(request.Desired ? "Настраиваем TUN и запускаем VPN…" : "Останавливаем VPN и отключаем TUN…");
+                _updateBusy(request.Desired ? V2FluxText.TunBusyEnabling : V2FluxText.TunBusyDisabling);
                 if (request.Desired) await ApplyOnAsync(request);
                 else await ApplyOffAsync(request);
             }
@@ -119,7 +119,7 @@ internal sealed class TunTransitionCoordinator
     {
         var result = await TunDeactivation.DisableAsync(_intent, request,
             _config.V2FluxItem?.ConfirmTunDisable != false,
-            () => _confirmDisable("Отключить TUN и остановить VPN? Трафик пойдёт напрямую через сеть пользователя."),
+            () => _confirmDisable(V2FluxText.TunDisableConfirm),
             _disconnect);
         switch (result.Status)
         {
@@ -129,10 +129,10 @@ internal sealed class TunTransitionCoordinator
                 break;
             case TunDeactivationStatus.Failed:
                 RestoreUi(request, _config.TunModeItem.EnableTun);
-                _notify(result.Message ?? "Не удалось отключить TUN.");
+                _notify(result.Message ?? V2FluxText.TunDisableFailed);
                 break;
             case TunDeactivationStatus.Disconnected:
-                _notify("TUN отключён. VPN остановлен, трафик идёт напрямую.");
+                _notify(V2FluxText.TunDisabled);
                 break;
         }
     }
@@ -144,7 +144,7 @@ internal sealed class TunTransitionCoordinator
         {
             case TunActivationResult.Ready:
                 _reloadPending = true;
-                _notify("TUN включён. VPN запускается.");
+                _notify(V2FluxText.TunEnabled);
                 break;
             case TunActivationResult.SaveFailed:
             case TunActivationResult.Denied:
@@ -152,9 +152,9 @@ internal sealed class TunTransitionCoordinator
                 RestoreUi(request, _config.TunModeItem.EnableTun);
                 _notify(result switch
                 {
-                    TunActivationResult.SaveFailed => "Не удалось сохранить настройку TUN. TUN не включён.",
-                    TunActivationResult.RestoreFailed => "TUN не запущен. Не удалось сохранить отмену включения.",
-                    _ => "Права не получены. TUN не включён."
+                    TunActivationResult.SaveFailed => V2FluxText.TunEnableSaveFailed,
+                    TunActivationResult.RestoreFailed => V2FluxText.TunEnableRestoreFailed,
+                    _ => V2FluxText.TunEnablePrivilegesDenied
                 });
                 break;
         }
@@ -200,7 +200,7 @@ internal sealed class TunTransitionCoordinator
             if (!_isWindows()) await WaitForPreflightAsync();
             var result = await _requestPrivileges();
             if (result == TunActivationResult.Denied)
-                _notify("TUN включён в настройках, но права не получены. Запустите приложение с правами или выключите TUN.");
+                _notify(V2FluxText.TunStartupPrivilegesDenied);
             return result;
         }
         finally

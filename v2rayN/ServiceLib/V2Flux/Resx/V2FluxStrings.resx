@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="HotReloadNotRunning" xml:space="preserve">
+    <value>Managed profile is not running.</value>
+  </data>
+  <data name="HotReloadNoController" xml:space="preserve">
+    <value>Mihomo controller is unavailable.</value>
+  </data>
+  <data name="HotReloadTunChanged" xml:space="preserve">
+    <value>TUN settings changed – a full restart is required.</value>
+  </data>
+  <data name="HotReloadBuildFailed" xml:space="preserve">
+    <value>Failed to build Mihomo configuration for hot reload.</value>
+  </data>
+  <data name="HotReloadPlanChanged" xml:space="preserve">
+    <value>The running plan changed while preparing hot reload; please save again.</value>
+  </data>
+  <data name="HotReloadRulesNotConfirmed" xml:space="preserve">
+    <value>Mihomo did not confirm the active rules. Please reapply.</value>
+  </data>
+  <data name="DiagSafetyFailed" xml:space="preserve">
+    <value>Diagnostic log failed the final safety check.</value>
+  </data>
+  <data name="DiagCreated" xml:space="preserve">
+    <value>Diagnostic log created.</value>
+  </data>
+  <data name="DiagFailed" xml:space="preserve">
+    <value>Failed to create diagnostic log.</value>
+  </data>
+  <data name="DiagSanitizedHeader" xml:space="preserve">
+    <value>Sanitized file; review before sharing. Raw application logs are not included.</value>
+  </data>
+  <data name="KillSwitchHardArmed" xml:space="preserve">
+    <value>Kill Switch: ON (hard, blocking)</value>
+  </data>
+  <data name="KillSwitchCleanupPending" xml:space="preserve">
+    <value>Kill Switch: removal not confirmed</value>
+  </data>
+  <data name="KillSwitchOff" xml:space="preserve">
+    <value>Kill Switch: OFF</value>
+  </data>
+  <data name="KillSwitchHardOn" xml:space="preserve">
+    <value>Kill Switch: ON (hard)</value>
+  </data>
+  <data name="KillSwitchSoftOn" xml:space="preserve">
+    <value>Kill Switch: ON (soft)</value>
+  </data>
+  <data name="TunBusyEnabling" xml:space="preserve">
+    <value>Configuring TUN and starting VPN…</value>
+  </data>
+  <data name="TunBusyDisabling" xml:space="preserve">
+    <value>Stopping VPN and disabling TUN…</value>
+  </data>
+  <data name="TunDisableConfirm" xml:space="preserve">
+    <value>Disable TUN and stop VPN? Traffic will go directly through your network.</value>
+  </data>
+  <data name="TunDisableFailed" xml:space="preserve">
+    <value>Failed to disable TUN.</value>
+  </data>
+  <data name="TunDisabled" xml:space="preserve">
+    <value>TUN disabled. VPN stopped, traffic goes directly.</value>
+  </data>
+  <data name="TunEnabled" xml:space="preserve">
+    <value>TUN enabled. Starting VPN.</value>
+  </data>
+  <data name="TunEnableSaveFailed" xml:space="preserve">
+    <value>Failed to save TUN setting. TUN was not enabled.</value>
+  </data>
+  <data name="TunEnableRestoreFailed" xml:space="preserve">
+    <value>TUN was not started. Failed to save cancellation.</value>
+  </data>
+  <data name="TunEnablePrivilegesDenied" xml:space="preserve">
+    <value>Privileges were not granted. TUN was not enabled.</value>
+  </data>
+  <data name="TunStartupPrivilegesDenied" xml:space="preserve">
+    <value>TUN is enabled in settings, but privileges were not granted. Launch with elevated privileges or disable TUN.</value>
+  </data>
+</root>

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using ServiceLib;
 using ServiceLib.Common;
+using ServiceLib.V2Flux;
 using V2Flux.Diagnostics;
 
 namespace V2Flux.Tests;
@@ -117,7 +118,7 @@ public class DiagnosticsTests
                 var path = (string)result.Data!;
                 await Assert.That(Path.GetFileName(path)).Matches(@"^v2flux-diag-[0-9]{8}-[0-9]{6}-[0-9a-f]{8}\.txt$");
                 var text = await File.ReadAllTextAsync(path);
-                await Assert.That(text).Contains("Сырые журналы приложения не включены.");
+                await Assert.That(text).Contains(V2FluxText.DiagSanitizedHeader);
                 await Assert.That(text).Contains("[settings allowlist]");
                 await Assert.That(text).Contains("TunEnable:");
                 await Assert.That(text).Contains("TunStack:");

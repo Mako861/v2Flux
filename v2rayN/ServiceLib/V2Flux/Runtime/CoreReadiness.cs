@@ -153,4 +153,33 @@ internal static class CoreReadiness
         token.ThrowIfCancellationRequested();
         return false;
     }
+
+    /// <summary>
+    /// Verifies that the local Mihomo controller actually responds to HTTP (not
+    /// merely accepts a TCP handshake on a hung socket).
+    /// </summary>
+    internal static async Task<bool> ProbeControllerHttpAsync(int port, string? secret, TimeSpan timeout, CancellationToken token)
+    {
+        if (port <= 0) return false;
+        using var handler = new HttpClientHandler { UseProxy = false };
+        using var client = new HttpClient(handler) { Timeout = timeout };
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/version");
+        if (!string.IsNullOrEmpty(secret))
+        {
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", secret);
+        }
+        try
+        {
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+            return response.IsSuccessStatusCode;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 }

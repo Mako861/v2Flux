@@ -294,7 +294,7 @@ public static partial class DiagnosticLogService
             var content = BuildContent();
             if (DiagnosticSanitizer.ContainsSensitiveData(content))
             {
-                return new RetResult(false, "Диагностический лог не прошёл финальную проверку безопасности.", null);
+                return new RetResult(false, V2FluxText.DiagSafetyFailed, null);
             }
 
             var timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
@@ -303,11 +303,11 @@ public static partial class DiagnosticLogService
             await using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, useAsync: true);
             await using var writer = new StreamWriter(stream, new UTF8Encoding(false));
             await writer.WriteAsync(content);
-            return new RetResult(true, "Диагностический лог создан.", path);
+            return new RetResult(true, V2FluxText.DiagCreated, path);
         }
         catch
         {
-            return new RetResult(false, "Не удалось создать диагностический лог.", null);
+            return new RetResult(false, V2FluxText.DiagFailed, null);
         }
     }
 
@@ -320,7 +320,7 @@ public static partial class DiagnosticLogService
         var omittedProtocols = 0;
         var sb = new StringBuilder();
         sb.AppendLine("v2Flux diagnostic log");
-        sb.AppendLine("Файл очищен, проверьте перед отправкой. Сырые журналы приложения не включены.");
+        sb.AppendLine(V2FluxText.DiagSanitizedHeader);
         sb.AppendLine(CultureInfo.InvariantCulture, $"Created: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         sb.AppendLine($"DisplayName: {Global.DisplayName}");
         sb.AppendLine($"TechnicalName: {Global.AppName}");

@@ -50,4 +50,55 @@ public class CoreReadinessTests
     {
         await Assert.That(await CoreReadiness.WaitForManagedTunAsync(CancellationToken.None, () => false)).IsFalse();
     }
+
+    [Test]
+    public async Task HungControllerSocketReturnsFalseWithinTimeout()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var acceptCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        var acceptTask = Task.Run(async () =>
+        {
+            try
+            {
+                using var client = await listener.AcceptTcpClientAsync(acceptCts.Token);
+                await Task.Delay(Timeout.Infinite, acceptCts.Token);
+            }
+            catch (OperationCanceledException) { }
+        });
+
+        try
+        {
+            var ok = await CoreReadiness.ProbeControllerHttpAsync(port, "test-secret", TimeSpan.FromMilliseconds(250), CancellationToken.None);
+            await Assert.That(ok).IsFalse();
+        }
+        finally
+        {
+            acceptCts.Cancel();
+            await acceptTask;
+        }
+    }
+
+    [Test]
+    public async Task HealthyControllerHttpReturnsTrue()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var serverTask = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            await using var stream = client.GetStream();
+            var buffer = new byte[1024];
+            _ = await stream.ReadAsync(buffer);
+            var response = System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}");
+            await stream.WriteAsync(response);
+            await stream.FlushAsync();
+        });
+
+        var ok = await CoreReadiness.ProbeControllerHttpAsync(port, "test-secret", TimeSpan.FromSeconds(2), CancellationToken.None);
+        await serverTask;
+        await Assert.That(ok).IsTrue();
+    }
 }

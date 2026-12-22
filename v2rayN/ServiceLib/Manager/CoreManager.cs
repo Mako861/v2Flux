@@ -227,7 +227,7 @@ public partial class CoreManager
             try
             {
                 LastError = "tun-lost";
-                await V2FluxHost.Current.OnCoreFailedAsync("tun-lost");
+                await V2FluxHost.Plan.OnCoreFailedAsync("tun-lost");
             }
             finally
             {
@@ -346,9 +346,9 @@ public partial class CoreManager
 
         var ports = new[]
             {
-                V2FluxHost.Current.RunningBridgePort,
-                V2FluxHost.Current.RunningProtectPort,
-                V2FluxHost.Current.ClashControllerPort,
+                V2FluxHost.Plan.RunningBridgePort,
+                V2FluxHost.Plan.RunningProtectPort,
+                V2FluxHost.Plan.ClashControllerPort,
             }
             .Where(p => p is > 0)
             .Select(p => p!.Value)
@@ -370,8 +370,8 @@ public partial class CoreManager
         IsManagedCoreRunning = false;
         _runningPairUsesTun = false;
         AppManager.Instance.RunningCoreType = default;
-        if (stopped) await V2FluxHost.Current.OnCoreStoppedAsync();
-        else await V2FluxHost.Current.OnCoreFailedAsync("stop-failed");
+        if (stopped) await V2FluxHost.Plan.OnCoreStoppedAsync();
+        else await V2FluxHost.Plan.OnCoreFailedAsync("stop-failed");
         NotifyRuntimeChanged();
         return stopped;
     }
@@ -417,7 +417,7 @@ public partial class CoreManager
             // Arm (for stable crashes only) before awaiting any UI notification.
             // TUN OFF updates the setting before it can enqueue CoreStop.
             if (!IsCurrentExit() || TunIsBeingDisabled()) return;
-            await V2FluxHost.Current.OnCoreFailedAsync(unstable
+            await V2FluxHost.Plan.OnCoreFailedAsync(unstable
                 ? "unstable-start"
                 : managedTunPair ? "unexpected-core-exit" : "unexpected-core-exit-non-managed");
             if (!IsCurrentExit() || TunIsBeingDisabled()) return;
