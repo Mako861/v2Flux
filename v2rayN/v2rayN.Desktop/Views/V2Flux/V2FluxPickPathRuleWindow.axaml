@@ -1,0 +1,148 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxPickPathRuleWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Добавить правило"
+    Width="640"
+    MinWidth="560"
+    Background="{DynamicResource V2FluxBgBrush}"
+    CanResize="False"
+    SizeToContent="Height"
+    WindowStartupLocation="CenterOwner"
+    x:CompileBindings="True">
+    <Border
+        Margin="18"
+        Classes="v2f-card"
+        Padding="20">
+        <StackPanel Spacing="16">
+
+            <StackPanel Spacing="4">
+                <TextBlock
+                    x:Name="txtKicker"
+                    Classes="v2f-kicker"
+                    Text="ВЫБОР ПРОГРАММЫ" />
+                <TextBlock
+                    x:Name="txtTitle"
+                    FontSize="18.5"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="Добавить правило для программы" />
+                <TextBlock
+                    x:Name="txtSubtitle"
+                    FontSize="13"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    Text="Выберите файл приложения через системный диалог или вставьте путь вручную."
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- Path input + Browse button -->
+            <StackPanel Spacing="6">
+                <TextBlock
+                    x:Name="txtPathLabel"
+                    FontSize="12.5"
+                    FontWeight="Medium"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    Text="Путь к программе" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox
+                        x:Name="txtPath"
+                        Grid.Column="0"
+                        Height="36"
+                        VerticalContentAlignment="Center"
+                        PlaceholderText="C:\Program Files\App\app.exe" />
+                    <Button
+                        x:Name="btnBrowse"
+                        Grid.Column="1"
+                        Height="36"
+                        Padding="14,0"
+                        Classes="v2f-btn-accent"
+                        Content="Обзор…" />
+                </Grid>
+            </StackPanel>
+
+            <!-- Policy + Match type -->
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                <StackPanel Grid.Column="0" Spacing="6">
+                    <TextBlock
+                        FontSize="12.5"
+                        FontWeight="Medium"
+                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                        Text="Политика" />
+                    <ComboBox
+                        x:Name="cmbPolicy"
+                        Height="36"
+                        HorizontalAlignment="Stretch" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock
+                        FontSize="12.5"
+                        FontWeight="Medium"
+                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                        Text="Тип совпадения" />
+                    <ComboBox
+                        x:Name="cmbMatchType"
+                        Height="36"
+                        HorizontalAlignment="Stretch" />
+                    <Border
+                        x:Name="badgeFolderType"
+                        Height="36"
+                        Padding="12,0"
+                        VerticalAlignment="Center"
+                        Classes="v2f-pill"
+                        IsVisible="False">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,Monospace"
+                            FontSize="12.5"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource V2FluxAccentBrush}"
+                            Text="PROCESS-PATH-WILDCARD" />
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- Live rule preview -->
+            <Border Classes="v2f-announce">
+                <StackPanel Spacing="6">
+                    <TextBlock
+                        Classes="v2f-kicker"
+                        Text="БУДЕТ ДОБАВЛЕНО ПРАВИЛО" />
+                    <TextBlock
+                        x:Name="txtPreview"
+                        FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,Monospace"
+                        FontSize="13"
+                        Foreground="{DynamicResource V2FluxAmberBrush}"
+                        Text="Укажите путь, чтобы увидеть итоговую строку правила."
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Name="txtValidation"
+                        FontSize="12.5"
+                        Foreground="{DynamicResource V2FluxDangerBrush}"
+                        IsVisible="False"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- Footer actions -->
+            <StackPanel
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="10">
+                <Button
+                    x:Name="btnCancel"
+                    MinWidth="110"
+                    Padding="14,8"
+                    CornerRadius="9"
+                    Content="Отмена" />
+                <Button
+                    x:Name="btnConfirm"
+                    MinWidth="150"
+                    Padding="14,8"
+                    Classes="v2f-btn-accent"
+                    Content="Добавить правило"
+                    IsEnabled="False" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

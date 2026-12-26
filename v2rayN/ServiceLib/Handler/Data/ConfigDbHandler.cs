@@ -2141,6 +2141,15 @@ public static class ConfigDbHandler
             item.PreResolver = subItem.PreResolver;
         }
 
+        if (item.IsV2FluxManaged)
+        {
+            item.CustomCoreType ??= ECoreType.Xray;
+            if (item.UserAgent.IsNullOrEmpty())
+            {
+                item.UserAgent = V2FluxConstants.UserAgentV2Flux;
+            }
+        }
+
         if (item.Id.IsNullOrEmpty())
         {
             item.Id = Utils.GetGuid(false);

@@ -1,0 +1,989 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxSettingsView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dto="clr-namespace:ServiceLib.Models.Dto;assembly=ServiceLib"
+    xmlns:local="using:v2rayN.Desktop.Views.V2Flux"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    d:DesignHeight="720"
+    d:DesignWidth="1180"
+    x:CompileBindings="True"
+    x:DataType="vms:MainWindowViewModel"
+    mc:Ignorable="d">
+
+    <UserControl.Styles>
+        <Style Selector="Button.v2f-mode-card">
+            <Setter Property="Background" Value="{DynamicResource V2FluxPanel2Brush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.v2f-mode-card:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+        </Style>
+        <Style Selector="Button.v2f-mode-card.active">
+            <Setter Property="Background" Value="{DynamicResource V2FluxAccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBorderBrush}" />
+        </Style>
+
+        <Style Selector="Border.v2f-s-row">
+            <Setter Property="Background" Value="{DynamicResource V2FluxPanel2Brush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Padding" Value="14,11" />
+        </Style>
+
+        <Style Selector="Border.v2f-callout-warn">
+            <Setter Property="Background" Value="{DynamicResource V2FluxWarningSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxWarningBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="14,12" />
+        </Style>
+
+        <Style Selector="Button.v2f-snav">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxMutedBrush}" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.v2f-snav:pointerover">
+            <Setter Property="Background" Value="{DynamicResource V2FluxSurfaceHoverBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
+        </Style>
+        <Style Selector="Button.v2f-snav.active">
+            <Setter Property="Background" Value="{DynamicResource V2FluxAccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel Margin="16,12,16,16" LastChildFill="True">
+
+        <!-- Page Head (exact prototype layout) -->
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,12" ColumnDefinitions="*,Auto" ColumnSpacing="14">
+            <StackPanel Grid.Column="0" Spacing="2">
+                <TextBlock Classes="v2f-kicker" Text="КОНФИГУРАЦИЯ КЛИЕНТА" />
+                <TextBlock
+                    FontSize="23"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="Настройки" />
+                <TextBlock
+                    FontSize="13.5"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    Text="Все активные параметры v2Flux и v2RayN 8.0.6." />
+            </StackPanel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="10">
+                <TextBlock
+                    x:Name="txtStatus"
+                    VerticalAlignment="Center"
+                    FontSize="12.5"
+                    Foreground="{DynamicResource V2FluxMutedBrush}" />
+                <Button
+                    x:Name="btnSaveSettings"
+                    Padding="16,8"
+                    Classes="v2f-btn-ghost"
+                    FontWeight="SemiBold"
+                    Content="Сохранить настройки" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 2-Column Settings Layout: 9 Grouped Tabs + Content -->
+        <Grid ColumnDefinitions="236,*" ColumnSpacing="14">
+
+            <!-- Left 9-tab rail matching v2Flux-ui-design/index.html -->
+            <Border Grid.Column="0" Classes="v2f-card" Padding="10">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="3">
+                        <TextBlock Margin="10,6,10,4" Classes="v2f-kicker" Text="ОСНОВНЫЕ" />
+
+                        <Button x:Name="btnTabSubs" Classes="v2f-snav active">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <PathIcon Width="15" Height="15" Data="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" />
+                                <TextBlock VerticalAlignment="Center" Text="Подписки" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnTabV2Flux" Classes="v2f-snav">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <PathIcon Width="15" Height="15" Data="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" />
+                                <TextBlock VerticalAlignment="Center" Text="v2Flux и защита" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnTabApp" Classes="v2f-snav">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <PathIcon Width="15" Height="15" Data="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7.4-3.5l1.6-1.2-1.6-2.8-1.9.6a6.9 6.9 0 0 0-1.5-.9L15.7 5h-3.4l-.3 2a6.9 6.9 0 0 0-1.5.9l-1.9-.6-1.6 2.8 1.6 1.2a6.8 6.8 0 0 0 0 1.8l-1.6 1.2 1.6 2.8 1.9-.6a6.9 6.9 0 0 0 1.5.9l.3 2h3.4l.3-2a6.9 6.9 0 0 0 1.5-.9l1.9.6 1.6-2.8-1.6-1.2a6.8 6.8 0 0 0 0-1.8z" />
+                                <TextBlock VerticalAlignment="Center" Text="Приложение" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnTabSystem" Classes="v2f-snav">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <PathIcon Width="15" Height="15" Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                                <TextBlock VerticalAlignment="Center" Text="Система и бэкап" />
+                            </StackPanel>
+                        </Button>
+
+                        <TextBlock Margin="10,14,10,4" Classes="v2f-kicker" Text="ПРОДВИНУТЫЕ" />
+
+                        <Button x:Name="btnTabTun" Classes="v2f-snav">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <PathIcon Width="15" Height="15" Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
+                                <TextBlock VerticalAlignment="Center" Text="Режим TUN" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnTabCore" Classes="v2f-snav">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <PathIcon Width="15" Height="15" Data="M9 3v2H7a2 2 0 0 0-2 2v2H3v2h2v2H3v2h2v2a2 2 0 0 0 2 2h2v2h2v-2h2v2h2v-2h2a2 2 0 0 0 2-2v-2h2v-2h-2v-2h2V9h-2V7a2 2 0 0 0-2-2h-2V3h-2v2h-2V3H9zm-2 4h10v10H7V7zm2 2v6h6V9H9z" />
+                                <TextBlock VerticalAlignment="Center" Text="Ядро" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnTabDns" Classes="v2f-snav">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <PathIcon Width="15" Height="15" Data="M3 5h18v2.2H3V5zm0 5.9h12v2.2H3v-2.2zm0 5.9h15V19H3v-2.2z" />
+                                <TextBlock VerticalAlignment="Center" Text="DNS и шаблоны" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnTabSpeed" Classes="v2f-snav">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <PathIcon Width="15" Height="15" Data="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+                                <TextBlock VerticalAlignment="Center" Text="Тесты скорости" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnTabCores" Classes="v2f-snav">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <PathIcon Width="15" Height="15" Data="M11.99 18.54l-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z" />
+                                <TextBlock VerticalAlignment="Center" Text="Типы ядер" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- Right Content Area -->
+            <Border Grid.Column="1" Classes="v2f-card" Padding="22">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="880" HorizontalAlignment="Stretch" Spacing="16">
+
+                        <!-- 0: Подписки (1-to-1 with app.js:1389-1416) -->
+                        <StackPanel x:Name="pageSubs" Spacing="14">
+                            <StackPanel Spacing="3">
+                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Подписки (режим по умолчанию)" />
+                                <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Какой формат и User-Agent использовать для всех новых подписок." />
+                            </StackPanel>
+
+                            <UniformGrid Columns="3" ColumnSpacing="10">
+                                <Button x:Name="btnModeV2Flux" Classes="v2f-mode-card active">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="v2Flux (по умолчанию)" />
+                                        <TextBlock FontSize="12.5" LineHeight="17" Foreground="{DynamicResource V2FluxMutedBrush}" TextWrapping="Wrap" Text="Управляемый режим Mihomo → Xray. Поддерживает правила и заголовки sub-http.txt." />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="btnModeV2RayN" Classes="v2f-mode-card">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="v2RayN (классический)" />
+                                        <TextBlock FontSize="12.5" LineHeight="17" Foreground="{DynamicResource V2FluxMutedBrush}" TextWrapping="Wrap" Text="Штатная логика v2RayN 8.0.6 с UA v2rayN/8.0.6." />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="btnModeAsk" Classes="v2f-mode-card">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Спрашивать для каждой" />
+                                        <TextBlock FontSize="12.5" LineHeight="17" Foreground="{DynamicResource V2FluxMutedBrush}" TextWrapping="Wrap" Text="Показывать диалог выбора режима при каждом импорте ссылки." />
+                                    </StackPanel>
+                                </Button>
+                            </UniformGrid>
+
+                            <Border Classes="v2f-callout-warn">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <PathIcon
+                                        Grid.Column="0"
+                                        Width="18"
+                                        Height="18"
+                                        Margin="0,2,0,0"
+                                        VerticalAlignment="Top"
+                                        Data="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"
+                                        Foreground="{DynamicResource V2FluxWarningBrush}" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        FontSize="12.5"
+                                        LineHeight="18"
+                                        Foreground="{DynamicResource V2FluxTextBrush}"
+                                        TextWrapping="Wrap"
+                                        Text="Важно про режим v2Flux: режим конкретно адаптирован под формат v2Flux; с подписками других форматов возможны неточности поведения. По умолчанию запрос выполняется с UA v2Flux. При ответе base64 или ошибке клиент повторяет запрос с UA v2RayN, кэширует результат на подписку и показывает уведомление о конвертации только один раз." />
+                                </Grid>
+                            </Border>
+
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="v2f-kicker" Text="СПИСОК ПОДПИСОК" />
+
+                                <ItemsControl x:Name="lstSettingsSubs">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="8" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="local:SettingsSubRow">
+                                            <Border Classes="v2f-s-row">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                    <StackPanel Grid.Column="0" Spacing="3">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <TextBlock
+                                                                VerticalAlignment="Center"
+                                                                FontSize="14"
+                                                                FontWeight="SemiBold"
+                                                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                                                Text="{Binding Title}" />
+                                                            <Border Classes="v2f-pill" VerticalAlignment="Center">
+                                                                <TextBlock
+                                                                    FontSize="11.5"
+                                                                    FontWeight="SemiBold"
+                                                                    Foreground="{DynamicResource V2FluxAccentBrush}"
+                                                                    Text="{Binding ModeLabel}" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock
+                                                            FontSize="12"
+                                                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                                                            Text="{Binding Subtitle}"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                    <Button
+                                                        Grid.Column="1"
+                                                        VerticalAlignment="Center"
+                                                        Classes="v2f-btn-ghost"
+                                                        Padding="12,6"
+                                                        Click="EditSubRow_Click"
+                                                        Content="Изменить"
+                                                        Tag="{Binding Sub}" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock
+                                    x:Name="txtNoSubs"
+                                    FontSize="13"
+                                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                                    IsVisible="False"
+                                    Text="Подписки пока не добавлены. Нажмите «+ Добавить подписку»." />
+
+                                <WrapPanel Margin="0,4,0,0" ItemSpacing="8" LineSpacing="8" Orientation="Horizontal">
+                                    <Button x:Name="btnAddSubInline" Classes="v2f-btn-accent" Content="+ Добавить подписку" />
+                                    <Button x:Name="btnSubUpdAllDirect" Classes="v2f-btn-ghost" Content="Обновить все без прокси" />
+                                    <Button x:Name="btnSubUpdAllProxy" Classes="v2f-btn-ghost" Content="Обновить все через прокси" />
+                                    <Button x:Name="btnSubWorkflow" Classes="v2f-btn-ghost" Content="Сценарий обновления" />
+                                    <Button x:Name="btnOpenSubs" Classes="v2f-btn-ghost" Content="Управление подписками" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- 1: v2Flux и защита (1-to-1 with app.js:1428-1437) -->
+                        <StackPanel x:Name="pageV2Flux" IsVisible="False" Spacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="v2Flux и защита от утечек" />
+                                <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Бинарный Kill Switch, подтверждение отключения и диагностика." />
+                            </StackPanel>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Kill Switch (WFP / nftables / pf)" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="При сбое ядра или TUN блокирует трафик на уровне ОС до ручного снятия." TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togKillSwitchSettings" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Подтверждать отключение TUN (VPN)" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Запрашивать подтверждение перед выходом в прямой интернет." TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togConfirmTunDisable" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Статус защиты (Egress Guard)" />
+                                        <TextBlock x:Name="txtKsSummary" FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Выключен. Сейчас при сбое в работе VPN трафик пойдёт через обычную сеть." TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Button x:Name="btnDisarmKs" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-danger" Content="Снять Kill Switch сейчас" />
+                                </Grid>
+                            </Border>
+
+                            <StackPanel Margin="0,6,0,0" Spacing="8">
+                                <TextBlock Classes="v2f-kicker" Text="КОНФИГУРАЦИИ И ДИАГНОСТИКА" />
+
+                                <Border Classes="v2f-s-row">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                        <StackPanel Grid.Column="0" Spacing="2">
+                                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Загруженные конфиги" />
+                                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Просмотр актуальных YAML (Mihomo) и JSON (Xray)." />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <Button x:Name="btnPreviewMihomo" Classes="v2f-btn-ghost" Padding="12,6" Content="Mihomo" />
+                                            <Button x:Name="btnPreviewXray" Classes="v2f-btn-ghost" Padding="12,6" Content="Xray" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <Border Classes="v2f-s-row">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                        <StackPanel Grid.Column="0" Spacing="2">
+                                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Архив сгенерированных конфигов" />
+                                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Локальная папка со снимками запусков." />
+                                        </StackPanel>
+                                        <Button x:Name="btnOpenArchive" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-ghost" Padding="12,6" Content="Открыть папку" />
+                                    </Grid>
+                                </Border>
+
+                                <Border x:Name="rowVpnDiag" Classes="v2f-s-row">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                        <StackPanel Grid.Column="0" Spacing="2">
+                                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Диагностика VPN (Windows)" />
+                                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Проверка адаптера, моста, DNS и процессов." />
+                                        </StackPanel>
+                                        <Button x:Name="btnRunVpnDiag" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-accent" Padding="14,6" Content="Запустить" />
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- 2: Приложение (1-to-1 with app.js:1497-1524) -->
+                        <StackPanel x:Name="pageApp" IsVisible="False" Spacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Настройки приложения" />
+                                <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Поведение окна, автозапуск, внешний вид, язык и региональные пресеты." />
+                            </StackPanel>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Автозапуск с системой" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Запускать v2Flux при входе в ОС." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togAutoRun" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Скрывать в трей при закрытии окна" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Держать клиент в области уведомлений при закрытии." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togHide2Tray" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Показывать блок «Трафик» на главной" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Если скрыть – карточка подписки аккуратно занимает свободное место." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togShowTrafficCard" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Включить статистику трафика" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Собирать данные о входящем и исходящем трафике (требует перезапуска служб)." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togEnableStatistics" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Отображать скорость в реальном времени" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Обновлять счётчики скорости PROXY / DIRECT на главной." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togDisplayRealTimeSpeed" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Скрывать окно при запуске" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Запускать клиент свёрнутым в трей." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togAutoHideStartup" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Сохранять старые при удалении дубликатов" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Оставлять более раннюю запись при чистке дублирующихся профилей." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togKeepOlderDedupl" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Сортировка списка перетаскиванием" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Разрешить менять порядок профилей вручную." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togEnableDragDropSort" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Только двойной клик для активации профиля" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Одиночный клик только выделяет профиль, двойной – переключает." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togDoubleClick" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Автообновление Geo-файлов (часы)" />
+                                    <TextBox x:Name="txtGeoAutoUpdateInterval" Grid.Column="1" Width="120" Height="36" VerticalContentAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="URL конвертации подписок" />
+                                    <TextBox x:Name="txtSubConvertUrl" Grid.Column="1" Width="340" Height="36" VerticalContentAlignment="Center" PlaceholderText="не задан" />
+                                </Grid>
+                            </Border>
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="6">
+                                    <TextBlock Classes="v2f-kicker" Text="ЯЗЫК" />
+                                    <ComboBox x:Name="cmbLanguage" Height="36" HorizontalAlignment="Stretch" x:DataType="dto:LanguageOption" DisplayMemberBinding="{Binding Display}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="6">
+                                    <TextBlock Classes="v2f-kicker" Text="РАЗМЕР ШРИФТА" />
+                                    <ComboBox x:Name="cmbFontSize" Height="36" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="v2f-kicker" Text="ТЕМА ОФОРМЛЕНИЯ" />
+                                <ContentControl x:Name="themeHost" HorizontalAlignment="Left" />
+                            </StackPanel>
+
+                            <StackPanel Margin="0,4,0,0" Spacing="8">
+                                <TextBlock Classes="v2f-kicker" Text="РЕГИОНАЛЬНЫЕ ПРЕСЕТЫ" />
+                                <WrapPanel ItemSpacing="8" LineSpacing="8" Orientation="Horizontal">
+                                    <Button x:Name="btnPresetDefault" Classes="v2f-btn-ghost" Content="По умолчанию" />
+                                    <Button x:Name="btnPresetRussia" Classes="v2f-btn-ghost" Content="Россия" />
+                                    <Button x:Name="btnPresetIran" Classes="v2f-btn-ghost" Content="Иран" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- 3: Система и бэкап (1-to-1 with app.js:1568-1577) -->
+                        <StackPanel x:Name="pageSystem" IsVisible="False" Spacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Система, резервное копирование и обновления" />
+                                <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Горячие клавиши, WebDAV-бэкап, права администратора и обновления ядер." />
+                            </StackPanel>
+
+                            <Border x:Name="rowHotkeys" Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Глобальные горячие клавиши [Windows]" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Настройка комбинаций для показа окна и управления." />
+                                    </StackPanel>
+                                    <Button x:Name="btnGlobalHotkeys" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-ghost" Padding="12,6" Content="Настроить" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Перезапустить службу (Reload)" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Переприменить конфигурацию и перезапустить ядра." />
+                                    </StackPanel>
+                                    <Button x:Name="btnReloadService" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-ghost" Padding="12,6" Content="Перезапустить" />
+                                </Grid>
+                            </Border>
+
+                            <Border x:Name="rowRebootAdmin" Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Перезапуск от имени администратора [Windows]" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Необходимо для управления WFP и TUN." />
+                                    </StackPanel>
+                                    <Button x:Name="btnRebootAdmin" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-ghost" Padding="12,6" Content="Перезапустить" />
+                                </Grid>
+                            </Border>
+
+                            <Border x:Name="rowUwpLoopback" Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="UWP Loopback [Windows 10/11]" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Разрешить системным приложениям доступ к локальному тракту." />
+                                    </StackPanel>
+                                    <Button x:Name="btnUwpLoopback" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-ghost" Padding="12,6" Content="Открыть" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Резервное копирование (файл + WebDAV)" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Сохранение профилей, правил и настроек." />
+                                    </StackPanel>
+                                    <Button x:Name="btnBackupAndRestore" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-accent" Padding="14,6" Content="Бэкап / WebDAV" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Проверка обновлений (v2Flux и ядра)" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Обновление клиента, Xray, Mihomo и Geo." />
+                                    </StackPanel>
+                                    <Button x:Name="btnSysUpdates" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-ghost" Padding="14,6" Content="Проверить" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Переменные прокси (CLI)" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Скопировать команды окружения HTTP/HTTPS_PROXY для терминала." />
+                                    </StackPanel>
+                                    <Button x:Name="btnCopyProxyCmd" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-ghost" Padding="12,6" Content="Копировать" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Статистика и папка данных" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Сбросить счётчики трафика или открыть каталог приложения." />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <Button x:Name="btnClearStats" Classes="v2f-btn-ghost" Padding="12,6" Content="Очистить статистику" />
+                                        <Button x:Name="btnOpenLocation" Classes="v2f-btn-ghost" Padding="12,6" Content="Открыть папку" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- 4: Режим TUN (1-to-1 with app.js:1444-1468) -->
+                        <StackPanel x:Name="pageTun" IsVisible="False" Spacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Режим TUN и оптимизация трафика" />
+                                <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Сетевой стек, оптимизация прямого трафика и маршруты TUN." />
+                            </StackPanel>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Сетевой стек (TunModeItem.Stack)" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="По умолчанию system – быстрее и стабильнее для прямого трафика." />
+                                    </StackPanel>
+                                    <ComboBox x:Name="cmbTunStack" Grid.Column="1" Width="180" Height="36" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="DNS напрямую для DIRECT-правил" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Ускоряет локальные и прямые домены." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togDirectDns" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Прямой выход Xray мимо Mihomo (быстрее)" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="При смене Wi-Fi ↔ LAN выполняется автоматический hot-switch." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togDirectXrayEgress" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Только для маршрутизации (routeOnly) (Xray)" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Использовать сниффинг только для выбора маршрута." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togXrayRouteOnly" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="AutoRoute" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Автоматически направлять системный трафик в TUN." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togAutoRoute" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="StrictRoute" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Строгая маршрутизация для предотвращения утечек." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togStrictRoute" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Включить IPv6-адреса" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="По умолчанию выключено во избежание утечек." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togEnableIpv6" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="MTU интерфейса" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Размер пакета TUN-адаптера." />
+                                    </StackPanel>
+                                    <ComboBox x:Name="cmbTunMtu" Grid.Column="1" Width="180" Height="36" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Политика ICMP" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Обработка ping-пакетов через TUN." />
+                                    </StackPanel>
+                                    <ComboBox x:Name="cmbTunIcmp" Grid.Column="1" Width="180" Height="36" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Устаревшая защита TUN" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Не используется для управляемых профилей v2Flux." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togEnableLegacyProtect" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="6">
+                                    <TextBlock Classes="v2f-kicker" Text="АДРЕС IPV4" />
+                                    <TextBox x:Name="txtTunIpv4" Height="36" VerticalContentAlignment="Center" PlaceholderText="172.19.0.1/30" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="6">
+                                    <TextBlock Classes="v2f-kicker" Text="АДРЕС IPV6" />
+                                    <TextBox x:Name="txtTunIpv6" Height="36" VerticalContentAlignment="Center" PlaceholderText="fdfe:dcba:9876::1/126" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxDimBrush}" Text="Не поддерживаются (игнорируются): Xray-Tun-Mtu – MTU задаётся только локальной настройкой." TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- 5: Ядро -->
+                        <StackPanel x:Name="pageCore" IsVisible="False" Spacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Ядро (базовые настройки)" />
+                                <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Порты, сниффинг, логирование, TLS fingerprint, Fragment и Mux." />
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="6">
+                                    <TextBlock Classes="v2f-kicker" Text="СМЕШАННЫЙ ПОРТ" />
+                                    <TextBox x:Name="txtLocalPort" Height="36" VerticalContentAlignment="Center" PlaceholderText="10808" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="6">
+                                    <TextBlock Classes="v2f-kicker" Text="УРОВЕНЬ ЛОГОВ" />
+                                    <ComboBox x:Name="cmbLogLevel" Height="36" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Второй смешанный порт" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Дополнительный локальный порт." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togSecondLocalPort" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Включить UDP" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Поддержка UDP-трафика на локальном порту." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togUdpEnabled" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Включить сниффинг" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Определение доменов (http, tls, quic)." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togSniffingEnabled" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Подключения из локальной сети (LAN)" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Разрешить доступ к локальному порту из LAN." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togAllowLan" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Логи ядер в файл" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Сохранять журналы Xray / Mihomo." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togCoreLogEnabled" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Лог приложения (guiLogs)" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Записывать события интерфейса на диск." />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togGuiLogEnabled" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="6">
+                                    <TextBlock Classes="v2f-kicker" Text="TLS FINGERPRINT" />
+                                    <ComboBox x:Name="cmbDefFingerprint" Height="36" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="6">
+                                    <TextBlock Classes="v2f-kicker" Text="USER-AGENT ПО УМОЛЧАНИЮ" />
+                                    <ComboBox x:Name="cmbDefUserAgent" Height="36" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Margin="0,4,0,0" Classes="v2f-kicker" Text="FRAGMENT И MUX" />
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Fragment (обход DPI)" />
+                                    <ToggleSwitch x:Name="togEnableFragment" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Final Fragment" />
+                                    <ToggleSwitch x:Name="togEnableFinalFragment" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="sing-box cache.db" />
+                                    <ToggleSwitch x:Name="togSboxCacheFile" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                                <StackPanel Grid.Column="0" Spacing="6">
+                                    <TextBlock Classes="v2f-kicker" Text="XRAY MUX CONN" />
+                                    <TextBox x:Name="txtMuxConcurrency" Height="36" VerticalContentAlignment="Center" PlaceholderText="8" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="6">
+                                    <TextBlock Classes="v2f-kicker" Text="XUDP CONN" />
+                                    <TextBox x:Name="txtMuxXudpConcurrency" Height="36" VerticalContentAlignment="Center" PlaceholderText="8" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="6">
+                                    <TextBlock Classes="v2f-kicker" Text="SENDTHROUGH" />
+                                    <TextBox x:Name="txtSendThrough" Height="36" VerticalContentAlignment="Center" PlaceholderText="авто" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Расширенные параметры ядра v2RayN" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Дополнительные параметры Fragment, Hysteria, LAN auth и KCP." TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Button x:Name="btnOptionSetting" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-ghost" Content="Открыть…" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- 6: DNS и шаблоны -->
+                        <StackPanel x:Name="pageDns" IsVisible="False" Spacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="DNS и шаблоны конфигураций" />
+                                <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Вкладки DNS v2RayN 8.0.6, полные шаблоны Xray / sing-box и маршрутизация." />
+                            </StackPanel>
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Настройки DNS" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Базовый, расширенный и пользовательский DNS (v2ray / sing-box)." />
+                                    </StackPanel>
+                                    <Button x:Name="btnDnsSetting" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-accent" Content="Открыть" />
+                                </Grid>
+                            </Border>
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Полные шаблоны конфигураций" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Xray JSON и sing-box шаблоны для обычных подписок." />
+                                    </StackPanel>
+                                    <Button x:Name="btnFullTemplate" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-ghost" Content="Открыть" />
+                                </Grid>
+                            </Border>
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Наборы правил v2RayN" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Стандартное окно RoutingSettingWindow." />
+                                    </StackPanel>
+                                    <Button x:Name="btnRoutingSetting" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-ghost" Content="Открыть правила" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- 7: Тесты скорости -->
+                        <StackPanel x:Name="pageSpeed" IsVisible="False" Spacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Настройки тестирования скорости" />
+                                <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Параметры пинга, загрузки и тайм-аута." />
+                            </StackPanel>
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Тайм-аут теста скорости (сек)" />
+                                    <TextBox x:Name="txtSpeedTimeout" Grid.Column="1" Width="120" Height="36" VerticalContentAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="URL реальной задержки (пинг)" />
+                                    <TextBox x:Name="txtSpeedPingUrl" Grid.Column="1" Width="360" Height="36" VerticalContentAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="URL теста скорости" />
+                                    <TextBox x:Name="txtSpeedTestUrl" Grid.Column="1" Width="360" Height="36" VerticalContentAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Параллельные задачи (Mixed)" />
+                                    <TextBox x:Name="txtMixedConcurrency" Grid.Column="1" Width="120" Height="36" VerticalContentAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="URL UDP-теста" />
+                                    <TextBox x:Name="txtUdpTestTarget" Grid.Column="1" Width="360" Height="36" VerticalContentAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="URL проверки IP" />
+                                    <TextBox x:Name="txtIpApiUrl" Grid.Column="1" Width="360" Height="36" VerticalContentAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxDimBrush}" Text="Пакетный пинг всех серверов ограничен пулом SemaphoreSlim(10) для стабильности и честного замера времени." TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- 8: Типы ядер -->
+                        <StackPanel x:Name="pageCores" IsVisible="False" Spacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Типы ядер по протоколам" />
+                                <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Полная совместимость с ядрами v2RayN сохранена для будущего переключения." />
+                            </StackPanel>
+
+                            <ItemsControl x:Name="lstCoreTypes">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2" ColumnSpacing="10" RowSpacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="local:CoreTypeRow">
+                                        <Border Classes="v2f-s-row">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                                                    <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{Binding Label}" />
+                                                    <TextBlock FontSize="11.5" Foreground="{DynamicResource V2FluxDimBrush}" Text="Ядро протокола" />
+                                                </StackPanel>
+                                                <ComboBox
+                                                    Grid.Column="1"
+                                                    Width="130"
+                                                    Height="34"
+                                                    VerticalAlignment="Center"
+                                                    ItemsSource="{Binding Options}"
+                                                    SelectedItem="{Binding SelectedCore, Mode=TwoWay}" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="3">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Расширенное окно параметров" />
+                                        <TextBlock FontSize="12.5" LineHeight="18" Foreground="{DynamicResource V2FluxMutedBrush}" TextWrapping="Wrap" Text="В управляемом режиме v2Flux всегда используется схема Mihomo (TUN + правила) → Xray (соединения)." />
+                                    </StackPanel>
+                                    <Button x:Name="btnOptionCores" Grid.Column="1" VerticalAlignment="Center" Classes="v2f-btn-ghost" Content="Открыть…" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

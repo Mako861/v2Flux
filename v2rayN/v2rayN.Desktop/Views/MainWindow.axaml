@@ -3,244 +3,157 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:conv="clr-namespace:v2rayN.Desktop.Converters"
     xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
     xmlns:dialogHost="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
     xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
     Title="v2Flux"
-    Width="1200"
+    Width="1280"
     Height="800"
-    MinWidth="600"
+    MinWidth="860"
+    MinHeight="600"
+    x:CompileBindings="True"
     x:DataType="vms:MainWindowViewModel"
+    Background="{DynamicResource V2FluxBgBrush}"
     Design.DataContext="{x:Static dd:DesignData.MainWindow}"
     Icon="/Assets/NotifyIcon1.ico"
     ShowInTaskbar="True"
     WindowStartupLocation="CenterScreen"
     mc:Ignorable="d">
-    <Window.Resources>
-        <conv:HealthToBrushConverter x:Key="HealthToBrush" />
-        <SolidColorBrush x:Key="V2FluxHealthReadyBrush" Color="#22C55E" />
-    </Window.Resources>
     <dialogHost:DialogHost CloseOnClickAway="True" DisableOpeningAnimation="True">
-        <DockPanel>
-            <DockPanel Margin="{StaticResource Margin8}" DockPanel.Dock="Top">
-                <ContentControl x:Name="conTheme" DockPanel.Dock="Right" />
-                <Menu Margin="{StaticResource Margin4}">
-                    <MenuItem Header="{x:Static resx:ResUI.menuServers}">
-                        <MenuItem
-                            x:Name="menuAddServerViaClipboard"
-                            Header="{x:Static resx:ResUI.menuAddServerViaClipboard}"
-                            InputGesture="Ctrl+V" />
-                        <MenuItem
-                            x:Name="menuAddServerViaScan"
-                            Header="{x:Static resx:ResUI.menuAddServerViaScan}"
-                            InputGesture="Ctrl+S" />
-                        <MenuItem x:Name="menuAddServerViaImage" Header="{x:Static resx:ResUI.menuAddServerViaImage}" />
-                        <Separator />
-                        <MenuItem x:Name="menuAddCustomServer" Header="{x:Static resx:ResUI.menuAddCustomServer}" />
-                        <MenuItem x:Name="menuAddPolicyGroupServer" Header="{x:Static resx:ResUI.menuAddPolicyGroupServer}" />
-                        <MenuItem x:Name="menuAddProxyChainServer" Header="{x:Static resx:ResUI.menuAddProxyChainServer}" />
-                        <MenuItem x:Name="menuAddCustomOutboundServer" Header="{x:Static resx:ResUI.menuAddCustomOutboundServer}" />
-                        <Separator />
-                        <MenuItem x:Name="menuAddVmessServer" Header="{x:Static resx:ResUI.menuAddVmessServer}" />
-                        <MenuItem x:Name="menuAddVlessServer" Header="{x:Static resx:ResUI.menuAddVlessServer}" />
-                        <MenuItem x:Name="menuAddShadowsocksServer" Header="{x:Static resx:ResUI.menuAddShadowsocksServer}" />
-                        <MenuItem x:Name="menuAddTrojanServer" Header="{x:Static resx:ResUI.menuAddTrojanServer}" />
-                        <MenuItem x:Name="menuAddHysteria2Server" Header="{x:Static resx:ResUI.menuAddHysteria2Server}" />
-                        <MenuItem x:Name="menuAddWireguardServer" Header="{x:Static resx:ResUI.menuAddWireguardServer}" />
-                        <MenuItem x:Name="menuAddMasqueServer" Header="{x:Static resx:ResUI.menuAddMasqueServer}" />
-                        <MenuItem x:Name="menuAddSocksServer" Header="{x:Static resx:ResUI.menuAddSocksServer}" />
-                        <MenuItem x:Name="menuAddHttpServer" Header="{x:Static resx:ResUI.menuAddHttpServer}" />
-                        <Separator />
-                        <MenuItem x:Name="menuAddTuicServer" Header="{x:Static resx:ResUI.menuAddTuicServer}" />
-                        <MenuItem x:Name="menuAddAnytlsServer" Header="{x:Static resx:ResUI.menuAddAnytlsServer}" />
-                        <MenuItem x:Name="menuAddNaiveServer" Header="{x:Static resx:ResUI.menuAddNaiveServer}" />
-                    </MenuItem>
+        <DockPanel LastChildFill="True">
 
-                    <MenuItem Header="{x:Static resx:ResUI.menuSubscription}">
-                        <MenuItem x:Name="menuSubSetting" Header="{x:Static resx:ResUI.menuSubSetting}" />
-                        <Separator />
-                        <MenuItem x:Name="menuSubUpdate" Header="{x:Static resx:ResUI.menuSubUpdate}" />
-                        <MenuItem x:Name="menuSubUpdateViaProxy" Header="{x:Static resx:ResUI.menuSubUpdateViaProxy}" />
-                        <MenuItem x:Name="menuSubGroupUpdate" Header="{x:Static resx:ResUI.menuSubGroupUpdate}" />
-                        <MenuItem x:Name="menuSubGroupUpdateViaProxy" Header="{x:Static resx:ResUI.menuSubGroupUpdateViaProxy}" />
-                        <Separator />
-                        <MenuItem x:Name="menuSubscriptionWorkflow" Header="{x:Static resx:ResUI.LvSubscriptionWorkflow}" />
-                    </MenuItem>
-
-                    <MenuItem Header="{x:Static resx:ResUI.menuSetting}">
-                        <MenuItem x:Name="menuOptionSetting" Header="{x:Static resx:ResUI.menuOptionSetting}" />
-                        <MenuItem x:Name="menuRoutingSetting" Header="{x:Static resx:ResUI.menuRoutingSetting}" />
-                        <MenuItem x:Name="menuDNSSetting" Header="{x:Static resx:ResUI.menuDNSSetting}" />
-                        <MenuItem x:Name="menuFullConfigTemplate" Header="{x:Static resx:ResUI.menuFullConfigTemplate}" />
-                        <MenuItem
-                            x:Name="menuGlobalHotkeySetting"
-                            Header="{x:Static resx:ResUI.menuGlobalHotkeySetting}"
-                            IsVisible="{Binding BlIsWindows}" />
-                        <Separator />
-                        <MenuItem
-                            x:Name="menuRebootAsAdmin"
-                            Header="{x:Static resx:ResUI.menuRebootAsAdmin}"
-                            IsVisible="{Binding BlIsWindows}" />
-                        <MenuItem
-                            x:Name="menuSettingsSetUWP"
-                            Header="{x:Static resx:ResUI.TbSettingsSetUWP}"
-                            IsVisible="{Binding BlIsWindows}" />
-                        <MenuItem x:Name="menuClearServerStatistics" Header="{x:Static resx:ResUI.menuClearServerStatistics}" />
-                        <Separator />
-                        <MenuItem Header="{x:Static resx:ResUI.menuRegionalPresets}">
-                            <MenuItem x:Name="menuRegionalPresetsDefault" Header="{x:Static resx:ResUI.menuRegionalPresetsDefault}" />
-                            <MenuItem x:Name="menuRegionalPresetsRussia" Header="{x:Static resx:ResUI.menuRegionalPresetsRussia}" />
-                            <MenuItem x:Name="menuRegionalPresetsIran" Header="{x:Static resx:ResUI.menuRegionalPresetsIran}" />
-                        </MenuItem>
-                        <MenuItem x:Name="menuBackupAndRestore" Header="{x:Static resx:ResUI.menuBackupAndRestore}" />
-                        <MenuItem x:Name="menuOpenTheFileLocation" Header="{x:Static resx:ResUI.menuOpenTheFileLocation}" />
-                    </MenuItem>
-
-                    <MenuItem x:Name="menuV2Flux" Header="v2Flux">
-                        <MenuItem x:Name="menuV2FluxRules" Header="Rules" />
-                        <MenuItem x:Name="menuV2FluxGlobalRules" Header="Правила для Global" />
-                        <Separator />
-                        <MenuItem x:Name="menuV2FluxShowMihomo" Header="Показать загруженный конфиг Mihomo" />
-                        <MenuItem x:Name="menuV2FluxShowXray" Header="Показать загруженный конфиг Xray" />
-                        <Separator />
-                        <MenuItem x:Name="menuV2FluxDiagnosticLog" Header="Diagnostic log" />
-                        <MenuItem
-                            x:Name="menuV2FluxVpnDiagnostics"
-                            Header="VPN diagnostics (Windows)"
-                            IsVisible="{Binding BlIsWindows}" />
-                        <Separator />
-                        <MenuItem x:Name="menuV2FluxDisarmKillSwitch" Header="Снять Kill Switch сейчас" />
-                    </MenuItem>
-
-                    <MenuItem x:Name="menuHelp" Header="{x:Static resx:ResUI.menuHelp}">
-                        <MenuItem x:Name="menuCheckUpdate" Header="{x:Static resx:ResUI.menuCheckUpdate}" />
-                        <Separator />
-                        <MenuItem x:Name="menuV2FluxOnboarding" Header="Как импортировать подписку" />
-                        <MenuItem x:Name="menuV2FluxKillSwitchHelp" Header="Kill Switch — справка" />
-                        <MenuItem x:Name="menuV2FluxRulesHelp" Header="Редактор правил" />
-                        <Separator />
-                        <MenuItem x:Name="menuV2FluxGitHub" Header="GitHub v2Flux" />
-                        <MenuItem x:Name="menuV2RayNGitHub" Header="v2RayN (GitHub)" />
-                        <Separator />
-                        <MenuItem x:Name="menuAbout" Header="О программе" />
-                    </MenuItem>
-
-                    <MenuItem x:Name="menuReload" Header="{x:Static resx:ResUI.menuReload}" />
-
-                    <MenuItem x:Name="menuPromotion" Header="{x:Static resx:ResUI.menuPromotion}" IsVisible="False" />
-
-                    <MenuItem x:Name="menuClose" Header="{x:Static resx:ResUI.menuExit}" />
-                </Menu>
-
-                <Button
-                    x:Name="btnNewUpdate"
-                    Margin="{StaticResource MarginLr8}"
-                    HorizontalAlignment="Left"
-                    Content="{x:Static resx:ResUI.menuNewUpdate}"
-                    IsVisible="False" />
-            </DockPanel>
-
-            <!-- Slim full-width status strip with centered content: fills the
-                 horizontal band (no empty side gaps) while staying compact. -->
+            <!-- Exact Flux Orbit TopBar -->
             <Border
-                x:Name="healthBanner"
-                Margin="8,0,8,4"
-                Background="{DynamicResource SemiColorFill1}"
-                BorderBrush="{DynamicResource SemiColorBorder}"
-                BorderThickness="1"
-                CornerRadius="8"
-                DockPanel.Dock="Top"
-                ToolTip.Tip="{Binding StatusBarViewModel.HealthTooltip}">
-                <Grid RowDefinitions="Auto,Auto">
-                    <Grid Margin="12,4" ColumnDefinitions="*,Auto,*">
-                        <StackPanel Grid.Column="1" HorizontalAlignment="Center" Spacing="1">
-                            <StackPanel IsVisible="{Binding BlReloadEnabled}">
-                                <StackPanel IsVisible="{Binding !StatusBarViewModel.IsHealthBusy}" Spacing="1" HorizontalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
-                                        <Grid Width="8" Height="8" VerticalAlignment="Center">
-                                            <Ellipse Fill="{DynamicResource SemiColorDanger}" IsVisible="{Binding StatusBarViewModel.HealthState, Converter={StaticResource HealthToBrush}, ConverterParameter=error}" />
-                                            <Ellipse Fill="{DynamicResource SemiColorWarning}" IsVisible="{Binding StatusBarViewModel.HealthState, Converter={StaticResource HealthToBrush}, ConverterParameter=warning}" />
-                                            <Ellipse Fill="{StaticResource V2FluxHealthReadyBrush}" IsVisible="{Binding StatusBarViewModel.HealthState, Converter={StaticResource HealthToBrush}, ConverterParameter=success}" />
-                                            <Ellipse Fill="{DynamicResource SemiColorInformation}" IsVisible="{Binding StatusBarViewModel.HealthState, Converter={StaticResource HealthToBrush}, ConverterParameter=info}" />
-                                        </Grid>
-                                        <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorText0}" VerticalAlignment="Center" Text="{Binding StatusBarViewModel.HealthTitle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                        <Border Padding="5,1" VerticalAlignment="Center" Background="{DynamicResource SemiColorFill2}" CornerRadius="7" IsVisible="{Binding StatusBarViewModel.EnableTun}">
-                                            <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorText1}" Text="TUN" />
-                                        </Border>
-                                    </StackPanel>
-                                    <TextBlock FontSize="11" Foreground="{DynamicResource SemiColorText2}" MaxWidth="520" MaxLines="1" HorizontalAlignment="Center" Text="{Binding StatusBarViewModel.HealthDetail}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                </StackPanel>
-                                <StackPanel IsVisible="{Binding StatusBarViewModel.IsHealthBusy}" Spacing="1" HorizontalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
-                                        <Grid Width="8" Height="8" VerticalAlignment="Center">
-                                            <Ellipse Fill="{DynamicResource SemiColorInformation}" IsVisible="True" />
-                                        </Grid>
-                                        <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorText0}" VerticalAlignment="Center" Text="Немного подождите…" TextWrapping="NoWrap" />
-                                        <Border Padding="5,1" VerticalAlignment="Center" Background="{DynamicResource SemiColorFill2}" CornerRadius="7" IsVisible="{Binding StatusBarViewModel.EnableTun}">
-                                            <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorText1}" Text="TUN" />
-                                        </Border>
-                                    </StackPanel>
-                                    <TextBlock FontSize="11" Foreground="{DynamicResource SemiColorText2}" MaxWidth="520" MaxLines="1" HorizontalAlignment="Center" Text="{Binding StatusBarViewModel.HealthBusyDetail}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                </StackPanel>
-                            </StackPanel>
-                            <StackPanel IsVisible="{Binding !BlReloadEnabled}" Spacing="1" HorizontalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
-                                    <Grid Width="8" Height="8" VerticalAlignment="Center">
-                                        <Ellipse Fill="{DynamicResource SemiColorInformation}" IsVisible="True" />
-                                    </Grid>
-                                    <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorText0}" VerticalAlignment="Center" Text="Немного подождите…" TextWrapping="NoWrap" />
-                                    <Border Padding="5,1" VerticalAlignment="Center" Background="{DynamicResource SemiColorFill2}" CornerRadius="7" IsVisible="{Binding StatusBarViewModel.EnableTun}">
-                                        <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SemiColorText1}" Text="TUN" />
-                                    </Border>
-                                </StackPanel>
-                                <TextBlock FontSize="11" Foreground="{DynamicResource SemiColorText2}" MaxWidth="520" MaxLines="1" HorizontalAlignment="Center" Text="Запускаем или перезапускаем VPN…" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                            </StackPanel>
+                Padding="16,10"
+                Background="{DynamicResource V2FluxNavBgBrush}"
+                BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                BorderThickness="0,0,0,1"
+                DockPanel.Dock="Top">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+
+                    <!-- Brand logo + v2Flux + Version pill -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                        <Image
+                            Width="30"
+                            Height="30"
+                            VerticalAlignment="Center"
+                            Source="/Assets/v2Flux-1024.png" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock
+                                FontSize="18"
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                Text="v2" />
+                            <TextBlock
+                                FontSize="18"
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource V2FluxAccentBrush}"
+                                Text="Flux" />
                         </StackPanel>
-                    </Grid>
-                    <ProgressBar Grid.Row="1" Height="2" Margin="10,0" IsIndeterminate="True" IsVisible="{Binding !BlReloadEnabled}" />
-                    <ProgressBar Grid.Row="1" Height="2" Margin="10,0" IsIndeterminate="True" IsVisible="{Binding StatusBarViewModel.IsHealthBusy}" />
+                        <Border Classes="v2f-pill" VerticalAlignment="Center">
+                            <TextBlock
+                                x:Name="txtAppVersion"
+                                FontSize="11.5"
+                                FontWeight="Medium"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                Text="v0.1.5" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 6-Tab Navigation with icons -->
+                    <ScrollViewer
+                        Grid.Column="1"
+                        HorizontalAlignment="Center"
+                        HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Disabled">
+                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <Button x:Name="btnNavHome" Classes="v2f-nav-tab active">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <PathIcon Width="15" Height="15" Data="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z" />
+                                    <TextBlock Text="Главная" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="btnNavRules" Classes="v2f-nav-tab">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <PathIcon Width="15" Height="15" Data="M3 5h18v2.2H3V5zm0 5.9h12v2.2H3v-2.2zm0 5.9h15V19H3v-2.2z" />
+                                    <TextBlock Text="Правила" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="btnNavMonitoring" Classes="v2f-nav-tab">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <PathIcon Width="15" Height="15" Data="M10.5 3h2.2l2.3 10.2 1.8-4.7c.2-.5.7-.9 1.3-.9H21v2.2h-2.1l-2.6 6.8c-.2.6-.8.9-1.4.9-.6 0-1.1-.4-1.3-1L11.4 7.3 9.7 12c-.2.5-.7.9-1.3.9H3v-2.2h4.6l2.9-7.7z" />
+                                    <TextBlock Text="Мониторинг" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="btnNavSettings" Classes="v2f-nav-tab">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <PathIcon Width="15" Height="15" Data="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7.4-3.5l1.6-1.2-1.6-2.8-1.9.6a6.9 6.9 0 0 0-1.5-.9L15.7 5h-3.4l-.3 2a6.9 6.9 0 0 0-1.5.9l-1.9-.6-1.6 2.8 1.6 1.2a6.8 6.8 0 0 0 0 1.8l-1.6 1.2 1.6 2.8 1.9-.6a6.9 6.9 0 0 0 1.5.9l.3 2h3.4l.3-2a6.9 6.9 0 0 0 1.5-.9l1.9.6 1.6-2.8-1.6-1.2a6.8 6.8 0 0 0 0-1.8z" />
+                                    <TextBlock Text="Настройки" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="btnNavHelp" Classes="v2f-nav-tab">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <PathIcon Width="15" Height="15" Data="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm-1.2-6h2.4v2.4h-2.4V16zm1.2-9.2a3.3 3.3 0 0 1 3.3 3.1c0 1.8-1.4 2.5-2.1 3-.5.4-.6.8-.6 1.4h-1.8c0-1.2.4-2 1.2-2.6.7-.5 1.3-.9 1.3-1.7a1.5 1.5 0 0 0-3 0H8.7a3.3 3.3 0 0 1 3.3-3.2z" />
+                                    <TextBlock Text="Справка" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="btnNavUpdates" Classes="v2f-nav-tab">
+                                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                    <PathIcon Width="15" Height="15" Data="{StaticResource SemiIconRefresh}" />
+                                    <TextBlock Text="Обновления" />
+                                    <Ellipse
+                                        x:Name="dotNewUpdate"
+                                        Width="7"
+                                        Height="7"
+                                        VerticalAlignment="Center"
+                                        Fill="{DynamicResource V2FluxAccentBrush}"
+                                        IsVisible="False" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Right Utilities: Theme Menu + Reload + More -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button
+                            x:Name="btnThemeMenu"
+                            Classes="v2f-btn-ghost"
+                            Padding="11,6"
+                            Content="Тема">
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem x:Name="miThemeOrbitDark" Header="◐ Flux Orbit (базовая)" />
+                                    <MenuItem x:Name="miThemeOrbitLight" Header="☀ Flux Orbit Светлая" />
+                                    <MenuItem x:Name="miThemeGrayDark" Header="▪ Simple Gray (Тёмная)" />
+                                    <MenuItem x:Name="miThemeGrayLight" Header="▫ Simple Gray (Светлая)" />
+                                    <MenuItem x:Name="miThemeMidnight" Header="● Midnight (Синяя)" />
+                                    <MenuItem x:Name="miThemeGraphite" Header="◆ Graphite (Графит)" />
+                                    <Separator />
+                                    <MenuItem x:Name="miFontSmaller" Header="Шрифт: Меньше (−)" />
+                                    <MenuItem x:Name="miFontDefault" Header="Шрифт: Стандарт" />
+                                    <MenuItem x:Name="miFontLarger" Header="Шрифт: Крупнее (+)" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+
+                        <Button
+                            x:Name="btnReload"
+                            Classes="v2f-btn-ghost"
+                            Padding="11,6"
+                            ToolTip.Tip="{x:Static resx:ResUI.menuReload}">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <PathIcon Width="14" Height="14" Data="{StaticResource SemiIconRefresh}" />
+                                <TextBlock VerticalAlignment="Center" Text="Перезапуск служб" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </Grid>
             </Border>
 
-            <ContentControl x:Name="contentStatusBarView" DockPanel.Dock="Bottom" />
-
-            <Grid
-                x:Name="gridMain"
-                ColumnDefinitions="1*,10,1*"
-                IsVisible="False">
-                <ContentControl x:Name="tabProfiles" Grid.Column="0" />
-                <GridSplitter
-                    x:Name="gridSplitter"
-                    Grid.Column="1"
-                    HorizontalAlignment="Stretch" />
-                <DockPanel x:Name="tabDockPanel" Grid.Column="2">
-                    <TabStrip
-                        x:Name="tabStripH"
-                        Margin="{StaticResource MarginLr8}"
-                        DockPanel.Dock="Top">
-                        <TabStrip.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </TabStrip.ItemsPanel>
-                    </TabStrip>
-                    <TabStrip
-                        x:Name="tabStripV"
-                        Margin="{StaticResource MarginLr8}"
-                        DockPanel.Dock="Left"
-                        IsVisible="False">
-                        <TabStrip.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Vertical" />
-                            </ItemsPanelTemplate>
-                        </TabStrip.ItemsPanel>
-                    </TabStrip>
-                    <ContentControl x:Name="tabContent" />
-                </DockPanel>
-            </Grid>
+            <!-- Active Section Content -->
+            <ContentControl x:Name="mainSectionHost" />
         </DockPanel>
     </dialogHost:DialogHost>
 </Window>

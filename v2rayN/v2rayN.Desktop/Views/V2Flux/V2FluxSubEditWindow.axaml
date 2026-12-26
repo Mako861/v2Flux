@@ -1,0 +1,267 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxSubEditWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="{x:Static resx:ResUI.menuSubSetting}"
+    Width="760"
+    Height="680"
+    MinWidth="600"
+    MinHeight="500"
+    Background="{DynamicResource V2FluxBgBrush}"
+    Design.DataContext="{x:Static dd:DesignData.SubEdit}"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner"
+    x:DataType="vms:SubEditViewModel"
+    mc:Ignorable="d">
+    <DockPanel Margin="18" LastChildFill="True">
+
+        <!-- Footer -->
+        <Grid DockPanel.Dock="Bottom" Margin="0,14,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                <Button
+                    x:Name="btnCancel"
+                    MinWidth="110"
+                    Classes="v2f-btn-ghost"
+                    Content="{x:Static resx:ResUI.TbCancel}"
+                    IsCancel="True" />
+                <Button
+                    x:Name="btnSave"
+                    MinWidth="130"
+                    Classes="v2f-btn-accent"
+                    FontWeight="SemiBold"
+                    Content="{x:Static resx:ResUI.TbConfirm}"
+                    IsDefault="True" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Scrollable Form -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="14">
+
+                <!-- Header -->
+                <StackPanel Spacing="3">
+                    <TextBlock Classes="v2f-kicker" Text="ПОДПИСКА" />
+                    <TextBlock
+                        FontSize="19"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                        Text="Редактирование подписки" />
+                </StackPanel>
+
+                <!-- Card 1: Basic -->
+                <Border Classes="v2f-card" Padding="18">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="v2f-kicker" Text="ОСНОВНЫЕ ПАРАМЕТРЫ" />
+
+                        <StackPanel Spacing="5">
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvRemarks}" />
+                            <TextBox x:Name="txtRemarks" Height="36" VerticalContentAlignment="Center" />
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Grid.Column="0" Spacing="5">
+                                <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvServiceType}" />
+                                <ComboBox x:Name="cmbSubItemType" Height="36" HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="5" IsVisible="{Binding IsShowSubscription}">
+                                <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Режим подписки" />
+                                <ComboBox
+                                    x:Name="cmbSubscriptionMode"
+                                    Height="36"
+                                    HorizontalAlignment="Stretch"
+                                    ItemsSource="{Binding SubscriptionModes}"
+                                    SelectedItem="{Binding SubscriptionMode, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Card 2: Subscription URL, Update & Headers -->
+                <Border x:Name="gridSubscription" Classes="v2f-card" Padding="18">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="v2f-kicker" Text="ССЫЛКА И ОБНОВЛЕНИЕ" />
+
+                        <StackPanel Spacing="5">
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvUrl}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox
+                                    x:Name="txtUrl"
+                                    Grid.Column="0"
+                                    MinHeight="36"
+                                    VerticalContentAlignment="Center"
+                                    PlaceholderText="{x:Static resx:ResUI.SubUrlTips}"
+                                    TextWrapping="Wrap" />
+                                <Button
+                                    Grid.Column="1"
+                                    Classes="v2f-icon-sq"
+                                    ToolTip.Tip="{x:Static resx:ResUI.LvMoreUrl}">
+                                    <Button.Content>
+                                        <TextBlock FontSize="16" FontWeight="Bold" Text="⋯" />
+                                    </Button.Content>
+                                    <Button.Flyout>
+                                        <Flyout Placement="BottomEdgeAlignedRight">
+                                            <StackPanel Width="420" Spacing="6" Margin="4">
+                                                <TextBlock FontSize="12.5" FontWeight="SemiBold" Text="{x:Static resx:ResUI.LvMoreUrl}" />
+                                                <TextBox
+                                                    x:Name="txtMoreUrl"
+                                                    MinHeight="100"
+                                                    AcceptsReturn="True"
+                                                    PlaceholderText="{x:Static resx:ResUI.SubUrlTips}"
+                                                    TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </Grid>
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <Border
+                                Grid.Column="0"
+                                Padding="12,8"
+                                Background="{DynamicResource V2FluxPanel2Brush}"
+                                BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        FontSize="13.5"
+                                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                        Text="{x:Static resx:ResUI.LvEnabled}" />
+                                    <ToggleSwitch x:Name="togEnable" Grid.Column="1" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Spacing="5">
+                                <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvAutoUpdateInterval}" />
+                                <TextBox
+                                    x:Name="txtAutoUpdateInterval"
+                                    Height="36"
+                                    VerticalContentAlignment="Center"
+                                    PlaceholderText="0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Grid.Column="0" Spacing="5">
+                                <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvFilter}" />
+                                <TextBox x:Name="txtFilter" Height="36" VerticalContentAlignment="Center" PlaceholderText="{x:Static resx:ResUI.SubUrlTips}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="5">
+                                <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvConvertTarget}" />
+                                <ComboBox
+                                    x:Name="cmbConvertTarget"
+                                    Height="36"
+                                    HorizontalAlignment="Stretch"
+                                    ToolTip.Tip="{x:Static resx:ResUI.LvConvertTargetTip}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Grid.Column="0" Spacing="5">
+                                <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvUserAgent}" />
+                                <TextBox x:Name="txtUserAgent" Height="36" VerticalContentAlignment="Center" PlaceholderText="{x:Static resx:ResUI.SubUrlTips}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="5">
+                                <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvPreResolve}" />
+                                <ComboBox
+                                    x:Name="cmbPreResolve"
+                                    Height="36"
+                                    HorizontalAlignment="Stretch"
+                                    IsEditable="True"
+                                    PlaceholderText="{x:Static resx:ResUI.SubUrlTips}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvRequestHeaders}" />
+                            <TextBox
+                                x:Name="txtRequestHeaders"
+                                MinHeight="84"
+                                MaxHeight="160"
+                                AcceptsReturn="True"
+                                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                FontSize="11.5"
+                                Foreground="{DynamicResource V2FluxDimBrush}"
+                                Text="{x:Static resx:ResUI.SubRequestHeadersTips}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Card 3: Advanced / Chains / Memo -->
+                <Border Classes="v2f-card" Padding="18">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="v2f-kicker" Text="ДОПОЛНИТЕЛЬНО" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Grid.Column="0" Spacing="5">
+                                <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvCustomCoreType}" />
+                                <ComboBox x:Name="cmbCustomCoreType" Height="36" HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="5">
+                                <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.TbPreSocksPort4Sub}" />
+                                <TextBox
+                                    x:Name="txtPreSocksPort"
+                                    Height="36"
+                                    VerticalContentAlignment="Center"
+                                    PlaceholderText="{x:Static resx:ResUI.TipPreSocksPort}"
+                                    ToolTip.Tip="{x:Static resx:ResUI.TipPreSocksPort}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvPrevProfile}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox
+                                    x:Name="txtPrevProfile"
+                                    Grid.Column="0"
+                                    Height="36"
+                                    VerticalContentAlignment="Center"
+                                    PlaceholderText="{x:Static resx:ResUI.LvPrevProfileTip}"
+                                    ToolTip.Tip="{x:Static resx:ResUI.LvPrevProfileTip}" />
+                                <Button
+                                    x:Name="btnSelectPrevProfile"
+                                    Grid.Column="1"
+                                    Classes="v2f-btn-ghost"
+                                    Content="{x:Static resx:ResUI.TbSelectProfile}" />
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvNextProfile}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox
+                                    x:Name="txtNextProfile"
+                                    Grid.Column="0"
+                                    Height="36"
+                                    VerticalContentAlignment="Center"
+                                    PlaceholderText="{x:Static resx:ResUI.LvPrevProfileTip}"
+                                    ToolTip.Tip="{x:Static resx:ResUI.LvPrevProfileTip}" />
+                                <Button
+                                    x:Name="btnSelectNextProfile"
+                                    Grid.Column="1"
+                                    Classes="v2f-btn-ghost"
+                                    Content="{x:Static resx:ResUI.TbSelectProfile}" />
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvMemo}" />
+                            <TextBox x:Name="txtMemo" MinHeight="60" AcceptsReturn="True" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -361,7 +361,8 @@ public class PreviewBeforeStartTests
         var user = ((YamlScalarNode)proxy.Children[new YamlScalarNode("username")]).Value;
         var pass = ((YamlScalarNode)proxy.Children[new YamlScalarNode("password")]).Value;
         var protect = (YamlMappingNode)((YamlSequenceNode)root.Children[new YamlScalarNode("listeners")]).Children[0];
-        var protectPassword = ((YamlScalarNode)protect.Children[new YamlScalarNode("password")]).Value;
+        var protectUser = (YamlMappingNode)((YamlSequenceNode)protect.Children[new YamlScalarNode("users")]).Children[0];
+        var protectPassword = ((YamlScalarNode)protectUser.Children[new YamlScalarNode("password")]).Value;
         return (secret, user, pass, protectPassword);
     }
 

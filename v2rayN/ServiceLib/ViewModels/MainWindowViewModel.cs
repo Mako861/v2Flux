@@ -73,6 +73,8 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     public ReactiveCommand<RxVoid, RxVoid> ReloadCmd { get; }
 
+    public event Action<string?>? SubscriptionUpdated;
+
     [Reactive]
     public partial bool BlReloadEnabled { get; set; }
 
@@ -573,6 +575,8 @@ public partial class MainWindowViewModel : MyReactiveObject
             var handler = new SubscriptionHandler(_config, blProxy, UpdateTaskHandler);
             await handler.UpdateProcess(subId);
         });
+        await RefreshSubscriptions();
+        RxSchedulers.MainThreadScheduler.Schedule(() => SubscriptionUpdated?.Invoke(subId));
     }
 
     #endregion Subscription

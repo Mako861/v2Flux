@@ -258,6 +258,14 @@ public partial class CoreManager
         var coreType = selecteds.FirstOrDefault()?.CoreType == ECoreType.sing_box ? ECoreType.sing_box : ECoreType.Xray;
         var fileName = string.Format(Global.CoreSpeedtestConfigFileName, Utils.GetGuid(false));
         var configPath = Utils.GetBinConfigPath(fileName);
+        // v2Flux: batched Xray speedtest config for managed profiles.
+        if (V2FluxManagedSpeedtest.TryPrepareBatch(selecteds, configPath, out var managedResult))
+        {
+            await UpdateFunc(false, managedResult.Msg);
+            return managedResult.Success == true
+                ? await RunProcess(CoreInfoManager.Instance.GetCoreInfo(ECoreType.Xray), fileName, true, false)
+                : null;
+        }
         var result = await CoreConfigHandler.GenerateClientSpeedtestConfig(_config, configPath, selecteds, coreType);
         await UpdateFunc(false, result.Msg);
         if (result.Success != true)
@@ -282,6 +290,9 @@ public partial class CoreManager
 
         var fileName = string.Format(Global.CoreSpeedtestConfigFileName, Utils.GetGuid(false));
         var configPath = Utils.GetBinConfigPath(fileName);
+        // v2Flux: single Xray speedtest config for managed profiles.
+        if (V2FluxManagedSpeedtest.TryPrepareSingle(node, testItem, configPath))
+            return await RunProcess(CoreInfoManager.Instance.GetCoreInfo(ECoreType.Xray), fileName, true, false);
         var (context, _) = await CoreConfigContextBuilder.Build(_config, node);
         var result = await CoreConfigHandler.GenerateClientSpeedtestConfig(_config, context, testItem, configPath);
         if (result.Success != true)

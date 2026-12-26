@@ -35,6 +35,13 @@ public class GuiUpdateTests
     }
 
     [Test]
+    public async Task UpdateNotificationDisplayNameMapsV2RayNToV2Flux()
+    {
+        await Assert.That(V2FluxGuiUpdate.GetDisplayName(ServiceLib.Enums.ECoreType.v2rayN)).IsEqualTo(V2FluxConstants.ProductName);
+        await Assert.That(V2FluxGuiUpdate.GetDisplayName(ServiceLib.Enums.ECoreType.Xray)).IsEqualTo("Xray");
+    }
+
+    [Test]
     [Arguments("WINDOWS", Architecture.X64, true, "win-x64", DesktopX64)]
     [Arguments("WINDOWS", Architecture.Arm64, true, "win-arm64", "v2Flux-windows-arm64-desktop.zip")]
     [Arguments("WINDOWS", Architecture.X64, false, "win-x64", "v2Flux-windows-64.zip")]

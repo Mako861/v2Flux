@@ -8,7 +8,8 @@ public sealed record EgressGuardOptions(
     string TunDeviceName,
     string MihomoPath,
     bool AllowLan,
-    bool AllowDhcp);
+    bool AllowDhcp,
+    string? XrayPath = null);
 
 public sealed record EgressGuardResult(bool Ok, string Message)
 {

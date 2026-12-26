@@ -34,7 +34,8 @@ public sealed record BridgePlan(
     string ProtectKeyBase64,
     string MainTag,
     string MainProtocol,
-    string SourceHash);
+    string SourceHash,
+    string? DirectInterface = null);
 
 public sealed record AdapterOptions(
     int BridgePort,
@@ -42,7 +43,8 @@ public sealed record AdapterOptions(
     string BridgePass,
     int ProtectPort,
     byte[] ProtectKey,
-    string SourceHash = "");
+    string SourceHash = "",
+    string? DirectInterface = null);
 
 public sealed record AdaptedXrayConfig(JsonObject Config, BridgePlan Plan, ConversionReport Report)
 {
@@ -63,7 +65,7 @@ public enum MihomoMode
 }
 
 public sealed record TunSettings(
-    string Stack = "mixed",
+    string Stack = "system",
     bool StrictRoute = true,
     int Mtu = 9000,
     string DnsMode = "fake-ip",
@@ -72,7 +74,8 @@ public sealed record TunSettings(
     string FakeIpRange = "198.18.0.1/16",
     bool AutoRoute = true,
     bool IPv6 = false,
-    string? TunDnsMode = null);
+    string? TunDnsMode = null,
+    bool DirectDnsForDirectRules = true);
 
 public sealed record UserRule(
     string Type,

@@ -45,14 +45,23 @@ public static class XrayConfigAdapter
         RequireCanonicalKeys(stream, "sockopt");
         var sockopt = stream["sockopt"] as JsonObject ?? new JsonObject();
         stream["sockopt"] = sockopt;
-        RequireCanonicalKeys(sockopt, "dialerProxy", "domainStrategy");
+        RequireCanonicalKeys(sockopt, "dialerProxy", "domainStrategy", "interface");
         if (sockopt["dialerProxy"] is not null)
         {
             report.Skipped.Add("Main outbound already has streamSettings.sockopt.dialerProxy; adaptation refused.");
             throw new InvalidOperationException(report.Skipped[0]);
         }
-        sockopt["dialerProxy"] = "v2fl-protect";
-        sockopt["domainStrategy"] = "AsIs";
+        var directInterface = string.IsNullOrWhiteSpace(options.DirectInterface) ? null : options.DirectInterface.Trim();
+        if (directInterface is not null)
+        {
+            sockopt["interface"] = directInterface;
+            sockopt["domainStrategy"] = "AsIs";
+        }
+        else
+        {
+            sockopt["dialerProxy"] = "v2fl-protect";
+            sockopt["domainStrategy"] = "AsIs";
+        }
 
         foreach (var keyName in new[] { "env", "api", "metrics", "stats", "reverse" })
         {
@@ -66,9 +75,12 @@ public static class XrayConfigAdapter
 
         // Secondary outbounds and observatory are kept for client-side
         // balancing. Product assumption: balancers never select a DIRECT
-        // outbound, so the bridge/protect path stays the only egress for
-        // proxied traffic.
-        outbounds.Add(CreateProtectOutbound(options));
+        // outbound, so the bridge/protect or bound-interface path stays the
+        // only egress for proxied traffic.
+        if (directInterface is null)
+        {
+            outbounds.Add(CreateProtectOutbound(options));
+        }
         RemoveKeyVariants(config, "routing");
         config["routing"] = new JsonObject
         {
@@ -82,9 +94,16 @@ public static class XrayConfigAdapter
 
         var sourceHash = string.IsNullOrWhiteSpace(options.SourceHash) ? JsonSupport.Hash(source) : options.SourceHash;
         var key = Convert.ToBase64String(options.ProtectKey);
-        var plan = new BridgePlan(options.BridgePort, options.BridgeUser, options.BridgePass, options.ProtectPort, key, mainTag, mainProtocol, sourceHash);
+        var plan = new BridgePlan(options.BridgePort, options.BridgeUser, options.BridgePass, options.ProtectPort, key, mainTag, mainProtocol, sourceHash, directInterface);
         report.Converted.Add("Created authenticated SOCKS bridge inbound.");
-        report.Converted.Add("Added Shadowsocks 2022 protect outbound and dialerProxy.");
+        if (directInterface is not null)
+        {
+            report.Converted.Add($"Configured direct Xray egress via interface '{directInterface}'.");
+        }
+        else
+        {
+            report.Converted.Add("Added authenticated SOCKS5 protect outbound and dialerProxy.");
+        }
         return new(config, plan, report) { OutboundProtocols = protocols };
     }
 
@@ -158,15 +177,18 @@ public static class XrayConfigAdapter
     private static JsonObject CreateProtectOutbound(AdapterOptions options) => new()
     {
         ["tag"] = "v2fl-protect",
-        ["protocol"] = "shadowsocks",
+        ["protocol"] = "socks",
         ["settings"] = new JsonObject
         {
             ["servers"] = new JsonArray(new JsonObject
             {
                 ["address"] = "127.0.0.1",
                 ["port"] = options.ProtectPort,
-                ["method"] = "2022-blake3-aes-128-gcm",
-                ["password"] = Convert.ToBase64String(options.ProtectKey)
+                ["users"] = new JsonArray(new JsonObject
+                {
+                    ["user"] = "v2fl",
+                    ["pass"] = Convert.ToBase64String(options.ProtectKey)
+                })
             })
         }
     };

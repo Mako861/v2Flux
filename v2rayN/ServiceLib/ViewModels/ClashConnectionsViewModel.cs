@@ -24,6 +24,13 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
             await ClashConnectionClose(true);
         });
 
+        // v2Flux: close every connection of the selected process (Monitoring → Connections).
+        var canCloseProcess = this.WhenAnyValue(
+            x => x.SelectedSource,
+            selected => selected is not null
+                && (selected.ProcessPath.IsNotEmpty() || selected.Process.IsNotEmpty()));
+        ConnectionCloseProcessCmd = ReactiveCommand.CreateFromTask(ClashConnectionCloseProcess, canCloseProcess);
+
         this.WhenAnyValue(x => x.HostFilter)
             .Throttle(TimeSpan.FromMilliseconds(250))
             .ObserveOn(RxSchedulers.MainThreadScheduler)
@@ -51,6 +58,7 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
 
     public ReactiveCommand<RxVoid, RxVoid> ConnectionCloseCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> ConnectionCloseAllCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ConnectionCloseProcessCmd { get; }
 
     /// <summary>Global filter: matches host, rule/chain and process path.</summary>
     [Reactive] public partial string HostFilter { get; set; }
@@ -260,6 +268,37 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
         }
 
         NoticeManager.Instance.Enqueue(ResUI.OperationSuccess);
+        await GetClashConnections();
+    }
+
+    public async Task ClashConnectionCloseProcess()
+    {
+        var selected = SelectedSource;
+        if (selected is null)
+        {
+            return;
+        }
+        var label = selected.Process.IsNotEmpty() ? selected.Process : selected.ProcessPath;
+        var ids = ConnectionProcessMatcher.SelectIds(_lastConnections, selected.Process, selected.ProcessPath);
+        if (ids.Count == 0)
+        {
+            NoticeManager.Instance.Enqueue($"У процесса {label} нет активных соединений.");
+            return;
+        }
+
+        var failed = 0;
+        foreach (var id in ids)
+        {
+            var ret = await ClashApiManager.Instance.CloseConnection(id);
+            if (!ret.Success)
+            {
+                failed++;
+            }
+        }
+
+        NoticeManager.Instance.Enqueue(failed == 0
+            ? $"Закрыто соединений процесса {label}: {ids.Count}."
+            : $"Процесс {label}: закрыто {ids.Count - failed} из {ids.Count}, остальные Mihomo не закрыл.");
         await GetClashConnections();
     }
 

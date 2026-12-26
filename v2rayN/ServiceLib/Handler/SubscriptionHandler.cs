@@ -109,6 +109,16 @@ public class SubscriptionHandler
                 if (await ProcessDownloadResult(item, result, hashCode, cancellationToken))
                 {
                     successCount++;
+                    var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    await SubscriptionSnapshot.RecordAttemptAsync(item, now);
+                    item.UpdateTime = now;
+                    if (processor.ParsedMetadata is { } meta)
+                    {
+                        _config.V2FluxItem ??= new();
+                        _config.V2FluxItem.SubMetadata ??= [];
+                        _config.V2FluxItem.SubMetadata[item.Id] = meta;
+                        await ConfigTextHandler.SaveConfig();
+                    }
                     ManagedSubscriptionDownload.NotifyAdaptation(processor.RequiresAdaptation, true,
                         NoticeManager.Instance.SendMessageAndEnqueue);
                 }
@@ -222,6 +232,7 @@ public class SubscriptionHandler
     {
         private readonly DownloadService _download;
         public bool RequiresAdaptation { get; private set; }
+        public SubHeaderMetadata? ParsedMetadata { get; private set; }
         private readonly SubscriptionHandler _handler;
         private readonly SubItem _item;
 
@@ -235,7 +246,16 @@ public class SubscriptionHandler
         private async Task<string> DownloadSubscriptionContent(string url, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            return await _download.TryDownloadString(url, token) ?? string.Empty;
+            var content = await _download.TryDownloadString(url, token) ?? string.Empty;
+            if (_download.LastResponseHeaders is { Count: > 0 } headers)
+            {
+                var meta = SubscriptionHeaderParser.Parse(headers);
+                if (SubscriptionHeaderParser.HasAnyData(meta))
+                {
+                    ParsedMetadata = meta;
+                }
+            }
+            return content;
         }
 
         public async Task<string> DownloadAllSubscriptions(CancellationToken cancellationToken)

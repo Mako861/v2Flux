@@ -1,0 +1,96 @@
+using Avalonia.Controls;
+using ServiceLib.ViewModels;
+
+namespace v2rayN.Desktop.Views.V2Flux;
+
+public partial class V2FluxServerActionsWindow : Window
+{
+    private readonly ProfileItemModel? _profile;
+    private readonly ProfilesViewModel? _vm;
+
+    // Avalonia XAML loader requires a public parameterless constructor.
+    public V2FluxServerActionsWindow()
+    {
+        InitializeComponent();
+        btnClose.Click += (_, _) => Close();
+    }
+
+    public V2FluxServerActionsWindow(ProfileItemModel profile, ProfilesViewModel vm)
+    {
+        _profile = profile;
+        _vm = vm;
+        InitializeComponent();
+
+        var subLabel = string.IsNullOrWhiteSpace(profile.SubRemarks) ? "Профиль" : profile.SubRemarks;
+        txtKicker.Text = $"УПРАВЛЕНИЕ ПРОФИЛЕМ · {subLabel.ToUpperInvariant()}";
+        txtTitle.Text = profile.Remarks ?? profile.Address ?? "Профиль";
+
+        var metaParts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(profile.Address))
+        {
+            metaParts.Add(profile.Port > 0 ? $"{profile.Address}:{profile.Port}" : profile.Address);
+        }
+        if (profile.ConfigType != EConfigType.Custom)
+        {
+            metaParts.Add(profile.ConfigType.ToString());
+        }
+        txtMeta.Text = string.Join(" · ", metaParts);
+        txtPingSub.Text = string.IsNullOrWhiteSpace(profile.DelayVal)
+            ? "Проверить задержку"
+            : $"Текущий пинг: {profile.DelayVal}";
+
+        btnActivate.Click += async (_, _) =>
+        {
+            SelectTarget();
+            Close();
+            if (_vm is not null && _profile is not null)
+            {
+                await _vm.SetDefaultServer(_profile.IndexId);
+            }
+        };
+
+        btnRealPing.Click += (_, _) => RunSpeedtestAndClose(ESpeedActionType.Realping);
+        btnTcping.Click += (_, _) => RunSpeedtestAndClose(ESpeedActionType.Tcping);
+        btnSpeedtest.Click += (_, _) => RunSpeedtestAndClose(ESpeedActionType.Speedtest);
+        btnUdpTest.Click += (_, _) => RunSpeedtestAndClose(ESpeedActionType.UdpTest);
+        btnEdit.Click += (_, _) => RunAndClose(_vm?.EditServerCmd);
+        btnClone.Click += (_, _) => RunAndClose(_vm?.CopyServerCmd);
+        btnShareQr.Click += (_, _) => RunAndClose(_vm?.ShareServerCmd);
+        btnCopyUrl.Click += (_, _) => RunAndClose(_vm?.Export2ShareUrlCmd);
+        btnExportConfig.Click += (_, _) => RunAndClose(_vm?.Export2ClientConfigCmd);
+        btnMoveUp.Click += (_, _) => RunAndClose(_vm?.MoveUpCmd);
+        btnMoveDown.Click += (_, _) => RunAndClose(_vm?.MoveDownCmd);
+        btnDelete.Click += (_, _) => RunAndClose(_vm?.RemoveServerCmd);
+        btnClose.Click += (_, _) => Close();
+    }
+
+    private void SelectTarget()
+    {
+        if (_vm is null || _profile is null)
+        {
+            return;
+        }
+        _vm.SelectedProfile = _profile;
+        _vm.SelectedProfiles = [_profile];
+    }
+
+    private void RunSpeedtestAndClose(ESpeedActionType actionType)
+    {
+        SelectTarget();
+        Close();
+        if (_vm is not null)
+        {
+            _ = _vm.ServerSpeedtest(actionType);
+        }
+    }
+
+    private void RunAndClose(ReactiveCommand<RxVoid, RxVoid>? command)
+    {
+        SelectTarget();
+        Close();
+        if (command is not null)
+        {
+            _ = command.Execute().Subscribe(_ => { });
+        }
+    }
+}

@@ -5,12 +5,284 @@ using ServiceLib.V2Flux;
 namespace v2rayN.Desktop.Common;
 
 /// <summary>
-/// Muted dark violet / antique gold / porcelain palette for v2Flux.
-/// The custom variant inherits Semi dark resources for tokens not overridden here.
+/// Semantic color palettes for all 6 v2Flux themes (matching the approved HTML/CSS prototype).
+/// Each custom variant inherits Semi Dark or Semi Light base resources for tokens not overridden here,
+/// and exports V2Flux* DynamicResource brushes for reusable styles in Assets/V2FluxStyles.axaml.
 /// </summary>
 public static class V2FluxTheme
 {
-    private static readonly ThemeVariant Variant = new(nameof(ETheme.V2Flux), ThemeVariant.Dark);
+    public sealed record V2FluxPalette(
+        string Name,
+        bool IsLight,
+        string Bg,
+        string Panel,
+        string Panel2,
+        string Panel3,
+        string InputBg,
+        string SurfaceSubtle,
+        string SurfaceHover,
+        string Border,
+        string BorderStrong,
+        string Text,
+        string TextStrong,
+        string Muted,
+        string Dim,
+        string Accent,
+        string AccentStrong,
+        string AccentSoft,
+        string AccentBorder,
+        string Amber,
+        string Success,
+        string Warning,
+        string Danger,
+        string DangerBg,
+        string Info,
+        string HeroStart,
+        string HeroEnd,
+        string OrbInner,
+        string OrbOuter,
+        string OrbOnInner,
+        string OrbOnOuter,
+        string SuccessSoft,
+        string WarningSoft,
+        string NavBg);
+
+    private static readonly Dictionary<string, V2FluxPalette> Palettes = new(StringComparer.Ordinal)
+    {
+        [nameof(ETheme.V2Flux)] = new(
+            Name: nameof(ETheme.V2Flux),
+            IsLight: false,
+            Bg: "#130F1E",
+            Panel: "#1D172B",
+            Panel2: "#241D35",
+            Panel3: "#2D2442",
+            InputBg: "#161122",
+            SurfaceSubtle: "#09FFFFFF",
+            SurfaceHover: "#13FFFFFF",
+            Border: "#322A44",
+            BorderStrong: "#4A3C5D",
+            Text: "#DCD5E8",
+            TextStrong: "#ECE6F4",
+            Muted: "#BEB5CD",
+            Dim: "#A197B3",
+            Accent: "#CDB5F5",
+            AccentStrong: "#A782EE",
+            AccentSoft: "#2D2542",
+            AccentBorder: "#554873",
+            Amber: "#ECC47C",
+            Success: "#82D4AE",
+            Warning: "#E8C074",
+            Danger: "#EB96A0",
+            DangerBg: "#3A2532",
+            Info: "#8FA3D6",
+            HeroStart: "#221B34",
+            HeroEnd: "#161122",
+            OrbInner: "#2C2342",
+            OrbOuter: "#1C162B",
+            OrbOnInner: "#342654",
+            OrbOnOuter: "#201834",
+            SuccessSoft: "#1F82D4AE",
+            WarningSoft: "#21E8C074",
+            NavBg: "#E01C162A"),
+
+        [nameof(ETheme.V2FluxLight)] = new(
+            Name: nameof(ETheme.V2FluxLight),
+            IsLight: true,
+            Bg: "#F3EFF8",
+            Panel: "#FFFFFF",
+            Panel2: "#F7F4FC",
+            Panel3: "#EEE8F7",
+            InputBg: "#FFFFFF",
+            SurfaceSubtle: "#092E1A54",
+            SurfaceHover: "#132E1A54",
+            Border: "#DFD8EA",
+            BorderStrong: "#C5BAD6",
+            Text: "#1C152B",
+            TextStrong: "#120B20",
+            Muted: "#4B3F63",
+            Dim: "#6E6185",
+            Accent: "#6D3FD1",
+            AccentStrong: "#5B2FC2",
+            AccentSoft: "#EFEAF9",
+            AccentBorder: "#C9B9EA",
+            Amber: "#B4690E",
+            Success: "#0D8A5A",
+            Warning: "#B45309",
+            Danger: "#C81E3F",
+            DangerBg: "#FAE8EC",
+            Info: "#3B5CCC",
+            HeroStart: "#FFFFFF",
+            HeroEnd: "#F7F3FC",
+            OrbInner: "#FFFFFF",
+            OrbOuter: "#ECE6F4",
+            OrbOnInner: "#FFFFFF",
+            OrbOnOuter: "#EFE7FB",
+            SuccessSoft: "#1C0D8A5A",
+            WarningSoft: "#1CB45309",
+            NavBg: "#E0FFFFFF"),
+
+        [nameof(ETheme.SimpleGrayDark)] = new(
+            Name: nameof(ETheme.SimpleGrayDark),
+            IsLight: false,
+            Bg: "#18181B",
+            Panel: "#222226",
+            Panel2: "#2A2A2F",
+            Panel3: "#333339",
+            InputBg: "#1A1A1E",
+            SurfaceSubtle: "#0CFFFFFF",
+            SurfaceHover: "#16FFFFFF",
+            Border: "#38383E",
+            BorderStrong: "#4B4B52",
+            Text: "#D8D8DE",
+            TextStrong: "#E8E8EC",
+            Muted: "#B0B0B8",
+            Dim: "#8F8F99",
+            Accent: "#0A84FF",
+            AccentStrong: "#0070E0",
+            AccentSoft: "#1F3147",
+            AccentBorder: "#25578D",
+            Amber: "#FF9F0A",
+            Success: "#30D158",
+            Warning: "#FF9F0A",
+            Danger: "#FF453A",
+            DangerBg: "#402627",
+            Info: "#64D2FF",
+            HeroStart: "#222226",
+            HeroEnd: "#222226",
+            OrbInner: "#2A2A2F",
+            OrbOuter: "#222226",
+            OrbOnInner: "#242D27",
+            OrbOnOuter: "#1D241F",
+            SuccessSoft: "#2230D158",
+            WarningSoft: "#22FF9F0A",
+            NavBg: "#EB222226"),
+
+        [nameof(ETheme.SimpleGrayLight)] = new(
+            Name: nameof(ETheme.SimpleGrayLight),
+            IsLight: true,
+            Bg: "#F2F2F7",
+            Panel: "#FFFFFF",
+            Panel2: "#F7F7FA",
+            Panel3: "#EDEDF2",
+            InputBg: "#FFFFFF",
+            SurfaceSubtle: "#09000000",
+            SurfaceHover: "#11000000",
+            Border: "#DCDCE0",
+            BorderStrong: "#C7C7CC",
+            Text: "#1C1C1E",
+            TextStrong: "#111113",
+            Muted: "#48484A",
+            Dim: "#6E6E73",
+            Accent: "#007AFF",
+            AccentStrong: "#0062CC",
+            AccentSoft: "#E3F0FF",
+            AccentBorder: "#ADD2FF",
+            Amber: "#D97706",
+            Success: "#28A745",
+            Warning: "#D97706",
+            Danger: "#DC2626",
+            DangerBg: "#FCE9E9",
+            Info: "#0284C7",
+            HeroStart: "#FFFFFF",
+            HeroEnd: "#FAFAFC",
+            OrbInner: "#F7F7FA",
+            OrbOuter: "#ECECF0",
+            OrbOnInner: "#F2FBF5",
+            OrbOnOuter: "#E3F5E8",
+            SuccessSoft: "#1C28A745",
+            WarningSoft: "#1CD97706",
+            NavBg: "#EBFFFFFF"),
+
+        [nameof(ETheme.Midnight)] = new(
+            Name: nameof(ETheme.Midnight),
+            IsLight: false,
+            Bg: "#070D19",
+            Panel: "#10192B",
+            Panel2: "#16223A",
+            Panel3: "#1D2D4B",
+            InputBg: "#091120",
+            SurfaceSubtle: "#09FFFFFF",
+            SurfaceHover: "#13FFFFFF",
+            Border: "#22324F",
+            BorderStrong: "#2E4265",
+            Text: "#DCD5E8",
+            TextStrong: "#ECE6F4",
+            Muted: "#BEB5CD",
+            Dim: "#A197B3",
+            Accent: "#7DD3FC",
+            AccentStrong: "#38BDF8",
+            AccentSoft: "#18324C",
+            AccentBorder: "#346282",
+            Amber: "#FBBF24",
+            Success: "#82D4AE",
+            Warning: "#FBBF24",
+            Danger: "#EB96A0",
+            DangerBg: "#322434",
+            Info: "#7DD3FC",
+            HeroStart: "#132138",
+            HeroEnd: "#09101D",
+            OrbInner: "#1D2D49",
+            OrbOuter: "#0E1829",
+            OrbOnInner: "#1B3656",
+            OrbOnOuter: "#0F1C32",
+            SuccessSoft: "#1F82D4AE",
+            WarningSoft: "#21FBBF24",
+            NavBg: "#DB10192B"),
+
+        [nameof(ETheme.Graphite)] = new(
+            Name: nameof(ETheme.Graphite),
+            IsLight: false,
+            Bg: "#101114",
+            Panel: "#191B20",
+            Panel2: "#21242B",
+            Panel3: "#2A2E36",
+            InputBg: "#121418",
+            SurfaceSubtle: "#09FFFFFF",
+            SurfaceHover: "#13FFFFFF",
+            Border: "#2C3039",
+            BorderStrong: "#393F4B",
+            Text: "#EEF1F5",
+            TextStrong: "#F5F7FA",
+            Muted: "#C2C8D3",
+            Dim: "#949CAB",
+            Accent: "#6EE7B7",
+            AccentStrong: "#34D399",
+            AccentSoft: "#243834",
+            AccentBorder: "#366458",
+            Amber: "#F3C879",
+            Success: "#82D4AE",
+            Warning: "#F3C879",
+            Danger: "#EB96A0",
+            DangerBg: "#382529",
+            Info: "#93C5FD",
+            HeroStart: "#1F2228",
+            HeroEnd: "#17191E",
+            OrbInner: "#2A2E36",
+            OrbOuter: "#181A1F",
+            OrbOnInner: "#1F332C",
+            OrbOnOuter: "#181C1F",
+            SuccessSoft: "#1F82D4AE",
+            WarningSoft: "#21F3C879",
+            NavBg: "#E0191B20")
+    };
+
+    private static readonly Dictionary<string, ThemeVariant> Variants = new(StringComparer.Ordinal);
+
+    public static IReadOnlyList<string> CustomThemeNames { get; } =
+    [
+        nameof(ETheme.V2Flux),
+        nameof(ETheme.V2FluxLight),
+        nameof(ETheme.SimpleGrayDark),
+        nameof(ETheme.SimpleGrayLight),
+        nameof(ETheme.Midnight),
+        nameof(ETheme.Graphite)
+    ];
+
+    public static bool IsCustomTheme(string? theme)
+    {
+        var normalized = ThemeMigration.Normalize(theme);
+        return normalized is not null && Palettes.ContainsKey(normalized);
+    }
 
     public static bool IsSelected(string? theme)
         => string.Equals(ThemeMigration.Normalize(theme), nameof(ETheme.V2Flux), StringComparison.Ordinal);
@@ -24,15 +296,20 @@ public static class V2FluxTheme
         }
 
         // Config load already normalizes stored themes; this keeps an unknown or
-        // stale runtime value on the custom variant instead of the system default.
+        // stale runtime value on the default custom variant instead of system default.
         var normalized = ThemeMigration.Normalize(theme);
-        if (IsSelected(normalized))
+        if (normalized is not null && Palettes.TryGetValue(normalized, out var palette))
         {
-            if (!app.Resources.ThemeDictionaries.ContainsKey(Variant))
+            if (!Variants.TryGetValue(normalized, out var variant))
             {
-                app.Resources.ThemeDictionaries[Variant] = BuildPalette();
+                variant = new ThemeVariant(normalized, palette.IsLight ? ThemeVariant.Light : ThemeVariant.Dark);
+                Variants[normalized] = variant;
             }
-            app.RequestedThemeVariant = Variant;
+            if (!app.Resources.ThemeDictionaries.ContainsKey(variant))
+            {
+                app.Resources.ThemeDictionaries[variant] = BuildPalette(palette);
+            }
+            app.RequestedThemeVariant = variant;
             return;
         }
 
@@ -48,107 +325,170 @@ public static class V2FluxTheme
         };
     }
 
-    private static ResourceDictionary BuildPalette()
+    public static ResourceDictionary BuildPalette(V2FluxPalette p)
     {
         var d = new ResourceDictionary();
         void Brush(string key, string hex) => d[key] = new SolidColorBrush(Color.Parse(hex));
 
-        // Violet primary, deliberately muted, not neon.
-        Brush("SemiColorPrimary", "#7A63B5");
-        Brush("SemiColorPrimaryPointerover", "#6E58A8");
-        Brush("SemiColorPrimaryActive", "#5A478C");
-        Brush("SemiColorPrimaryDisabled", "#4A3E5E");
-        Brush("SemiColorPrimaryLight", "#2B233A");
-        Brush("SemiColorPrimaryLightPointerover", "#342A45");
-        Brush("SemiColorPrimaryLightActive", "#3D3050");
+        // Semantic v2Flux DynamicResource tokens (used by Assets/V2FluxStyles.axaml & views).
+        Brush("V2FluxBgBrush", p.Bg);
+        Brush("V2FluxPanelBrush", p.Panel);
+        Brush("V2FluxPanel2Brush", p.Panel2);
+        Brush("V2FluxPanel3Brush", p.Panel3);
+        Brush("V2FluxInputBgBrush", p.InputBg);
+        Brush("V2FluxSurfaceSubtleBrush", p.SurfaceSubtle);
+        Brush("V2FluxSurfaceHoverBrush", p.SurfaceHover);
+        Brush("V2FluxBorderBrush", p.Border);
+        Brush("V2FluxBorderStrongBrush", p.BorderStrong);
+        Brush("V2FluxTextBrush", p.Text);
+        Brush("V2FluxTextStrongBrush", p.TextStrong);
+        Brush("V2FluxMutedBrush", p.Muted);
+        Brush("V2FluxDimBrush", p.Dim);
+        Brush("V2FluxAccentBrush", p.Accent);
+        Brush("V2FluxAccentStrongBrush", p.AccentStrong);
+        Brush("V2FluxAccentSoftBrush", p.AccentSoft);
+        Brush("V2FluxAccentBorderBrush", p.AccentBorder);
+        Brush("V2FluxAmberBrush", p.Amber);
+        Brush("V2FluxSuccessBrush", p.Success);
+        Brush("V2FluxWarningBrush", p.Warning);
+        Brush("V2FluxDangerBrush", p.Danger);
+        Brush("V2FluxDangerBgBrush", p.DangerBg);
+        Brush("V2FluxSuccessSoftBrush", p.SuccessSoft);
+        Brush("V2FluxWarningSoftBrush", p.WarningSoft);
+        Brush("V2FluxNavBgBrush", p.NavBg);
 
-        // Antique gold secondary.
-        Brush("SemiColorSecondary", "#C9A65B");
-        Brush("SemiColorSecondaryPointerover", "#D4B064");
-        Brush("SemiColorSecondaryActive", "#B08F4A");
-        Brush("SemiColorSecondaryDisabled", "#4D4330");
-        Brush("SemiColorSecondaryLight", "#2E2833");
-        Brush("SemiColorSecondaryLightPointerover", "#38313A");
-        Brush("SemiColorSecondaryLightActive", "#413840");
+        d["V2FluxHeroBgBrush"] = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+            GradientStops =
+            [
+                new GradientStop(Color.Parse(p.HeroStart), 0.0),
+                new GradientStop(Color.Parse(p.HeroEnd), 1.0),
+            ]
+        };
 
-        // Dusty rose tertiary.
-        Brush("SemiColorTertiary", "#C97F9A");
-        Brush("SemiColorTertiaryPointerover", "#D995B0");
-        Brush("SemiColorTertiaryActive", "#B8708A");
-        Brush("SemiColorTertiaryLight", "#33242C");
-        Brush("SemiColorTertiaryLightPointerover", "#3D2A34");
-        Brush("SemiColorTertiaryLightActive", "#472F3B");
+        d["V2FluxOrbBgBrush"] = new RadialGradientBrush
+        {
+            Center = new RelativePoint(0.5, 0.28, RelativeUnit.Relative),
+            GradientOrigin = new RelativePoint(0.5, 0.28, RelativeUnit.Relative),
+            RadiusX = new RelativeScalar(0.72, RelativeUnit.Relative),
+            RadiusY = new RelativeScalar(0.72, RelativeUnit.Relative),
+            GradientStops =
+            [
+                new GradientStop(Color.Parse(p.OrbInner), 0.0),
+                new GradientStop(Color.Parse(p.OrbOuter), 1.0),
+            ]
+        };
 
-        // Deep plum surfaces.
-        Brush("SemiColorBackground0", "#17141F");
-        Brush("SemiColorBackground1", "#1D1927");
-        Brush("SemiColorBackground2", "#252030");
-        Brush("SemiColorBackground3", "#2E283A");
-        Brush("SemiColorBackground4", "#3A3348");
-        Brush("SemiColorFill0", "#1E1A28");
-        Brush("SemiColorFill1", "#282232");
-        Brush("SemiColorFill2", "#332C40");
-        Brush("SemiColorWindow", "#17141F");
-        Brush("SemiColorWindowText", "#F5F1FA");
-        Brush("SemiColorButtonFace", "#2A2434");
-        Brush("SemiColorButtonText", "#F5F1FA");
-        Brush("SemiColorNavBackground", "#1C1825");
-        Brush("SemiColorOverlayBackground", "#17141F");
+        d["V2FluxOrbOnBgBrush"] = new RadialGradientBrush
+        {
+            Center = new RelativePoint(0.5, 0.26, RelativeUnit.Relative),
+            GradientOrigin = new RelativePoint(0.5, 0.26, RelativeUnit.Relative),
+            RadiusX = new RelativeScalar(0.72, RelativeUnit.Relative),
+            RadiusY = new RelativeScalar(0.72, RelativeUnit.Relative),
+            GradientStops =
+            [
+                new GradientStop(Color.Parse(p.OrbOnInner), 0.0),
+                new GradientStop(Color.Parse(p.OrbOnOuter), 1.0),
+            ]
+        };
 
-        // Warm porcelain text on dark.
-        Brush("SemiColorText0", "#F5F1FA");
-        Brush("SemiColorText1", "#D9D1E4");
-        Brush("SemiColorText2", "#B7ACC8");
-        Brush("SemiColorText3", "#8F849F");
-        Brush("SemiColorGrayText", "#A79CB8");
-        Brush("SemiColorBorder", "#3B3448");
-        Brush("SemiColorFocusBorder", "#B9A5E6");
-        Brush("SemiColorDisabledBackground", "#241F2E");
-        Brush("SemiColorDisabledBorder", "#352E42");
-        Brush("SemiColorDisabledFill", "#282232");
-        Brush("SemiColorDisabledText", "#8F849F");
-        Brush("SemiColorBlack", "#0F0D14");
-        Brush("SemiColorWhite", "#F5F1FA");
+        // Semi.Avalonia primary / secondary / tertiary tokens.
+        Brush("SemiColorPrimary", p.AccentStrong);
+        Brush("SemiColorPrimaryPointerover", p.Accent);
+        Brush("SemiColorPrimaryActive", p.AccentStrong);
+        Brush("SemiColorPrimaryDisabled", p.Border);
+        Brush("SemiColorPrimaryLight", p.AccentSoft);
+        Brush("SemiColorPrimaryLightPointerover", p.Panel3);
+        Brush("SemiColorPrimaryLightActive", p.AccentBorder);
 
-        Brush("SemiColorDanger", "#D8788E");
-        Brush("SemiColorDangerPointerover", "#E08A9E");
-        Brush("SemiColorDangerActive", "#C56A7E");
-        Brush("SemiColorDangerLight", "#38232A");
-        Brush("SemiColorDangerLightPointerover", "#432A33");
-        Brush("SemiColorDangerLightActive", "#4D303A");
+        Brush("SemiColorSecondary", p.Amber);
+        Brush("SemiColorSecondaryPointerover", p.Amber);
+        Brush("SemiColorSecondaryActive", p.Warning);
+        Brush("SemiColorSecondaryDisabled", p.Border);
+        Brush("SemiColorSecondaryLight", p.Panel2);
+        Brush("SemiColorSecondaryLightPointerover", p.Panel3);
+        Brush("SemiColorSecondaryLightActive", p.BorderStrong);
 
-        Brush("SemiColorSuccess", "#7FB79A");
-        Brush("SemiColorSuccessPointerover", "#8FC5A8");
-        Brush("SemiColorSuccessActive", "#6FA68B");
-        Brush("SemiColorSuccessLight", "#20312A");
-        Brush("SemiColorSuccessLightPointerover", "#283C33");
-        Brush("SemiColorSuccessLightActive", "#30473C");
+        Brush("SemiColorTertiary", p.Accent);
+        Brush("SemiColorTertiaryPointerover", p.AccentStrong);
+        Brush("SemiColorTertiaryActive", p.Accent);
+        Brush("SemiColorTertiaryLight", p.Panel2);
+        Brush("SemiColorTertiaryLightPointerover", p.Panel3);
+        Brush("SemiColorTertiaryLightActive", p.BorderStrong);
 
-        Brush("SemiColorWarning", "#C9A65B");
-        Brush("SemiColorWarningPointerover", "#D4B064");
-        Brush("SemiColorWarningLight", "#2E2833");
-        Brush("SemiColorWarningLightPointerover", "#38313A");
-        Brush("SemiColorWarningLightActive", "#413840");
+        // Surfaces.
+        Brush("SemiColorBackground0", p.Bg);
+        Brush("SemiColorBackground1", p.Panel);
+        Brush("SemiColorBackground2", p.Panel2);
+        Brush("SemiColorBackground3", p.Panel3);
+        Brush("SemiColorBackground4", p.BorderStrong);
+        Brush("SemiColorFill0", p.Panel);
+        Brush("SemiColorFill1", p.Panel2);
+        Brush("SemiColorFill2", p.Panel3);
+        Brush("SemiColorWindow", p.Bg);
+        Brush("SemiColorWindowText", p.TextStrong);
+        Brush("SemiColorButtonFace", p.Panel2);
+        Brush("SemiColorButtonText", p.TextStrong);
+        Brush("SemiColorNavBackground", p.Panel);
+        Brush("SemiColorOverlayBackground", p.Bg);
 
-        Brush("SemiColorInformation", "#8FA3D6");
-        Brush("SemiColorInformationPointerover", "#A0B3E0");
-        Brush("SemiColorInformationActive", "#7A8FC4");
-        Brush("SemiColorInformationLight", "#222838");
-        Brush("SemiColorInformationLightPointerover", "#2B3245");
-        Brush("SemiColorInformationLightActive", "#343D52");
+        // Text & borders.
+        Brush("SemiColorText0", p.TextStrong);
+        Brush("SemiColorText1", p.Text);
+        Brush("SemiColorText2", p.Muted);
+        Brush("SemiColorText3", p.Dim);
+        Brush("SemiColorGrayText", p.Dim);
+        Brush("SemiColorBorder", p.Border);
+        Brush("SemiColorFocusBorder", p.Accent);
+        Brush("SemiColorDisabledBackground", p.Panel2);
+        Brush("SemiColorDisabledBorder", p.Border);
+        Brush("SemiColorDisabledFill", p.Panel2);
+        Brush("SemiColorDisabledText", p.Dim);
+        Brush("SemiColorBlack", p.IsLight ? "#111113" : "#0F0D14");
+        Brush("SemiColorWhite", p.IsLight ? "#FFFFFF" : p.TextStrong);
 
-        Brush("SemiColorLink", "#B9A5E6");
-        Brush("SemiColorLinkPointerover", "#CBB9F2");
-        Brush("SemiColorLinkActive", "#A78BDB");
-        Brush("SemiColorLinkVisited", "#C3A6D8");
-        Brush("SemiColorHighlight", "#7A63B5");
-        Brush("SemiColorHighlightBackground", "#2B233A");
-        Brush("SemiColorHighlightText", "#F5F1FA");
-        Brush("SemiColorHotlight", "#B9A5E6");
+        // Semantic status colors.
+        Brush("SemiColorDanger", p.Danger);
+        Brush("SemiColorDangerPointerover", p.Danger);
+        Brush("SemiColorDangerActive", p.Danger);
+        Brush("SemiColorDangerLight", p.DangerBg);
+        Brush("SemiColorDangerLightPointerover", p.DangerBg);
+        Brush("SemiColorDangerLightActive", p.DangerBg);
 
-        // Semi DataGrid's Dark dictionary resolves its SemiColor aliases with
-        // StaticResource, before this variant's palette is applied. Override the
-        // actual DataGrid keys so its DynamicResource lookups follow this variant.
+        Brush("SemiColorSuccess", p.Success);
+        Brush("SemiColorSuccessPointerover", p.Success);
+        Brush("SemiColorSuccessActive", p.Success);
+        Brush("SemiColorSuccessLight", p.Panel2);
+        Brush("SemiColorSuccessLightPointerover", p.Panel3);
+        Brush("SemiColorSuccessLightActive", p.BorderStrong);
+
+        Brush("SemiColorWarning", p.Warning);
+        Brush("SemiColorWarningPointerover", p.Amber);
+        Brush("SemiColorWarningLight", p.Panel2);
+        Brush("SemiColorWarningLightPointerover", p.Panel3);
+        Brush("SemiColorWarningLightActive", p.BorderStrong);
+
+        Brush("SemiColorInformation", p.Info);
+        Brush("SemiColorInformationPointerover", p.Info);
+        Brush("SemiColorInformationActive", p.Info);
+        Brush("SemiColorInformationLight", p.Panel2);
+        Brush("SemiColorInformationLightPointerover", p.Panel3);
+        Brush("SemiColorInformationLightActive", p.BorderStrong);
+
+        Brush("SemiColorLink", p.Accent);
+        Brush("SemiColorLinkPointerover", p.AccentStrong);
+        Brush("SemiColorLinkActive", p.Accent);
+        Brush("SemiColorLinkVisited", p.AccentStrong);
+        Brush("SemiColorHighlight", p.AccentStrong);
+        Brush("SemiColorHighlightBackground", p.AccentSoft);
+        Brush("SemiColorHighlightText", p.TextStrong);
+        Brush("SemiColorHotlight", p.Accent);
+
+        // Semi DataGrid resolves its SemiColor aliases with StaticResource before this
+        // variant's palette is applied. Override the actual DataGrid keys so its
+        // DynamicResource lookups follow the active v2Flux theme.
         d["DataGridLineBrush"] = d["SemiColorBorder"];
         d["DataGridBackground"] = d["SemiColorBackground1"];
         d["DataGridCellFocusBorderBrush"] = d["SemiColorFocusBorder"];

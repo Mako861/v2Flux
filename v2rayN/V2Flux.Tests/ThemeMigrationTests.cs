@@ -29,6 +29,25 @@ public class ThemeMigrationTests
     }
 
     [Test]
+    public async Task NormalizePreservesAllSixV2FluxThemes()
+    {
+        string[] custom =
+        [
+            nameof(ETheme.V2Flux),
+            nameof(ETheme.V2FluxLight),
+            nameof(ETheme.SimpleGrayDark),
+            nameof(ETheme.SimpleGrayLight),
+            nameof(ETheme.Midnight),
+            nameof(ETheme.Graphite)
+        ];
+        foreach (var name in custom)
+        {
+            await Assert.That(ThemeMigration.Normalize(name)).IsEqualTo(name);
+            await Assert.That(ThemeMigration.Normalize(name.ToLowerInvariant())).IsEqualTo(name);
+        }
+    }
+
+    [Test]
     public async Task NormalizeLeavesEmptyAndNullUnchanged()
     {
         await Assert.That(ThemeMigration.Normalize(null)).IsNull();

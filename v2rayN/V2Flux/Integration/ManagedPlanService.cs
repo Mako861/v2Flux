@@ -47,6 +47,11 @@ internal sealed class ManagedPlanService(PlanStore planStore)
             excluded.Add(bridgePort);
             var protectPort = PortUtils.GetFreeLoopbackPort(ManagedConfigInputs.DefaultProtectPort, excluded);
 
+            var directInterface = (config.V2FluxItem?.DirectXrayEgress ?? true)
+                ? PhysicalInterfaceDetector.DetectDefaultInterface(V2FluxConstants.TunDeviceName)
+                : null;
+            Logging.SaveLog($"v2Flux Xray egress: {(directInterface is not null ? $"direct via '{directInterface}'" : "fallback SOCKS5 v2fl-protect")}");
+
             var plan = new BridgePlan(
                 bridgePort,
                 Guid.NewGuid().ToString("N"),
@@ -55,7 +60,8 @@ internal sealed class ManagedPlanService(PlanStore planStore)
                 Convert.ToBase64String(RandomNumberGenerator.GetBytes(16)),
                 string.Empty,
                 string.Empty,
-                string.Empty);
+                string.Empty,
+                directInterface);
             // Keep the controller secret stable for the duration of one app run:
             // Mihomo's controller ignores a changed secret on hot reload, and the
             // profile hot-switch relies on the same auth before/after promotion.
@@ -112,7 +118,8 @@ internal sealed class ManagedPlanService(PlanStore planStore)
                 state.Plan.BridgePass,
                 state.Plan.ProtectPort,
                 key,
-                item.SourceHash));
+                item.SourceHash,
+                state.Plan.DirectInterface));
             state.Plan = adapted.Plan;
             var (converted, serverDomains) = ManagedConfigInputs.ConvertRouting(item.Source, adapted.Plan, adapted.OutboundProtocols);
             state.Converted = converted;
@@ -186,7 +193,7 @@ internal sealed class ManagedPlanService(PlanStore planStore)
             // v2RayN UI exposes Default/disabled/native/hijack; Mihomo only
             // understands fake-ip/redir-host. Default to fake-ip for all modes
             // that do not explicitly request redir-host.
-            var tun = ManagedConfigInputs.BuildTunSettings(preContext.AppConfig.TunModeItem);
+            var tun = ManagedConfigInputs.BuildTunSettings(preContext.AppConfig.TunModeItem, preContext.AppConfig.V2FluxItem);
             var xrayProcessPath = ManagedConfigInputs.ResolveXrayProcessPath();
             var mode = ResolveMode(preContext);
             var userRules = UserRuleTextParser.Parse(preContext.AppConfig.V2FluxItem?.UserRulesText, MihomoConfigGenerator.ProxyName);

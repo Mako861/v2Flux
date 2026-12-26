@@ -164,6 +164,9 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             });
         }
 
+        // v2Flux: append managed JSON profiles (resolved from SQLite).
+        await ServiceLib.V2Flux.V2FluxManagedSpeedtest.AppendManagedItemsAsync(actionType, selecteds, lstSelected);
+
         //clear test result
         await SetTestResultAsync(lstSelected, actionType, ResUI.Speedtesting).ConfigureAwait(false);
 
@@ -248,10 +251,10 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         {
             pageSize = Math.Min(lstSelected.Count, _speedTestPageSize);
         }
-        var lstTest = GetTestBatchItem(lstSelected, pageSize);
-
         List<ServerTestItem> lstFailed = [];
-        foreach (var lst in lstTest)
+        // v2Flux: keep managed and ordinary profiles in separate batches.
+        foreach (var group in ServiceLib.V2Flux.V2FluxManagedSpeedtest.PartitionByManaged(lstSelected))
+        foreach (var lst in GetTestBatchItem(group, pageSize))
         {
             var ret = await RunRealPingAsync(lst, completedIds, ct);
             if (ret == false)
@@ -347,10 +350,10 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         {
             pageSize = Math.Min(lstSelected.Count, _speedTestPageSize);
         }
-        var lstTest = GetTestBatchItem(lstSelected, pageSize);
-
         List<ServerTestItem> lstFailed = [];
-        foreach (var lst in lstTest)
+        // v2Flux: keep managed and ordinary profiles in separate batches.
+        foreach (var group in ServiceLib.V2Flux.V2FluxManagedSpeedtest.PartitionByManaged(lstSelected))
+        foreach (var lst in GetTestBatchItem(group, pageSize))
         {
             var ret = await RunUdpTestAsync(lst, completedIds, ct);
             if (ret == false)

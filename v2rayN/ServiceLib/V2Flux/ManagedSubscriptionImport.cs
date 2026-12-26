@@ -4,7 +4,11 @@ internal static class ManagedSubscriptionImport
 {
     internal static async Task<int> ReplaceAsync(string data, SubItem subscription, CancellationToken token = default)
     {
-        if (subscription.CustomCoreType != ECoreType.Xray)
+        if (subscription.CustomCoreType is not null && subscription.CustomCoreType != ECoreType.Xray)
+        {
+            return -1;
+        }
+        if (!subscription.IsV2FluxManaged && subscription.CustomCoreType != ECoreType.Xray)
         {
             return -1;
         }
@@ -57,8 +61,14 @@ internal static class ManagedSubscriptionImport
             await SQLiteHelper.Instance.RunInTransactionAsync(db =>
             {
                 token.ThrowIfCancellationRequested();
-                if (!SubscriptionSnapshot.Matches(subscription, db.Find<SubItem>(subscription.Id)))
+                var dbSub = db.Find<SubItem>(subscription.Id);
+                if (!SubscriptionSnapshot.Matches(subscription, dbSub))
                     throw new InvalidOperationException("Subscription settings changed during refresh.");
+                if (dbSub is not null && dbSub.IsV2FluxManaged && dbSub.CustomCoreType is null)
+                {
+                    dbSub.CustomCoreType = ECoreType.Xray;
+                    db.Update(dbSub);
+                }
                 var current = db.Table<ProfileItem>().Where(p => p.Subid == subscription.Id && p.IsSub).ToList();
                 if (!ManagedProfileMatcher.SameSnapshot(previous, current))
                     throw new InvalidOperationException("Subscription changed during refresh.");

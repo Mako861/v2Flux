@@ -26,14 +26,24 @@ internal sealed class CoreConfigCandidate : IDisposable
         _candidateMain = ConfigRollback.CandidatePath(_mainFile);
         var result = await CoreConfigHandler.GenerateClientConfig(_mainContext, _candidateMain);
         checkLoad();
-        if (!result.Success) return result.Msg ?? ResUI.FailedGenDefaultConfiguration;
+        if (!result.Success)
+        {
+            var msg = result.Msg ?? ResUI.FailedGenDefaultConfiguration;
+            Logging.SaveLog($"{_tag}: {_mainContext.RunCoreType} config generation failed: {msg}");
+            return msg;
+        }
 
         if (_preContext is not null)
         {
             _candidatePre = ConfigRollback.CandidatePath(PreFile);
             var preResult = await CoreConfigHandler.GenerateClientConfig(_preContext, _candidatePre);
             checkLoad();
-            if (!preResult.Success) return preResult.Msg ?? ResUI.FailedGenDefaultConfiguration;
+            if (!preResult.Success)
+            {
+                var msg = preResult.Msg ?? ResUI.FailedGenDefaultConfiguration;
+                Logging.SaveLog($"{_tag}: {_preContext.RunCoreType} config generation failed: {msg}");
+                return msg;
+            }
         }
         var generatedMs = watch.ElapsedMilliseconds;
 

@@ -23,6 +23,7 @@
         <StyleInclude Source="avares://Semi.Avalonia.DataGrid/Index.axaml" />
         <dialogHost:DialogHostStyles />
         <StyleInclude Source="Assets/GlobalStyles.axaml" />
+        <StyleInclude Source="Assets/V2FluxStyles.axaml" />
     </Application.Styles>
 
     <TrayIcon.Icons>
@@ -42,6 +43,7 @@
                             Header="{x:Static resx:ResUI.menuShowOrHideMainWindow}"
                             IsVisible="{Binding BlIsNonWindows}" />
                         <NativeMenuItem Command="{Binding ToggleKillSwitchCmd}" Header="Kill Switch" />
+                        <NativeMenuItem Command="{Binding ToggleV2FluxRoutingModeCmd}" Header="Переключить Rules / Global" />
                         <NativeMenuItemSeparator />
                         <NativeMenuItem Command="{Binding ExportDiagnosticLogCmd}" Header="Собрать диагностический лог" />
                         <NativeMenuItemSeparator />

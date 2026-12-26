@@ -1,0 +1,207 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxAddServer2Window"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="{x:Static resx:ResUI.menuAddCustomServer}"
+    Width="760"
+    Height="560"
+    MinWidth="620"
+    MinHeight="440"
+    Background="{DynamicResource V2FluxBgBrush}"
+    Design.DataContext="{x:Static dd:DesignData.AddServer2}"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner"
+    x:DataType="vms:AddServer2ViewModel"
+    mc:Ignorable="d">
+    <DockPanel Margin="18" LastChildFill="True">
+
+        <!-- Header -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="2">
+            <TextBlock Classes="v2f-kicker" Text="ПОЛЬЗОВАТЕЛЬСКИЙ СЕРВЕР" />
+            <TextBlock
+                x:Name="txtHeaderTitle"
+                FontSize="19"
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                Text="{x:Static resx:ResUI.menuAddCustomServer}" />
+        </StackPanel>
+
+        <!-- Footer -->
+        <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                <Button
+                    x:Name="btnCancel"
+                    MinWidth="110"
+                    Classes="v2f-btn-ghost"
+                    Content="{x:Static resx:ResUI.TbCancel}"
+                    IsCancel="True" />
+                <Button
+                    x:Name="btnSave"
+                    MinWidth="130"
+                    Classes="v2f-btn-accent"
+                    FontWeight="SemiBold"
+                    Content="{x:Static resx:ResUI.TbConfirm}"
+                    IsDefault="True" />
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12">
+                <!-- Card 1: Basic -->
+                <Border Classes="v2f-card" Padding="18">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="v2f-kicker" Text="{x:Static resx:ResUI.menuServers}" />
+
+                        <StackPanel Spacing="5">
+                            <TextBlock
+                                FontSize="12.5"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                Text="{x:Static resx:ResUI.TbRemarks}" />
+                            <TextBox
+                                x:Name="txtRemarks"
+                                Height="36"
+                                VerticalContentAlignment="Center" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock
+                                FontSize="12.5"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                Text="{x:Static resx:ResUI.TbAddress}" />
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <TextBox
+                                    x:Name="txtAddress"
+                                    Grid.Column="0"
+                                    Height="36"
+                                    VerticalContentAlignment="Center"
+                                    IsReadOnly="True" />
+                                <Button
+                                    x:Name="btnBrowse"
+                                    Grid.Column="1"
+                                    Height="36"
+                                    Classes="v2f-btn-ghost"
+                                    Content="{x:Static resx:ResUI.TbBrowse}" />
+                                <Button
+                                    x:Name="btnEdit"
+                                    Grid.Column="2"
+                                    Height="36"
+                                    Classes="v2f-btn-ghost"
+                                    Content="{x:Static resx:ResUI.TbEdit}" />
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock
+                                FontSize="12.5"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                Text="{x:Static resx:ResUI.TbCoreType}" />
+                            <ComboBox
+                                x:Name="cmbCoreType"
+                                Width="240"
+                                Height="36"
+                                HorizontalAlignment="Left"
+                                MaxDropDownHeight="1000" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Card 2a: Custom Server options -->
+                <Border x:Name="gridCustomServer" Classes="v2f-card" Padding="18">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="v2f-kicker" Text="ПАРАМЕТРЫ ПОЛЬЗОВАТЕЛЬСКОГО КОНФИГА" />
+
+                        <Border
+                            Padding="12,8"
+                            Background="{DynamicResource V2FluxPanel2Brush}"
+                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel Grid.Column="0" Spacing="2">
+                                    <TextBlock
+                                        FontSize="13"
+                                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                        Text="{x:Static resx:ResUI.TbDisplayLog}" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{DynamicResource V2FluxDimBrush}"
+                                        Text="{x:Static resx:ResUI.TipDisplayLog}"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch
+                                    x:Name="togDisplayLog"
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    OffContent=""
+                                    OnContent="" />
+                            </Grid>
+                        </Border>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock
+                                FontSize="12.5"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                Text="{x:Static resx:ResUI.TbPreSocksPort}" />
+                            <TextBox
+                                x:Name="txtPreSocksPort"
+                                Width="240"
+                                Height="36"
+                                HorizontalAlignment="Left"
+                                VerticalContentAlignment="Center" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{DynamicResource V2FluxDimBrush}"
+                                Text="{x:Static resx:ResUI.TipPreSocksPort}"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{DynamicResource V2FluxDimBrush}"
+                                Text="{x:Static resx:ResUI.CustomServerTips}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Card 2b: Custom Outbound options -->
+                <Border x:Name="gridCustomOutbound" Classes="v2f-card" Padding="18" IsVisible="False">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="v2f-kicker" Text="OUTBOUND" />
+
+                        <Border
+                            Padding="12,8"
+                            Background="{DynamicResource V2FluxPanel2Brush}"
+                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    FontSize="13"
+                                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                    Text="Sing-Box Endpoint" />
+                                <ToggleSwitch
+                                    x:Name="togSingBoxEndpoint"
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    OffContent=""
+                                    OnContent="" />
+                            </Grid>
+                        </Border>
+
+                        <TextBlock
+                            FontSize="12"
+                            Foreground="{DynamicResource V2FluxDimBrush}"
+                            Text="{x:Static resx:ResUI.TbCustomOutboundTip}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

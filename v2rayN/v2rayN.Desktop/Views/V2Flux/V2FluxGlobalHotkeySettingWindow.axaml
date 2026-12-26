@@ -1,0 +1,146 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxGlobalHotkeySettingWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="{x:Static resx:ResUI.menuGlobalHotkeySetting}"
+    Width="680"
+    Height="380"
+    MinWidth="540"
+    MinHeight="320"
+    Background="{DynamicResource V2FluxBgBrush}"
+    Design.DataContext="{x:Static dd:DesignData.GlobalHotkeySetting}"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner"
+    x:DataType="vms:GlobalHotkeySettingViewModel"
+    mc:Ignorable="d">
+    <DockPanel Margin="18" LastChildFill="True">
+
+        <!-- Header -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14" Spacing="2">
+            <TextBlock Classes="v2f-kicker" Text="ГОРЯЧИЕ КЛАВИШИ" />
+            <TextBlock
+                FontSize="19"
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                Text="{x:Static resx:ResUI.menuGlobalHotkeySetting}" />
+        </StackPanel>
+
+        <!-- Footer -->
+        <Grid DockPanel.Dock="Bottom" Margin="0,14,0,0" ColumnDefinitions="Auto,*,Auto">
+            <Button
+                x:Name="btnReset"
+                Grid.Column="0"
+                MinWidth="110"
+                Classes="v2f-btn-ghost"
+                Content="{x:Static resx:ResUI.TbReset}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10">
+                <Button
+                    x:Name="btnCancel"
+                    MinWidth="110"
+                    Classes="v2f-btn-ghost"
+                    Content="{x:Static resx:ResUI.TbCancel}"
+                    IsCancel="True" />
+                <Button
+                    x:Name="btnSave"
+                    MinWidth="130"
+                    Classes="v2f-btn-accent"
+                    FontWeight="SemiBold"
+                    Content="{x:Static resx:ResUI.TbConfirm}"
+                    IsDefault="True" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Main Card -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <Border Classes="v2f-card" Padding="18" VerticalAlignment="Top">
+                <StackPanel Spacing="14">
+                    <Grid
+                        x:Name="gridText"
+                        ColumnDefinitions="220,*"
+                        ColumnSpacing="14"
+                        RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                        RowSpacing="10">
+
+                        <TextBlock
+                            Grid.Row="0"
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            FontSize="13.5"
+                            Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                            Text="{x:Static resx:ResUI.TbDisplayGUI}" />
+                        <TextBox
+                            x:Name="txtGlobalHotkey0"
+                            Grid.Row="0"
+                            Grid.Column="1"
+                            Height="38"
+                            VerticalContentAlignment="Center"
+                            IsReadOnly="True" />
+
+                        <TextBlock
+                            Grid.Row="1"
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            IsVisible="False"
+                            Text="{x:Static resx:ResUI.TbClearSystemProxy}" />
+                        <TextBox
+                            x:Name="txtGlobalHotkey1"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            IsReadOnly="True"
+                            IsVisible="False" />
+
+                        <TextBlock
+                            Grid.Row="2"
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            IsVisible="False"
+                            Text="{x:Static resx:ResUI.TbSetSystemProxy}" />
+                        <TextBox
+                            x:Name="txtGlobalHotkey2"
+                            Grid.Row="2"
+                            Grid.Column="1"
+                            IsReadOnly="True"
+                            IsVisible="False" />
+
+                        <TextBlock
+                            Grid.Row="3"
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            IsVisible="False"
+                            Text="{x:Static resx:ResUI.TbNotChangeSystemProxy}" />
+                        <TextBox
+                            x:Name="txtGlobalHotkey3"
+                            Grid.Row="3"
+                            Grid.Column="1"
+                            IsReadOnly="True"
+                            IsVisible="False" />
+
+                        <TextBlock
+                            Grid.Row="4"
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            IsVisible="False"
+                            Text="{x:Static resx:ResUI.TbSystemProxyPac}" />
+                        <TextBox
+                            x:Name="txtGlobalHotkey4"
+                            Grid.Row="4"
+                            Grid.Column="1"
+                            IsReadOnly="True"
+                            IsVisible="False" />
+                    </Grid>
+
+                    <TextBlock
+                        FontSize="12.5"
+                        Foreground="{DynamicResource V2FluxDimBrush}"
+                        Text="{x:Static resx:ResUI.TbGlobalHotkeySettingTip}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

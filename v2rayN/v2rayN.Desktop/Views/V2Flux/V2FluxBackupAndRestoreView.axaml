@@ -1,0 +1,129 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxBackupAndRestoreView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    Width="640"
+    d:DesignHeight="520"
+    d:DesignWidth="640"
+    Background="{DynamicResource V2FluxBgBrush}"
+    Design.DataContext="{x:Static dd:DesignData.BackupAndRestore}"
+    mc:Ignorable="d">
+    <Border
+        Padding="20"
+        Background="{DynamicResource V2FluxBgBrush}"
+        BorderBrush="{DynamicResource V2FluxBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="18">
+        <StackPanel Spacing="14">
+            <!-- Header -->
+            <StackPanel Spacing="2">
+                <TextBlock Classes="v2f-kicker" Text="РЕЗЕРВНОЕ КОПИРОВАНИЕ" />
+                <TextBlock
+                    FontSize="19"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="Бэкап и восстановление" />
+            </StackPanel>
+
+            <!-- Card 1: Local Backup -->
+            <Border Classes="v2f-card" Padding="16">
+                <StackPanel Spacing="12">
+                    <TextBlock Classes="v2f-kicker" Text="{x:Static resx:ResUI.menuLocalBackupAndRestore}" />
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <TextBlock
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            FontSize="13.5"
+                            Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                            Text="{x:Static resx:ResUI.menuLocalBackup}" />
+                        <Button
+                            Name="menuLocalBackup"
+                            Grid.Column="1"
+                            MinWidth="190"
+                            Classes="v2f-btn-accent"
+                            FontWeight="SemiBold"
+                            Content="{x:Static resx:ResUI.menuLocalBackup}" />
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource V2FluxBorderBrush}" />
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <TextBlock
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            FontSize="13.5"
+                            Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                            Text="{x:Static resx:ResUI.menuLocalRestore}" />
+                        <Button
+                            Name="menuLocalRestore"
+                            Grid.Column="1"
+                            MinWidth="190"
+                            Classes="v2f-btn-ghost"
+                            Content="{x:Static resx:ResUI.menuLocalRestore}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Card 2: Remote WebDAV Backup -->
+            <Border Classes="v2f-card" Padding="16">
+                <StackPanel Spacing="12">
+                    <TextBlock Classes="v2f-kicker" Text="{x:Static resx:ResUI.menuRemoteBackupAndRestore}" />
+
+                    <Grid ColumnDefinitions="140,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                        <TextBlock Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvWebDavUrl}" />
+                        <TextBox x:Name="txtWebDavUrl" Grid.Row="0" Grid.Column="1" Height="34" VerticalContentAlignment="Center" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvWebDavUserName}" />
+                        <TextBox x:Name="txtWebDavUserName" Grid.Row="1" Grid.Column="1" Height="34" VerticalContentAlignment="Center" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvWebDavPassword}" />
+                        <TextBox x:Name="txtWebDavPassword" Grid.Row="2" Grid.Column="1" Height="34" VerticalContentAlignment="Center" />
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvWebDavDirName}" />
+                        <TextBox x:Name="txtWebDavDirName" Grid.Row="3" Grid.Column="1" Height="34" VerticalContentAlignment="Center" />
+
+                        <Button
+                            x:Name="menuWebDavCheck"
+                            Grid.Row="4"
+                            Grid.Column="1"
+                            HorizontalAlignment="Right"
+                            Classes="v2f-btn-ghost"
+                            Content="{x:Static resx:ResUI.LvWebDavCheck}" />
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource V2FluxBorderBrush}" />
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Button
+                            Name="menuRemoteBackup"
+                            Grid.Column="0"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Classes="v2f-btn-accent"
+                            FontWeight="SemiBold"
+                            Content="{x:Static resx:ResUI.menuRemoteBackup}" />
+                        <Button
+                            Name="menuRemoteRestore"
+                            Grid.Column="1"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Classes="v2f-btn-ghost"
+                            Content="{x:Static resx:ResUI.menuRemoteRestore}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Status Line -->
+            <TextBlock
+                Name="txtMsg"
+                FontSize="12.5"
+                Foreground="{DynamicResource V2FluxMutedBrush}"
+                TextWrapping="Wrap" />
+        </StackPanel>
+    </Border>
+</UserControl>

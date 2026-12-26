@@ -35,6 +35,23 @@ public class SimpleViewLocator : IDataTemplate
         RegisterViewFactory<SubSettingViewModel, SubSettingWindow>();
         RegisterViewFactory<SubscriptionModeViewModel, SubscriptionModeWindow>();
         RegisterViewFactory<ThemeSettingViewModel, ThemeSettingView>();
+
+        // v2Flux UI overrides (keep upstream Views/* untouched for clean sync/* merges)
+        _locator[typeof(AddGroupServerViewModel)] = () => new Views.V2Flux.V2FluxAddGroupServerWindow();
+        _locator[typeof(AddServer2ViewModel)] = () => new Views.V2Flux.V2FluxAddServer2Window();
+        _locator[typeof(AddServerViewModel)] = () => new Views.V2Flux.V2FluxAddServerWindow();
+        _locator[typeof(BackupAndRestoreViewModel)] = () => new Views.V2Flux.V2FluxBackupAndRestoreView();
+        _locator[typeof(ClashProxiesViewModel)] = () => new Views.V2Flux.V2FluxClashProxiesView();
+        _locator[typeof(DNSSettingViewModel)] = () => new Views.V2Flux.V2FluxDNSSettingWindow();
+        _locator[typeof(FullConfigTemplateViewModel)] = () => new Views.V2Flux.V2FluxFullConfigTemplateWindow();
+        _locator[typeof(GlobalHotkeySettingViewModel)] = () => new Views.V2Flux.V2FluxGlobalHotkeySettingWindow();
+        _locator[typeof(MsgViewModel)] = () => new Views.V2Flux.V2FluxMsgView();
+        _locator[typeof(ProfilesSelectViewModel)] = () => new Views.V2Flux.V2FluxProfilesSelectWindow();
+        _locator[typeof(RoutingRuleDetailsViewModel)] = () => new Views.V2Flux.V2FluxRoutingRuleDetailsWindow();
+        _locator[typeof(RoutingRuleSettingViewModel)] = () => new Views.V2Flux.V2FluxRoutingRuleSettingWindow();
+        _locator[typeof(RoutingSettingViewModel)] = () => new Views.V2Flux.V2FluxRoutingSettingWindow();
+        _locator[typeof(SubEditViewModel)] = () => new Views.V2Flux.V2FluxSubEditWindow();
+        _locator[typeof(SubSettingViewModel)] = () => new Views.V2Flux.V2FluxSubSettingWindow();
     }
 
     public static SimpleViewLocator Instance => _instance.Value;

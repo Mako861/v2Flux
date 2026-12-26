@@ -11,14 +11,14 @@ internal class UI
     public static async Task ShowInfo(string msg)
     {
         var owner = WindowDialog.TryGetOwnerWindow();
-        var box = new MessageBoxDialog(caption, msg, showCancel: false);
+        var box = new Views.V2Flux.V2FluxMessageBoxDialog(caption, msg, showCancel: false);
         await box.ShowDialog(owner);
     }
 
     public static async Task<ButtonResult> ShowYesNo(string msg)
     {
         var owner = WindowDialog.TryGetOwnerWindow();
-        var box = new MessageBoxDialog(caption, msg);
+        var box = new Views.V2Flux.V2FluxMessageBoxDialog(caption, msg);
         var result = await box.ShowDialog<ButtonResult>(owner);
         return result == ButtonResult.Yes ? ButtonResult.Yes : ButtonResult.No;
     }

@@ -1,7 +1,7 @@
 <Project>
 
     <PropertyGroup>
-        <Version>0.1.4</Version>
+        <Version>0.1.5</Version>
         <CoreVersion>8.0.6</CoreVersion>
         <CoreRevision>c7d410653685b9a656335ac69690d40bf219d141</CoreRevision>
         <!-- Make the product/file version visible in Windows Explorer too; the

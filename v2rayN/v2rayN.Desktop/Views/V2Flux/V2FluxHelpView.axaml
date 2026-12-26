@@ -1,0 +1,131 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxHelpView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    d:DesignHeight="680"
+    d:DesignWidth="1120"
+    x:CompileBindings="True"
+    mc:Ignorable="d">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16,12,16,16" MaxWidth="1120" HorizontalAlignment="Stretch" Spacing="16">
+
+            <!-- Page Header -->
+            <StackPanel Spacing="3">
+                <TextBlock Classes="v2f-kicker" Text="ПОМОЩЬ" />
+                <TextBlock
+                    FontSize="23"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="Справка и о программе" />
+                <TextBlock
+                    FontSize="13.5"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    Text="Коротко и без длинных текстов – только то, что реально нужно пользователю." />
+            </StackPanel>
+
+            <!-- 2x2 Help Cards Grid (exact prototype layout) -->
+            <UniformGrid Columns="2" ColumnSpacing="14" RowSpacing="14">
+
+                <Border Classes="v2f-card" Padding="20">
+                    <StackPanel Spacing="10">
+                        <Border Classes="v2f-prot-ico">
+                            <PathIcon Width="18" Height="18" Data="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" Foreground="{DynamicResource V2FluxAccentBrush}" />
+                        </Border>
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Как импортировать подписку" />
+                        <TextBlock
+                            FontSize="13"
+                            LineHeight="19"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            TextWrapping="Wrap"
+                            Text="Нажмите «+ Добавить» на главной, вставьте ссылку и нажмите «Импортировать». По умолчанию запрос уйдёт с UA v2Flux. Если сервер вернёт base64 или ошибку, клиент сам повторит запрос с UA v2RayN и предупредит о конвертации." />
+                        <Button x:Name="btnHelpGoHome" HorizontalAlignment="Left" Classes="v2f-btn-ghost" Content="Добавить подписку" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="v2f-card" Padding="20">
+                    <StackPanel Spacing="10">
+                        <Border Classes="v2f-prot-ico">
+                            <PathIcon Width="18" Height="18" Data="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" Foreground="{DynamicResource V2FluxAmberBrush}" />
+                        </Border>
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Как работает Kill Switch" />
+                        <TextBlock
+                            FontSize="13"
+                            LineHeight="19"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            TextWrapping="Wrap"
+                            Text="Бинарный переключатель на главной. Когда включён – при падении VPN сеть полностью блокируется, чтобы реальный IP не утёк. Когда выключен – сейчас при сбое в работе VPN трафик пойдёт через обычную сеть." />
+                        <Button x:Name="btnHelpGoSettingsKs" HorizontalAlignment="Left" Classes="v2f-btn-ghost" Content="Открыть настройки защиты" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="v2f-card" Padding="20">
+                    <StackPanel Spacing="10">
+                        <Border Classes="v2f-prot-ico">
+                            <PathIcon Width="18" Height="18" Data="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" Foreground="{DynamicResource V2FluxAccentBrush}" />
+                        </Border>
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Правила для программ и папок" />
+                        <TextBlock
+                            FontSize="13"
+                            LineHeight="19"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            TextWrapping="Wrap"
+                            Text="В разделе «Правила» нажмите «Программа (.exe)» или «Папка», выберите политику (DIRECT / PROXY / REJECT) – готовое правило добавится без ручного ввода путей." />
+                        <Button x:Name="btnHelpGoRules" HorizontalAlignment="Left" Classes="v2f-btn-ghost" Content="Открыть редактор правил" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="v2f-card" Padding="20">
+                    <StackPanel Spacing="10">
+                        <Border Classes="v2f-prot-ico">
+                            <PathIcon Width="18" Height="18" Data="M11.99 18.54l-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z" Foreground="{DynamicResource V2FluxAccentBrush}" />
+                        </Border>
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Режимы v2Flux и v2RayN" />
+                        <TextBlock
+                            FontSize="13"
+                            LineHeight="19"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            TextWrapping="Wrap"
+                            Text="Режим v2Flux рассчитан на управляемые подписки и правила Mihomo (Rules / Global). Классический режим v2RayN сохраняет полную совместимость с Xray / sing-box." />
+                        <Button x:Name="btnHelpGoSettingsSubs" HorizontalAlignment="Left" Classes="v2f-btn-ghost" Content="Открыть настройки подписок" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Wide About Card -->
+            <Border Classes="v2f-card" Padding="22">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18">
+                    <Image
+                        Grid.Column="0"
+                        Width="60"
+                        Height="60"
+                        VerticalAlignment="Center"
+                        Source="/Assets/v2Flux-1024.png" />
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="v2Flux" />
+                            <Border Classes="v2f-pill" VerticalAlignment="Center">
+                                <TextBlock x:Name="txtVersion" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource V2FluxMutedBrush}" Text="v0.1.5" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock
+                            x:Name="txtAboutMeta"
+                            FontSize="13"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            TextWrapping="Wrap"
+                            Text="Модификация клиента v2RayN (GPL-3.0). Схема работы: Mihomo (TUN + правила) → Xray (соединения)." />
+                        <WrapPanel ItemSpacing="8" LineSpacing="8" Orientation="Horizontal">
+                            <Button x:Name="btnGithubV2Flux" Classes="v2f-btn-accent" Content="GitHub v2Flux" />
+                            <Button x:Name="btnGithubUpstream" Classes="v2f-btn-ghost" Content="v2RayN (GitHub)" />
+                            <Button x:Name="btnCheckUpdates" Classes="v2f-btn-ghost" Content="Проверить обновления" />
+                            <Button x:Name="btnDiagLog" Classes="v2f-btn-ghost" Content="Диагностический лог" />
+                            <Button x:Name="btnVpnDiag" Classes="v2f-btn-ghost" Content="Диагностика VPN (Windows)" />
+                        </WrapPanel>
+                        <WrapPanel x:Name="coreLinksWrap" Margin="0,4,0,0" ItemSpacing="6" LineSpacing="6" Orientation="Horizontal" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

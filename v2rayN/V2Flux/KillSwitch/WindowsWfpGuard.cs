@@ -119,6 +119,10 @@ public sealed class WindowsWfpGuard : IEgressGuard
                 AddPermitForTun(tunLuid, subLayer.subLayerKey);
             }
             AddPermitForApp(options.MihomoPath, subLayer.subLayerKey);
+            if (!string.IsNullOrWhiteSpace(options.XrayPath))
+            {
+                AddPermitForApp(options.XrayPath, subLayer.subLayerKey);
+            }
             AddPermitsForAddresses(subLayer.subLayerKey, options);
             AddBlockAll(subLayer.subLayerKey);
             EnsureSuccess(FwpmTransactionCommit0(_engine), nameof(FwpmTransactionCommit0));

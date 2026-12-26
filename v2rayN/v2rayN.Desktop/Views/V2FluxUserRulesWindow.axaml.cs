@@ -15,6 +15,7 @@ using ServiceLib.Manager;
 using ServiceLib.V2Flux;
 using V2Flux.Core;
 using V2Flux.Integration;
+using v2rayN.Desktop.Views.V2Flux;
 
 namespace v2rayN.Desktop.Views;
 
@@ -63,6 +64,8 @@ public partial class V2FluxUserRulesWindow : Window
         SetRawText(SerializeDocument());
 
         btnAdd.Click += (_, _) => AddNewRule();
+        btnPickApp.Click += async (_, _) => await PickPathRuleAsync(folderMode: false);
+        btnPickFolder.Click += async (_, _) => await PickPathRuleAsync(folderMode: true);
         btnDuplicate.Click += (_, _) => DuplicateSelected();
         btnRaw.Click += (_, _) =>
         {
@@ -243,6 +246,31 @@ public partial class V2FluxUserRulesWindow : Window
             || row.Policy.Contains(_search, StringComparison.OrdinalIgnoreCase)
             || row.Flags.Contains(_search, StringComparison.OrdinalIgnoreCase)
             || row.Error.Contains(_search, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task PickPathRuleAsync(bool folderMode)
+    {
+        var dialog = new V2FluxPickPathRuleWindow(folderMode);
+        var confirmed = await dialog.ShowDialog<bool>(this);
+        if (!confirmed || dialog.ResultRule is not { } rule)
+        {
+            return;
+        }
+        var entry = new UserRuleEntry
+        {
+            Kind = UserRuleEntryKind.Rule,
+            Rule = rule,
+            Error = UserRulesDocument.Validate(rule),
+        };
+        _entries.Insert(0, entry);
+        _search = string.Empty;
+        if (txtSearch is not null) txtSearch.Text = string.Empty;
+        RebuildRows();
+        if (_rows.Count > 0)
+        {
+            gridRules.SelectedItem = _rows[0];
+            gridRules.ScrollIntoView(_rows[0], null);
+        }
     }
 
     private void AddNewRule()

@@ -1,0 +1,527 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxAddServerWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:views="clr-namespace:v2rayN.Desktop.Views"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="{x:Static resx:ResUI.menuServers}"
+    Width="920"
+    Height="680"
+    MinWidth="740"
+    MinHeight="500"
+    Background="{DynamicResource V2FluxBgBrush}"
+    Design.DataContext="{x:Static dd:DesignData.AddServer}"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner"
+    x:DataType="vms:AddServerViewModel"
+    mc:Ignorable="d">
+    <Window.Styles>
+        <Style Selector="TextBlock.srvLabel">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxMutedBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel Margin="18" LastChildFill="True">
+
+        <!-- Header -->
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,12" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Grid.Column="0" Spacing="2">
+                <TextBlock Classes="v2f-kicker" Text="СЕРВЕР" />
+                <TextBlock
+                    x:Name="txtHeaderTitle"
+                    FontSize="19"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="{x:Static resx:ResUI.menuServers}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Classes="srvLabel" Text="{x:Static resx:ResUI.TbCoreType}" />
+                <ComboBox
+                    x:Name="cmbCoreType"
+                    Width="200"
+                    Height="36"
+                    ToolTip.Tip="{x:Static resx:ResUI.TbCoreType}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Footer -->
+        <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                <Button
+                    x:Name="btnCancel"
+                    MinWidth="110"
+                    Classes="v2f-btn-ghost"
+                    Content="{x:Static resx:ResUI.TbCancel}"
+                    IsCancel="True" />
+                <Button
+                    x:Name="btnSave"
+                    MinWidth="130"
+                    Classes="v2f-btn-accent"
+                    FontWeight="SemiBold"
+                    Content="{x:Static resx:ResUI.TbConfirm}"
+                    IsDefault="True" />
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12">
+
+                <!-- Card 1: Basic -->
+                <Border Classes="v2f-card" Padding="18">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="v2f-kicker" Text="ОСНОВНЫЕ ПАРАМЕТРЫ" />
+
+                        <Grid ColumnDefinitions="220,*,140" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="10">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbRemarks}" />
+                            <TextBox x:Name="txtRemarks" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbAddress}" />
+                            <TextBox x:Name="txtAddress" Grid.Row="1" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <TextBox
+                                x:Name="txtPort"
+                                Grid.Row="1"
+                                Grid.Column="2"
+                                Height="36"
+                                VerticalContentAlignment="Center"
+                                PlaceholderText="{x:Static resx:ResUI.TbPort}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Card 2: Protocol-specific parameters -->
+                <Border Classes="v2f-card" Padding="18">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="v2f-kicker" Text="ПАРАМЕТРЫ ПРОТОКОЛА" />
+
+                        <!-- VMess -->
+                        <Grid x:Name="gridVMess" ColumnDefinitions="220,*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbId}" />
+                            <TextBox x:Name="txtId" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <Button x:Name="btnGUID" Grid.Row="0" Grid.Column="2" Height="36" Classes="v2f-btn-ghost" Content="{x:Static resx:ResUI.TbGUID}" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbAlterId}" />
+                            <TextBox x:Name="txtAlterId" Grid.Row="1" Grid.Column="1" Width="220" Height="36" HorizontalAlignment="Left" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbSecurity}" />
+                            <ComboBox x:Name="cmbSecurity" Grid.Row="2" Grid.Column="1" Width="220" Height="36" HorizontalAlignment="Left" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbSettingsMuxEnabled}" />
+                            <ToggleSwitch x:Name="togmuxEnabled" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Left" OffContent="" OnContent="" />
+                        </Grid>
+
+                        <!-- Shadowsocks -->
+                        <Grid x:Name="gridSs" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbId3}" />
+                            <TextBox x:Name="txtId3" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbSecurity3}" />
+                            <ComboBox x:Name="cmbSecurity3" Grid.Row="1" Grid.Column="1" Width="320" Height="36" HorizontalAlignment="Left" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbUot}" />
+                            <ToggleSwitch x:Name="togUotEnabled3" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Left" OffContent="" OnContent="" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbSettingsMuxEnabled}" />
+                            <ToggleSwitch x:Name="togmuxEnabled3" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Left" OffContent="" OnContent="" />
+                        </Grid>
+
+                        <!-- SOCKS / HTTP -->
+                        <Grid x:Name="gridSocks" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbSecurity4}" />
+                            <TextBox x:Name="txtSecurity4" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbId4}" />
+                            <TextBox x:Name="txtId4" Grid.Row="1" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock
+                                x:Name="tbHttpHeaders"
+                                Grid.Row="2"
+                                Grid.Column="0"
+                                VerticalAlignment="Top"
+                                Margin="0,8,0,0"
+                                Classes="srvLabel"
+                                IsVisible="False"
+                                Text="{x:Static resx:ResUI.TbHttpOutboundHeaders}"
+                                ToolTip.Tip="{x:Static resx:ResUI.TipHttpOutboundHeaders}" />
+                            <views:JsonEditor
+                                x:Name="txtHttpHeadersJson"
+                                Grid.Row="2"
+                                Grid.Column="1"
+                                MinHeight="120"
+                                HorizontalAlignment="Stretch"
+                                IsVisible="False"
+                                ToolTip.Tip="{x:Static resx:ResUI.TipHttpOutboundHeaders}" />
+                        </Grid>
+
+                        <!-- VLESS -->
+                        <Grid x:Name="gridVLESS" ColumnDefinitions="220,*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbId5}" />
+                            <TextBox x:Name="txtId5" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <Button x:Name="btnGUID5" Grid.Row="0" Grid.Column="2" Height="36" Classes="v2f-btn-ghost" Content="{x:Static resx:ResUI.TbGUID}" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbFlow5}" />
+                            <ComboBox x:Name="cmbFlow5" Grid.Row="1" Grid.Column="1" Width="260" Height="36" HorizontalAlignment="Left" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbSecurity5}" />
+                            <TextBox x:Name="txtSecurity5" Grid.Row="2" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbSettingsMuxEnabled}" />
+                            <ToggleSwitch x:Name="togmuxEnabled5" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Left" OffContent="" OnContent="" />
+                        </Grid>
+
+                        <!-- Trojan -->
+                        <Grid x:Name="gridTrojan" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbId3}" />
+                            <TextBox x:Name="txtId6" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbSettingsMuxEnabled}" />
+                            <ToggleSwitch x:Name="togmuxEnabled6" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" OffContent="" OnContent="" />
+                        </Grid>
+
+                        <!-- Hysteria2 -->
+                        <Grid x:Name="gridHysteria2" ColumnDefinitions="220,*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbId3}" />
+                            <TextBox x:Name="txtId7" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <Button Grid.Row="0" Grid.Column="2" Classes="v2f-icon-sq" Content="⋯" FontWeight="Bold" FontSize="16">
+                                <Button.Flyout>
+                                    <Flyout Placement="BottomEdgeAlignedRight">
+                                        <StackPanel Width="400" Spacing="8" Margin="4">
+                                            <TextBlock Classes="srvLabel" Text="{x:Static resx:ResUI.TbPath7}" />
+                                            <TextBox x:Name="txtPath7" Height="36" VerticalContentAlignment="Center" />
+                                            <TextBlock Classes="srvLabel" Text="{x:Static resx:ResUI.TbGeckoPacketSize}" />
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBox x:Name="txtMinGeckoPacketSize" Width="110" Height="36" PlaceholderText="Min" VerticalContentAlignment="Center" />
+                                                <TextBox x:Name="txtMaxGeckoPacketSize" Width="110" Height="36" PlaceholderText="Max" VerticalContentAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Classes="srvLabel" Text="{x:Static resx:ResUI.TbHy2RealmUrl}" />
+                                            <TextBox x:Name="txtHy2RealmUrl" Height="36" VerticalContentAlignment="Center" />
+                                            <TextBlock FontSize="11.5" Foreground="{DynamicResource V2FluxDimBrush}" Text="{x:Static resx:ResUI.TbHy2RealmUrlTip}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbPorts7}" />
+                            <TextBox x:Name="txtPorts7" Grid.Row="1" Grid.Column="1" Height="36" VerticalContentAlignment="Center" PlaceholderText="1000-2000,3000,4000" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" MaxWidth="180" FontSize="11.5" Foreground="{DynamicResource V2FluxDimBrush}" VerticalAlignment="Center" Text="{x:Static resx:ResUI.TbPorts7Tips}" TextWrapping="Wrap" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbHopInt7}" />
+                            <TextBox x:Name="txtHopInt7" Grid.Row="2" Grid.Column="1" Width="220" Height="36" HorizontalAlignment="Left" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbSettingsHysteriaBandwidth}" />
+                            <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <TextBox x:Name="txtUpMbps7" Width="110" Height="36" PlaceholderText="Up" VerticalContentAlignment="Center" />
+                                <TextBox x:Name="txtDownMbps7" Width="110" Height="36" PlaceholderText="Down" VerticalContentAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- TUIC -->
+                        <Grid x:Name="gridTuic" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbId}" />
+                            <TextBox x:Name="txtId8" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbId3}" />
+                            <TextBox x:Name="txtSecurity8" Grid.Row="1" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbHeaderType8}" />
+                            <ComboBox x:Name="cmbCongestionControl8" Grid.Row="2" Grid.Column="1" Width="240" Height="36" HorizontalAlignment="Left" />
+                        </Grid>
+
+                        <!-- WireGuard -->
+                        <Grid x:Name="gridWireguard" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbPrivateKey}" />
+                            <TextBox x:Name="txtId9" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbPublicKey}" />
+                            <TextBox x:Name="txtPublicKey9" Grid.Row="1" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbPreSharedKey}" />
+                            <TextBox x:Name="txtPreSharedKey9" Grid.Row="2" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbReserved}" />
+                            <TextBox x:Name="txtPath9" Grid.Row="3" Grid.Column="1" Height="36" VerticalContentAlignment="Center" PlaceholderText="0, 0, 0" />
+
+                            <TextBlock Grid.Row="4" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbLocalAddress}" />
+                            <TextBox x:Name="txtRequestHost9" Grid.Row="4" Grid.Column="1" Height="36" VerticalContentAlignment="Center" PlaceholderText="Ipv4, Ipv6" />
+
+                            <TextBlock Grid.Row="5" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbMtu}" />
+                            <TextBox x:Name="txtShortId9" Grid.Row="5" Grid.Column="1" Width="200" Height="36" HorizontalAlignment="Left" VerticalContentAlignment="Center" PlaceholderText="1280" />
+
+                            <TextBlock Grid.Row="6" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbDNS}" />
+                            <TextBox x:Name="txtDns" Grid.Row="6" Grid.Column="1" Height="36" VerticalContentAlignment="Center" PlaceholderText="1.1.1.1, 2606:4700:4700::1111" />
+                        </Grid>
+
+                        <!-- Anytls -->
+                        <Grid x:Name="gridAnytls" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbId3}" />
+                            <TextBox x:Name="txtId11" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                        </Grid>
+
+                        <!-- Naive -->
+                        <Grid x:Name="gridNaive" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbUsername}" />
+                            <TextBox x:Name="txtId12" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbId3}" />
+                            <TextBox x:Name="txtSecurity12" Grid.Row="1" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="QUIC" />
+                            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <ToggleSwitch x:Name="togNaiveQuic12" OffContent="" OnContent="" />
+                                <ComboBox x:Name="cmbCongestionControl12" Width="220" Height="36" PlaceholderText="{x:Static resx:ResUI.TbHeaderType8}" />
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbInsecureConcurrency}" />
+                            <TextBox x:Name="txtInsecureConcurrency12" Grid.Row="3" Grid.Column="1" Width="220" Height="36" HorizontalAlignment="Left" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="4" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbUot}" />
+                            <ToggleSwitch x:Name="togUotEnabled12" Grid.Row="4" Grid.Column="1" HorizontalAlignment="Left" OffContent="" OnContent="" />
+                        </Grid>
+
+                        <!-- MASQUE -->
+                        <Grid x:Name="gridMasque" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbUsername}" />
+                            <TextBox x:Name="txtId14" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbId3}" />
+                            <TextBox x:Name="txtSecurity14" Grid.Row="1" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbPath}" />
+                            <TextBox x:Name="txtPath14" Grid.Row="2" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="srvLabel" VerticalAlignment="Top" Margin="0,8,0,0" Text="{x:Static resx:ResUI.TbHttpOutboundHeaders}" />
+                            <TextBox x:Name="txtHttpHeaders14" Grid.Row="3" Grid.Column="1" MinHeight="72" AcceptsReturn="True" Classes="TextArea" PlaceholderText="Header: Value" TextWrapping="NoWrap" />
+
+                            <TextBlock Grid.Row="4" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbWarp}" />
+                            <Button Grid.Row="4" Grid.Column="1" HorizontalAlignment="Left" Classes="v2f-btn-ghost" Content="WARP (Xray Only) ⋯">
+                                <Button.Flyout>
+                                    <Flyout Placement="BottomEdgeAlignedLeft">
+                                        <StackPanel Width="400" Spacing="8" Margin="4">
+                                            <TextBlock FontWeight="SemiBold" Text="{x:Static resx:ResUI.TbXrayOnly}" />
+                                            <TextBlock Classes="srvLabel" Text="{x:Static resx:ResUI.TbPrivateKey}" />
+                                            <TextBox x:Name="txtWarpPrivateKey" Height="36" VerticalContentAlignment="Center" />
+                                            <TextBlock Classes="srvLabel" Text="{x:Static resx:ResUI.TbPublicKey}" />
+                                            <TextBox x:Name="txtWarpPublicKey" Height="36" VerticalContentAlignment="Center" />
+                                            <TextBlock Classes="srvLabel" Text="{x:Static resx:ResUI.TbLocalAddress}" />
+                                            <TextBox x:Name="txtWarpAddress" Height="36" VerticalContentAlignment="Center" PlaceholderText="Ipv4, Ipv6" />
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Kept for code-behind compatibility -->
+                <Border x:Name="sepa2" Height="0" IsVisible="False" />
+
+                <!-- Card 3: Transport -->
+                <Border x:Name="gridTransport" Classes="v2f-card" Padding="18">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="v2f-kicker" Text="{x:Static resx:ResUI.GbTransport}" />
+
+                        <Grid ColumnDefinitions="220,240,*" ColumnSpacing="12">
+                            <TextBlock Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbNetwork}" />
+                            <ComboBox x:Name="cmbNetwork" Grid.Column="1" Height="36" HorizontalAlignment="Stretch" />
+                            <TextBlock Grid.Column="2" FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" VerticalAlignment="Center" Text="{x:Static resx:ResUI.TipNetwork}" TextWrapping="Wrap" />
+                        </Grid>
+
+                        <!-- RAW -->
+                        <StackPanel x:Name="gridTransportRaw" Spacing="10" IsVisible="False">
+                            <Grid ColumnDefinitions="220,*" ColumnSpacing="12">
+                                <TextBlock Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TransportHeaderType1}" />
+                                <ComboBox x:Name="cmbHeaderTypeRaw" Grid.Column="1" Width="240" Height="36" HorizontalAlignment="Left" />
+                            </Grid>
+                            <Grid x:Name="gridTransportRawHttp" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="10" IsVisible="False">
+                                <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbCamouflageDomain}" />
+                                <TextBox x:Name="txtRequestHostRaw" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                                <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbPath}" />
+                                <TextBox x:Name="txtPathRaw" Grid.Row="1" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- XHTTP -->
+                        <Grid x:Name="gridTransportXhttp" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TransportHeaderType5}" />
+                            <ComboBox x:Name="cmbHeaderTypeXhttp" Grid.Row="0" Grid.Column="1" Width="240" Height="36" HorizontalAlignment="Left" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbHost}" />
+                            <TextBox x:Name="txtRequestHostXhttp" Grid.Row="1" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbPath}" />
+                            <TextBox x:Name="txtPathXhttp" Grid.Row="2" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="srvLabel" VerticalAlignment="Top" Margin="0,8,0,0" Text="{x:Static resx:ResUI.TransportExtra}" />
+                            <Expander Grid.Row="3" Grid.Column="1" IsExpanded="True">
+                                <Expander.Header>
+                                    <TextBlock FontWeight="Normal" Text="{x:Static resx:ResUI.TransportExtraTip}" />
+                                </Expander.Header>
+                                <views:JsonEditor x:Name="txtExtraXhttp" MinHeight="100" HorizontalAlignment="Stretch" />
+                            </Expander>
+                        </Grid>
+
+                        <!-- XDRIVE -->
+                        <Grid x:Name="gridTransportXdrive" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.XdriveProvider}" />
+                            <ComboBox x:Name="cmbProviderXdrive" Grid.Row="0" Grid.Column="1" Width="260" Height="36" HorizontalAlignment="Left" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.XdriveService}" />
+                            <ComboBox x:Name="cmbServiceXdrive" Grid.Row="1" Grid.Column="1" Width="240" Height="36" HorizontalAlignment="Left" />
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.XdriveRemoteFolder}" />
+                            <TextBox x:Name="txtRemoteFolderXdrive" Grid.Row="2" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.XdriveSecrets}" />
+                            <TextBox x:Name="txtSecretsXdrive" Grid.Row="3" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Row="4" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.XdriveS3Endpoint}" />
+                            <TextBox x:Name="txtEndpointXdrive" Grid.Row="4" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Row="5" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.XdriveS3Bucket}" />
+                            <TextBox x:Name="txtBucketXdrive" Grid.Row="5" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Row="6" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.XdriveS3Region}" />
+                            <TextBox x:Name="txtRegionXdrive" Grid.Row="6" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Row="7" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.XdriveS3PathStyle}" />
+                            <ToggleSwitch x:Name="togPathStyleXdrive" Grid.Row="7" Grid.Column="1" HorizontalAlignment="Left" OffContent="" OnContent="" />
+                            <TextBlock Grid.Row="8" Grid.Column="0" Classes="srvLabel" VerticalAlignment="Top" Margin="0,8,0,0" Text="{x:Static resx:ResUI.XdriveExtra}" />
+                            <Expander Grid.Row="8" Grid.Column="1" IsExpanded="False">
+                                <Expander.Header>
+                                    <TextBlock FontWeight="Normal" Text="{x:Static resx:ResUI.XdriveExtraTip}" />
+                                </Expander.Header>
+                                <views:JsonEditor x:Name="txtExtraXdrive" MinHeight="100" HorizontalAlignment="Stretch" />
+                            </Expander>
+                        </Grid>
+
+                        <!-- KCP -->
+                        <Grid x:Name="gridTransportKcp" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TransportHeaderType2}" />
+                            <ComboBox x:Name="cmbHeaderTypeKcp" Grid.Row="0" Grid.Column="1" Width="240" Height="36" HorizontalAlignment="Left" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbMtu}" />
+                            <TextBox x:Name="txtKcpMtu" Grid.Row="1" Grid.Column="1" Width="240" Height="36" HorizontalAlignment="Left" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="Seed" />
+                            <TextBox x:Name="txtKcpSeed" Grid.Row="2" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                        </Grid>
+
+                        <!-- gRPC -->
+                        <Grid x:Name="gridTransportGrpc" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TransportHeaderType4}" />
+                            <ComboBox x:Name="cmbHeaderTypeGrpc" Grid.Row="0" Grid.Column="1" Width="240" Height="36" HorizontalAlignment="Left" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TransportRequestHostTip5}" />
+                            <TextBox x:Name="txtRequestHostGrpc" Grid.Row="1" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TransportPathTip4}" />
+                            <TextBox x:Name="txtPathGrpc" Grid.Row="2" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                        </Grid>
+
+                        <!-- WebSocket -->
+                        <Grid x:Name="gridTransportWs" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbHost}" />
+                            <TextBox x:Name="txtRequestHostWs" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbPath}" />
+                            <TextBox x:Name="txtPathWs" Grid.Row="1" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                        </Grid>
+
+                        <!-- HTTPUpgrade -->
+                        <Grid x:Name="gridTransportHttpupgrade" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbHost}" />
+                            <TextBox x:Name="txtRequestHostHttpupgrade" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbPath}" />
+                            <TextBox x:Name="txtPathHttpupgrade" Grid.Row="1" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Card 4: Finalmask -->
+                <Border x:Name="gridFinalmask" Classes="v2f-card" Padding="18">
+                    <Grid ColumnDefinitions="220,*" ColumnSpacing="12">
+                        <TextBlock Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbFinalmask}" />
+                        <Button Grid.Column="1" HorizontalAlignment="Left" Classes="v2f-btn-ghost" Content="Редактировать Finalmask JSON ⋯">
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedLeft">
+                                    <views:JsonEditor x:Name="txtFinalmask" Width="460" MinHeight="160" HorizontalAlignment="Stretch" />
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Card 5: TLS / Reality -->
+                <Border x:Name="gridTls" Classes="v2f-card" Padding="18">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="v2f-kicker" Text="БЕЗОПАСНОСТЬ (TLS / REALITY)" />
+
+                        <Grid ColumnDefinitions="220,*" ColumnSpacing="12">
+                            <TextBlock Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbStreamSecurity}" />
+                            <ComboBox x:Name="cmbStreamSecurity" Grid.Column="1" Width="240" Height="36" HorizontalAlignment="Left" />
+                        </Grid>
+
+                        <!-- TLS More -->
+                        <Grid x:Name="gridTlsMore" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbSNI}" />
+                            <TextBox x:Name="txtSNI" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbFingerprint}" />
+                            <ComboBox x:Name="cmbFingerprint" Grid.Row="1" Grid.Column="1" Width="240" Height="36" HorizontalAlignment="Left" IsEditable="True" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbAlpn}" />
+                            <ComboBox x:Name="cmbAlpn" Grid.Row="2" Grid.Column="1" Width="240" Height="36" HorizontalAlignment="Left" IsEditable="True" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbAllowInsecure}" />
+                            <ToggleSwitch x:Name="togAllowInsecure" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Left" OffContent="" OnContent="" />
+
+                            <TextBlock Grid.Row="4" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbEchConfigList}" />
+                            <TextBox x:Name="txtEchConfigList" Grid.Row="4" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="5" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbVerifyPeerCertByName}" />
+                            <TextBox x:Name="txtVerifyPeerCertByName" Grid.Row="5" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="6" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbCertPinning}" />
+                            <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <TextBlock x:Name="labCertPinning" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" />
+                                <Button Classes="v2f-btn-ghost" Content="Сертификат ⋯">
+                                    <Button.Flyout>
+                                        <Flyout Placement="BottomEdgeAlignedLeft">
+                                            <StackPanel Width="420" Spacing="8" Margin="4">
+                                                <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{x:Static resx:ResUI.TbCertPinningTips}" TextWrapping="Wrap" />
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <Button x:Name="btnFetchCert" Classes="v2f-btn-ghost" Content="{x:Static resx:ResUI.TbFetchCert}" />
+                                                    <Button x:Name="btnFetchCertChain" Classes="v2f-btn-ghost" Content="{x:Static resx:ResUI.TbFetchCertChain}" />
+                                                </StackPanel>
+                                                <TextBlock FontSize="12" TextWrapping="Wrap">
+                                                    <Run Text="{x:Static resx:ResUI.TbCertSha256Tips}" />
+                                                    <Run FontWeight="Bold" Text="{x:Static resx:ResUI.TbXrayOnly}" />
+                                                </TextBlock>
+                                                <TextBox x:Name="txtCertSha256Pinning" Height="36" VerticalContentAlignment="Center" />
+                                                <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{x:Static resx:ResUI.TbFullCertTips}" TextWrapping="Wrap" />
+                                                <TextBox x:Name="txtCert" MinHeight="80" AcceptsReturn="True" Classes="TextArea" TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Reality More -->
+                        <Grid x:Name="gridRealityMore" ColumnDefinitions="220,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbSNI}" />
+                            <TextBox x:Name="txtSNI2" Grid.Row="0" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbFingerprint}" />
+                            <ComboBox x:Name="cmbFingerprint2" Grid.Row="1" Grid.Column="1" Width="240" Height="36" HorizontalAlignment="Left" IsEditable="True" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbPublicKey}" />
+                            <TextBox x:Name="txtPublicKey" Grid.Row="2" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbShortId}" />
+                            <TextBox x:Name="txtShortId" Grid.Row="3" Grid.Column="1" Width="240" Height="36" HorizontalAlignment="Left" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="4" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbSpiderX}" />
+                            <TextBox x:Name="txtSpiderX" Grid.Row="4" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+
+                            <TextBlock Grid.Row="5" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbMldsa65Verify}" />
+                            <TextBox x:Name="txtMldsa65Verify" Grid.Row="5" Grid.Column="1" Height="36" VerticalContentAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

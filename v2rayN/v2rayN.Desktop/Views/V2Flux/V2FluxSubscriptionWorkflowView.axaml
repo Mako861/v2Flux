@@ -1,0 +1,158 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxSubscriptionWorkflowView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:dto="clr-namespace:ServiceLib.Models.Dto;assembly=ServiceLib"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    MinWidth="600"
+    MaxWidth="720"
+    d:DesignHeight="600"
+    d:DesignWidth="660"
+    x:DataType="vms:SubscriptionWorkflowViewModel"
+    Design.DataContext="{x:Static dd:DesignData.SubscriptionWorkflow}"
+    mc:Ignorable="d">
+    <Border
+        Margin="12"
+        Padding="20"
+        Classes="v2f-card">
+        <StackPanel Spacing="16">
+
+            <!-- Header -->
+            <StackPanel Spacing="3">
+                <TextBlock Classes="v2f-kicker" Text="АВТОМАТИЗАЦИЯ" />
+                <TextBlock
+                    FontSize="18.5"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="{x:Static resx:ResUI.LvSubscriptionWorkflow}" />
+                <TextBlock
+                    FontSize="12.5"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    Text="Выберите подписки и шаги, которые выполнятся последовательно после обновления."
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- Subscriptions List -->
+            <StackPanel Spacing="6">
+                <TextBlock Classes="v2f-kicker" Text="ПОДПИСКИ" />
+                <Border
+                    Padding="10"
+                    Background="{DynamicResource V2FluxPanel2Brush}"
+                    BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <ScrollViewer Height="180" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="subscriptionList">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="6" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="dto:SubscriptionWorkflowModel">
+                                    <Border
+                                        Padding="10,7"
+                                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="9">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <TextBlock
+                                                Grid.Column="0"
+                                                VerticalAlignment="Center"
+                                                FontSize="13.5"
+                                                FontWeight="Medium"
+                                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                                Text="{Binding Remarks}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <ToggleSwitch
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                IsChecked="{Binding IsSelected}"
+                                                OffContent=""
+                                                OnContent="" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </StackPanel>
+
+            <!-- Options -->
+            <StackPanel x:Name="subscriptionOptions" Spacing="8">
+                <TextBlock Classes="v2f-kicker" Text="ДЕЙСТВИЯ" />
+
+                <Border
+                    Padding="12,9"
+                    Background="{DynamicResource V2FluxPanel2Brush}"
+                    BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{x:Static resx:ResUI.LvSubscriptionWorkflowUpdateWithProxy}" />
+                        <ToggleSwitch x:Name="chkUseProxy" Grid.Column="1" OffContent="" OnContent="" />
+                    </Grid>
+                </Border>
+
+                <Border
+                    Padding="12,9"
+                    Background="{DynamicResource V2FluxPanel2Brush}"
+                    BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{x:Static resx:ResUI.LvSubscriptionWorkflowAutoTest}" />
+                        <ToggleSwitch x:Name="chkAutoTest" Grid.Column="1" IsChecked="True" OffContent="" OnContent="" />
+                    </Grid>
+                </Border>
+
+                <Border
+                    Padding="12,9"
+                    Background="{DynamicResource V2FluxPanel2Brush}"
+                    BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{x:Static resx:ResUI.LvSubscriptionWorkflowAutoRemoveInvalid}" />
+                        <ToggleSwitch x:Name="chkAutoRemove" Grid.Column="1" OffContent="" OnContent="" />
+                    </Grid>
+                </Border>
+
+                <Border
+                    Padding="12,9"
+                    Background="{DynamicResource V2FluxPanel2Brush}"
+                    BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{x:Static resx:ResUI.LvSubscriptionWorkflowAutoSort}" />
+                        <ToggleSwitch x:Name="chkAutoSort" Grid.Column="1" IsChecked="True" OffContent="" OnContent="" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+
+            <!-- Footer -->
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="10">
+                <Button
+                    x:Name="btnClose"
+                    MinWidth="110"
+                    Classes="v2f-btn-ghost"
+                    Content="{x:Static resx:ResUI.menuClose}"
+                    IsCancel="True" />
+                <Button
+                    x:Name="btnRun"
+                    MinWidth="140"
+                    Classes="v2f-btn-accent"
+                    FontWeight="SemiBold"
+                    Content="{x:Static resx:ResUI.LvSubscriptionWorkflowRun}"
+                    IsDefault="True" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -48,7 +48,7 @@ public partial class App : Application
                         return;
                     }
                     RefreshTrayMenu();
-                    CreateMainWindow(viewLocator, desktop);
+                    CreateMainWindow(viewLocator, desktop, setup.AddedSubscriptionId);
                     desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
                 };
             }
@@ -67,41 +67,24 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    // The tray menu is created with App.axaml before the first-run language is
-    // chosen; x:Static headers were already resolved with the old culture.
-    // Update them after the language window closes. Order matches App.axaml:
-    // 0 show, 1 show/hide, 2 kill switch, 3 sep, 4 diagnostics, 5 sep,
-    // 6 add server, 7 sub update, 8 sep, 9 exit.
+    // v2Flux: delegate dynamic system tray menu building to V2FluxTrayMenuBuilder.
     internal void RefreshTrayMenu()
-    {
-        var icons = TrayIcon.GetIcons(this);
-        var menu = icons?.FirstOrDefault()?.Menu;
-        if (menu is null)
-        {
-            return;
-        }
-        var items = menu.Items.OfType<NativeMenuItem>().ToList();
-        if (items.Count < 10)
-        {
-            return;
-        }
-        items[0].Header = ResUI.TbDisplayGUI;
-        items[1].Header = ResUI.menuShowOrHideMainWindow;
-        items[4].Header = Thread.CurrentThread.CurrentUICulture.TwoLetterISOLanguageName == "ru"
-            ? "Собрать диагностический лог"
-            : "Collect diagnostic log";
-        items[6].Header = ResUI.menuAddServerViaClipboard;
-        items[7].Header = ResUI.menuSubUpdate;
-        items[9].Header = ResUI.menuExit;
-    }
+        => Views.V2Flux.V2FluxTrayMenuBuilder.Refresh(this, MenuAddServerViaClipboardClick, MenuExit_Click);
 
-    private static void CreateMainWindow(SimpleViewLocator viewLocator, IClassicDesktopStyleApplicationLifetime desktop)
+    internal void RequestTrayMenuRefresh()
+        => Views.V2Flux.V2FluxTrayMenuBuilder.RequestRefresh(this, MenuAddServerViaClipboardClick, MenuExit_Click);
+
+    private static void CreateMainWindow(SimpleViewLocator viewLocator, IClassicDesktopStyleApplicationLifetime desktop, string? autoUpdateSubId = null)
     {
         var mainWindowViewModel = new MainWindowViewModel();
         var mainWindow = (MainWindow)viewLocator.Build(mainWindowViewModel);
         mainWindow.ViewModel = mainWindowViewModel;
         desktop.MainWindow = mainWindow;
         mainWindow.Show();
+        if (!string.IsNullOrWhiteSpace(autoUpdateSubId))
+        {
+            Dispatcher.UIThread.Post(() => _ = mainWindowViewModel.UpdateSubscriptionProcess(autoUpdateSubId, false), DispatcherPriority.Background);
+        }
     }
 
     #region MacOS Activation

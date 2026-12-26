@@ -33,7 +33,7 @@ internal sealed class ManagedControllerService(PlanStore planStore)
         lock (planStore.SyncRoot)
         {
             if (!planStore.TryGetRunning(out var state)) return false;
-            var tun = ManagedConfigInputs.BuildTunSettings(preContext.AppConfig?.TunModeItem ?? Config.TunModeItem);
+            var tun = ManagedConfigInputs.BuildTunSettings(preContext.AppConfig?.TunModeItem ?? Config.TunModeItem, preContext.AppConfig?.V2FluxItem ?? Config.V2FluxItem);
             return string.Equals(ManagedConfigInputs.TunFingerprint(tun), state.TunFingerprint, StringComparison.Ordinal);
         }
     }
@@ -75,7 +75,7 @@ internal sealed class ManagedControllerService(PlanStore planStore)
                 return new RetResult(false, V2FluxText.HotReloadNoController, null);
             }
             var app = Config;
-            var tun = ManagedConfigInputs.BuildTunSettings(app.TunModeItem);
+            var tun = ManagedConfigInputs.BuildTunSettings(app.TunModeItem, app.V2FluxItem);
             if (!string.Equals(ManagedConfigInputs.TunFingerprint(tun), state.TunFingerprint, StringComparison.Ordinal))
             {
                 return new RetResult(false, V2FluxText.HotReloadTunChanged, null);

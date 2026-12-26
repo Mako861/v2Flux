@@ -1,0 +1,533 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxRulesView"
+    x:Name="root"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    d:DesignHeight="680"
+    d:DesignWidth="1120"
+    x:CompileBindings="False"
+    mc:Ignorable="d">
+    <UserControl.Styles>
+        <Style Selector="Button.v2f-seg">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxMutedBrush}" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="Button.v2f-seg.active">
+            <Setter Property="Background" Value="{DynamicResource V2FluxAccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid Margin="16,12,16,16" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12">
+
+        <!-- Page Head (matches Мониторинг / Настройки / Справка) -->
+        <StackPanel Grid.Row="0" Spacing="2">
+            <TextBlock
+                x:Name="txtRulesKicker"
+                Classes="v2f-kicker"
+                Text="V2FLUX · МАРШРУТИЗАЦИЯ MIHOMO" />
+            <TextBlock
+                FontSize="23"
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                Text="Редактор правил" />
+            <TextBlock
+                FontSize="13.5"
+                Foreground="{DynamicResource V2FluxMutedBrush}"
+                Text="Добавляйте сайты, программы и папки в два клика. Правила применяются поверх правил подписки." />
+        </StackPanel>
+
+        <!-- Engine Switcher Bar -->
+        <Border Grid.Row="1" Classes="v2f-card" Padding="12,9">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <Border Grid.Column="0" Classes="v2f-seg">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Button x:Name="btnEngineV2Flux" Classes="v2f-nav-tab active" Padding="12,5" Content="v2Flux (Mihomo)" />
+                        <Button x:Name="btnEngineV2RayN" Classes="v2f-nav-tab" Padding="12,5" Content="v2RayN (классические)" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="v2f-pill" VerticalAlignment="Center">
+                    <TextBlock
+                        x:Name="txtRulesActiveBadge"
+                        FontSize="12"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource V2FluxAccentBrush}"
+                        Text="Активен профиль: v2Flux" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Classic v2RayN routing card (shown when active profile is NOT v2Flux-managed or user picks v2RayN engine) -->
+        <Border
+            x:Name="panelV2RayNRouting"
+            Grid.Row="2"
+            Classes="v2f-card"
+            IsVisible="False">
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Grid.Column="0" Spacing="3">
+                        <TextBlock Classes="v2f-kicker" Text="КЛАССИЧЕСКИЙ РЕЖИМ V2RAYN" />
+                        <TextBlock
+                            FontSize="16"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                            Text="Маршрутизация активного профиля v2RayN" />
+                        <TextBlock
+                            FontSize="13"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            Text="Текущий профиль использует наборы правил v2RayN. Переключите набор ниже или откройте редактор правил."
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button
+                        x:Name="btnToggleV2FluxEditor"
+                        Grid.Column="1"
+                        VerticalAlignment="Top"
+                        Classes="v2f-btn-ghost"
+                        Content="Показать правила v2Flux" />
+                </Grid>
+
+                <WrapPanel ItemSpacing="10" LineSpacing="8" Orientation="Horizontal">
+                    <ComboBox
+                        x:Name="cmbV2RayNRouting"
+                        MinWidth="260"
+                        Height="36"
+                        VerticalAlignment="Center"
+                        DisplayMemberBinding="{Binding Remarks}" />
+                    <Button
+                        x:Name="btnOpenV2RayNRouting"
+                        Height="36"
+                        Padding="14,0"
+                        Classes="v2f-btn-accent"
+                        Content="Открыть редактор маршрутизации v2RayN" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Embedded inline v2Flux Mihomo Rules Editor -->
+        <Border
+            x:Name="panelV2FluxEditor"
+            Grid.Row="3"
+            Classes="v2f-card"
+            Padding="16">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowSpacing="10">
+
+                <!-- Top row: Rules / Global segmented switcher + Loaded configs & Preview -->
+                <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Button
+                            x:Name="btnSetRules"
+                            Classes="v2f-seg active"
+                            Content="Правила (Rules)" />
+                        <Button
+                            x:Name="btnSetGlobal"
+                            Classes="v2f-seg"
+                            Content="Правила перед Global" />
+                    </StackPanel>
+
+                    <WrapPanel
+                        Grid.Column="2"
+                        HorizontalAlignment="Right"
+                        ItemSpacing="6"
+                        LineSpacing="6"
+                        Orientation="Horizontal">
+                        <Button
+                            x:Name="btnPreview"
+                            Padding="10,6"
+                            CornerRadius="8"
+                            Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                            BorderThickness="1"
+                            Content="Предпросмотр правок"
+                            Foreground="{DynamicResource V2FluxTextBrush}"
+                            ToolTip.Tip="Сгенерировать Mihomo-конфиг с учётом ещё не сохранённых правок." />
+                        <Button
+                            x:Name="btnLoadedMihomo"
+                            Padding="10,6"
+                            CornerRadius="8"
+                            Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                            BorderThickness="1"
+                            Content="Mihomo – загружено"
+                            Foreground="{DynamicResource V2FluxTextBrush}" />
+                        <Button
+                            x:Name="btnLoadedXray"
+                            Padding="10,6"
+                            CornerRadius="8"
+                            Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                            BorderThickness="1"
+                            Content="Xray – загружено"
+                            Foreground="{DynamicResource V2FluxTextBrush}" />
+                    </WrapPanel>
+                </Grid>
+
+                <!-- Action toolbar -->
+                <WrapPanel
+                    Grid.Row="1"
+                    ItemSpacing="8"
+                    LineSpacing="6"
+                    Orientation="Horizontal">
+                    <Button
+                        x:Name="btnAdd"
+                        Classes="v2f-btn-accent"
+                        Padding="12,6"
+                        Content="+ Правило" />
+                    <Button
+                        x:Name="btnPickApp"
+                        Padding="12,6"
+                        CornerRadius="9"
+                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                        BorderThickness="1"
+                        Foreground="{DynamicResource V2FluxTextBrush}"
+                        Content="Программа (.exe)" />
+                    <Button
+                        x:Name="btnPickFolder"
+                        Padding="12,6"
+                        CornerRadius="9"
+                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                        BorderThickness="1"
+                        Foreground="{DynamicResource V2FluxTextBrush}"
+                        Content="Папка" />
+                    <Button
+                        x:Name="btnDuplicate"
+                        Padding="12,6"
+                        CornerRadius="9"
+                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                        BorderThickness="1"
+                        Foreground="{DynamicResource V2FluxTextBrush}"
+                        Content="Дублировать" />
+                    <Button
+                        x:Name="btnToggleRaw"
+                        Padding="12,6"
+                        CornerRadius="9"
+                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                        BorderThickness="1"
+                        Foreground="{DynamicResource V2FluxTextBrush}"
+                        Content="Raw-редактор" />
+                    <Button
+                        x:Name="btnImportRules"
+                        Padding="12,6"
+                        CornerRadius="9"
+                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                        BorderThickness="1"
+                        Foreground="{DynamicResource V2FluxTextBrush}"
+                        Content="Импорт…" />
+                    <Button
+                        x:Name="btnExportRules"
+                        Padding="12,6"
+                        CornerRadius="9"
+                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                        BorderThickness="1"
+                        Foreground="{DynamicResource V2FluxTextBrush}"
+                        Content="Экспорт…" />
+                </WrapPanel>
+
+                <!-- Inline Undo strip -->
+                <Border
+                    x:Name="barUndo"
+                    Grid.Row="2"
+                    Classes="v2f-announce"
+                    Padding="12,7"
+                    IsVisible="False">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <TextBlock
+                            x:Name="txtUndoMessage"
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            Foreground="{DynamicResource V2FluxTextBrush}"
+                            TextTrimming="CharacterEllipsis" />
+                        <Button
+                            x:Name="btnUndoLast"
+                            Grid.Column="1"
+                            Padding="10,4"
+                            Classes="v2f-btn-accent"
+                            FontSize="12.5"
+                            Content="Отменить" />
+                    </Grid>
+                </Border>
+
+                <!-- Search & status counters -->
+                <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBox
+                        x:Name="txtSearch"
+                        Grid.Column="0"
+                        Height="34"
+                        VerticalContentAlignment="Center"
+                        PlaceholderText="Поиск по типу, значению, политике, флагу или ошибке" />
+                    <StackPanel
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="12">
+                        <TextBlock
+                            x:Name="txtCount"
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource V2FluxTextStrongBrush}" />
+                        <TextBlock
+                            x:Name="txtErrors"
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            Foreground="{DynamicResource V2FluxMutedBrush}" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Content area: Inline Table OR Raw Editor -->
+                <Panel Grid.Row="4">
+                    <DataGrid
+                        x:Name="gridRules"
+                        AutoGenerateColumns="False"
+                        Background="Transparent"
+                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                        BorderThickness="1"
+                        CanUserAddRows="False"
+                        CanUserReorderColumns="False"
+                        CanUserSortColumns="False"
+                        GridLinesVisibility="All"
+                        HeadersVisibility="Column"
+                        SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Width="52" Header="Вкл">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox
+                                            Margin="4"
+                                            HorizontalAlignment="Center"
+                                            IsChecked="{Binding Enabled, Mode=TwoWay}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="195" Header="Тип">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox
+                                            Margin="2,0"
+                                            HorizontalAlignment="Stretch"
+                                            ItemsSource="{Binding RuleTypes, ElementName=root}"
+                                            SelectedItem="{Binding Type, Mode=TwoWay}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="*" Header="Значение">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBox
+                                            Margin="2,0"
+                                            VerticalAlignment="Center"
+                                            Text="{Binding Value, Mode=TwoWay}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="125" Header="Политика">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox
+                                            Margin="2,0"
+                                            HorizontalAlignment="Stretch"
+                                            ItemsSource="{Binding Policies, ElementName=root}"
+                                            SelectedItem="{Binding Policy, Mode=TwoWay}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="110" Header="Флаги">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBox
+                                            Margin="2,0"
+                                            VerticalAlignment="Center"
+                                            Text="{Binding Flags, Mode=TwoWay}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="210" Header="Проверка">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock
+                                            Margin="6,0"
+                                            VerticalAlignment="Center"
+                                            Foreground="{DynamicResource V2FluxDangerBrush}"
+                                            Text="{Binding Error}"
+                                            TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="106" Header="Действия">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel
+                                            VerticalAlignment="Center"
+                                            Orientation="Horizontal"
+                                            Spacing="3">
+                                            <Button
+                                                Padding="6,2"
+                                                Click="MoveUpRow_Click"
+                                                Content="↑"
+                                                ToolTip.Tip="Выше" />
+                                            <Button
+                                                Padding="6,2"
+                                                Click="MoveDownRow_Click"
+                                                Content="↓"
+                                                ToolTip.Tip="Ниже" />
+                                            <Button
+                                                Padding="6,2"
+                                                Click="DeleteRow_Click"
+                                                Content="×"
+                                                ToolTip.Tip="Удалить" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <Grid x:Name="panelRaw" IsVisible="False" RowDefinitions="Auto,*" RowSpacing="8">
+                        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                                <Button
+                                    x:Name="btnApplyRaw"
+                                    Padding="12,6"
+                                    Classes="v2f-btn-accent"
+                                    Content="Применить к таблице" />
+                                <Button
+                                    x:Name="btnFormatRaw"
+                                    Padding="12,6"
+                                    CornerRadius="9"
+                                    Content="Форматировать"
+                                    ToolTip.Tip="Привести строки к каноническому виду TYPE,VALUE,POLICY[,no-resolve]" />
+                            </StackPanel>
+                            <StackPanel
+                                Grid.Column="2"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="14">
+                                <TextBlock
+                                    x:Name="txtRawStatus"
+                                    VerticalAlignment="Center"
+                                    FontSize="12.5"
+                                    Foreground="{DynamicResource V2FluxMutedBrush}" />
+                                <TextBlock
+                                    x:Name="txtRawErrorCount"
+                                    VerticalAlignment="Center"
+                                    FontSize="12.5"
+                                    FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border
+                            Grid.Row="1"
+                            Background="{DynamicResource V2FluxInputBgBrush}"
+                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                            BorderThickness="1"
+                            ClipToBounds="True"
+                            CornerRadius="10">
+                            <Grid RowDefinitions="*,Auto">
+                                <Grid Grid.Row="0">
+                                    <ae:TextEditor
+                                        x:Name="txtRawEditor"
+                                        Padding="10,8"
+                                        Background="{DynamicResource V2FluxInputBgBrush}"
+                                        FontSize="13"
+                                        Foreground="{DynamicResource V2FluxTextBrush}"
+                                        HorizontalScrollBarVisibility="Auto"
+                                        LineNumbersForeground="{DynamicResource V2FluxDimBrush}"
+                                        LineNumbersMargin="0,0,10,0"
+                                        ShowLineNumbers="True"
+                                        TextChanged="RawText_Changed"
+                                        VerticalScrollBarVisibility="Auto"
+                                        WordWrap="False" />
+                                    <StackPanel
+                                        x:Name="emptyState"
+                                        MaxWidth="520"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        IsHitTestVisible="False"
+                                        Spacing="6">
+                                        <TextBlock
+                                            HorizontalAlignment="Center"
+                                            FontSize="16"
+                                            FontWeight="SemiBold"
+                                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                                            Text="Правил пока нет" />
+                                        <TextBlock
+                                            Foreground="{DynamicResource V2FluxDimBrush}"
+                                            TextAlignment="Center"
+                                            TextWrapping="Wrap"
+                                            Text="Введите строку TYPE,VALUE,POLICY[,no-resolve] или добавьте правило кнопками выше." />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border
+                                    Grid.Row="1"
+                                    Padding="10,6"
+                                    Background="{DynamicResource V2FluxPanel2Brush}"
+                                    BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                    BorderThickness="0,1,0,0">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock
+                                            x:Name="txtRawFirstError"
+                                            VerticalAlignment="Center"
+                                            FontSize="12.5"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            x:Name="txtRawCaret"
+                                            Grid.Column="1"
+                                            Margin="12,0,0,0"
+                                            VerticalAlignment="Center"
+                                            FontSize="12.5"
+                                            Foreground="{DynamicResource V2FluxDimBrush}" />
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Panel>
+
+                <!-- Footer -->
+                <Grid Grid.Row="5" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock
+                        x:Name="txtError"
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource V2FluxDangerBrush}"
+                        TextWrapping="Wrap" />
+                    <StackPanel
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Button
+                            x:Name="btnReset"
+                            Padding="14,8"
+                            CornerRadius="9"
+                            Content="Сбросить несохранённые" />
+                        <Button
+                            x:Name="btnSave"
+                            Padding="16,8"
+                            Classes="v2f-btn-accent"
+                            FontWeight="SemiBold"
+                            Content="Сохранить и применить" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

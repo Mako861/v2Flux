@@ -1,0 +1,125 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxMsgView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:avaloniaEdit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    d:DesignHeight="450"
+    d:DesignWidth="820"
+    Design.DataContext="{x:Static dd:DesignData.Msg}"
+    mc:Ignorable="d">
+    <DockPanel Margin="4" LastChildFill="True">
+        <!-- Toolbar -->
+        <Border
+            DockPanel.Dock="Top"
+            Margin="0,0,0,10"
+            Padding="12,8"
+            Background="{DynamicResource V2FluxPanel2Brush}"
+            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="12">
+            <WrapPanel VerticalAlignment="Center" Orientation="Horizontal">
+                <TextBox
+                    x:Name="cmbMsgFilter"
+                    Width="240"
+                    Height="34"
+                    Margin="0,0,12,0"
+                    VerticalContentAlignment="Center"
+                    PlaceholderText="{x:Static resx:ResUI.MsgFilterTitle}"
+                    ToolTip.Tip="{x:Static resx:ResUI.MsgFilterTitle}" />
+
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <Button
+                        x:Name="btnCopy"
+                        Classes="v2f-icon-sq"
+                        Click="menuMsgViewCopyAll_Click"
+                        ToolTip.Tip="{x:Static resx:ResUI.menuMsgViewCopyAll}">
+                        <PathIcon Width="15" Height="15" Data="{StaticResource SemiIconCopy}" />
+                    </Button>
+                    <Button
+                        x:Name="btnClear"
+                        Classes="v2f-icon-sq"
+                        Click="menuMsgViewClear_Click"
+                        ToolTip.Tip="{x:Static resx:ResUI.menuMsgViewClear}">
+                        <PathIcon Width="15" Height="15" Data="{StaticResource SemiIconDelete}" />
+                    </Button>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12.5"
+                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                        Text="{x:Static resx:ResUI.TbAutoRefresh}" />
+                    <ToggleSwitch
+                        x:Name="togAutoRefresh"
+                        VerticalAlignment="Center"
+                        IsChecked="True"
+                        OffContent=""
+                        OnContent="" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12.5"
+                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                        Text="{x:Static resx:ResUI.TbAutoScrollToEnd}" />
+                    <ToggleSwitch
+                        x:Name="togScrollToEnd"
+                        VerticalAlignment="Center"
+                        IsChecked="True"
+                        OffContent=""
+                        OnContent="" />
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+
+        <!-- Log Output -->
+        <Border
+            Padding="8"
+            Background="{DynamicResource V2FluxInputBgBrush}"
+            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="12">
+            <avaloniaEdit:TextEditor
+                Name="txtMsg"
+                Background="Transparent"
+                FontFamily="Cascadia Mono, Consolas, JetBrains Mono, monospace"
+                FontSize="12.5"
+                Foreground="{DynamicResource V2FluxTextBrush}"
+                IsReadOnly="True"
+                VerticalScrollBarVisibility="Auto"
+                WordWrap="True">
+                <avaloniaEdit:TextEditor.Options>
+                    <avaloniaEdit:TextEditorOptions AllowScrollBelowDocument="False" />
+                </avaloniaEdit:TextEditor.Options>
+                <avaloniaEdit:TextEditor.ContextFlyout>
+                    <MenuFlyout>
+                        <MenuItem
+                            x:Name="menuMsgViewSelectAll"
+                            Click="menuMsgViewSelectAll_Click"
+                            Header="{x:Static resx:ResUI.menuMsgViewSelectAll}"
+                            InputGesture="Ctrl+A" />
+                        <MenuItem
+                            x:Name="menuMsgViewCopy"
+                            Click="menuMsgViewCopy_Click"
+                            Header="{x:Static resx:ResUI.menuMsgViewCopy}"
+                            InputGesture="Ctrl+C" />
+                        <MenuItem
+                            x:Name="menuMsgViewCopyAll"
+                            Click="menuMsgViewCopyAll_Click"
+                            Header="{x:Static resx:ResUI.menuMsgViewCopyAll}" />
+                        <MenuItem
+                            x:Name="menuMsgViewClear"
+                            Click="menuMsgViewClear_Click"
+                            Header="{x:Static resx:ResUI.menuMsgViewClear}" />
+                    </MenuFlyout>
+                </avaloniaEdit:TextEditor.ContextFlyout>
+            </avaloniaEdit:TextEditor>
+        </Border>
+    </DockPanel>
+</UserControl>

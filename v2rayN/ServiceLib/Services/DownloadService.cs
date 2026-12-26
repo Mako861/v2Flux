@@ -315,6 +315,8 @@ public class DownloadService : IDisposable
         return null;
     }
 
+    public IReadOnlyDictionary<string, string>? LastResponseHeaders { get; private set; }
+
     /// <summary>
     ///     Downloads string content via HttpClient.
     /// </summary>
@@ -337,7 +339,19 @@ public class DownloadService : IDisposable
             timeoutCts.CancelAfter(Global.ProxyFetch);
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
-            return await client.GetStringAsync(url, linkedCts.Token);
+            using var response = await client.GetAsync(url, HttpCompletionOption.ResponseContentRead, linkedCts.Token);
+            response.EnsureSuccessStatusCode();
+            var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var header in response.Headers)
+            {
+                headers[header.Key] = string.Join(", ", header.Value);
+            }
+            foreach (var header in response.Content.Headers)
+            {
+                headers[header.Key] = string.Join(", ", header.Value);
+            }
+            LastResponseHeaders = headers;
+            return await response.Content.ReadAsStringAsync(linkedCts.Token);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

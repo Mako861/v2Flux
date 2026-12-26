@@ -6,27 +6,91 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vms="clr-namespace:v2rayN.Desktop.ViewModels"
     Title="Режим подписки"
-    Width="440"
-    Height="250"
+    Width="520"
+    MinWidth="460"
+    SizeToContent="Height"
     CanResize="False"
+    Background="{DynamicResource V2FluxBgBrush}"
     WindowStartupLocation="CenterOwner"
     x:DataType="vms:SubscriptionModeViewModel"
     mc:Ignorable="d">
-    <DockPanel Margin="24">
-        <StackPanel
-            Margin="0,20,0,0"
-            HorizontalAlignment="Right"
-            DockPanel.Dock="Bottom"
-            Orientation="Horizontal"
-            Spacing="8">
-            <Button x:Name="btnOk" MinWidth="100" Content="OK" IsDefault="True" />
-            <Button x:Name="btnCancel" MinWidth="100" Content="Отмена" IsCancel="True" />
+    <Border Margin="18" Classes="v2f-card" Padding="20">
+        <StackPanel Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="v2f-kicker" Text="ИМПОРТ ПОДПИСКИ" />
+                <TextBlock
+                    FontSize="18.5"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="Выберите режим подписки" />
+                <TextBlock
+                    FontSize="13"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    Text="Импортировать ссылки в управляемом формате v2Flux (TUN-only) или как классическую подписку v2RayN."
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="10">
+                <Border
+                    Padding="14,12"
+                    Background="{DynamicResource V2FluxPanel2Brush}"
+                    BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <RadioButton GroupName="SubscriptionMode" IsChecked="{Binding IsV2Flux, Mode=TwoWay}">
+                        <StackPanel Spacing="2" Margin="4,0,0,0">
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                Text="v2Flux (управляемый режим)" />
+                            <TextBlock
+                                FontSize="12.5"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                Text="Mihomo (TUN + правила) → Xray (соединения), поддержка заголовков подписки."
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </RadioButton>
+                </Border>
+
+                <Border
+                    Padding="14,12"
+                    Background="{DynamicResource V2FluxPanel2Brush}"
+                    BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <RadioButton GroupName="SubscriptionMode" IsChecked="{Binding IsV2RayN, Mode=TwoWay}">
+                        <StackPanel Spacing="2" Margin="4,0,0,0">
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                Text="v2RayN (классический)" />
+                            <TextBlock
+                                FontSize="12.5"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                Text="Штатный импорт ссылок и наборов правил v2RayN."
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </RadioButton>
+                </Border>
+            </StackPanel>
+
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="10">
+                <Button
+                    x:Name="btnCancel"
+                    MinWidth="110"
+                    Classes="v2f-btn-ghost"
+                    Content="Отмена"
+                    IsCancel="True" />
+                <Button
+                    x:Name="btnOk"
+                    MinWidth="120"
+                    Classes="v2f-btn-accent"
+                    FontWeight="SemiBold"
+                    Content="Продолжить"
+                    IsDefault="True" />
+            </StackPanel>
         </StackPanel>
-        <StackPanel Spacing="12">
-            <TextBlock FontSize="18" FontWeight="SemiBold" Text="Выберите режим подписки" />
-            <TextBlock Text="Импортировать ссылки в стандартном формате v2RayN или как v2Flux (TUN-only)." TextWrapping="Wrap" />
-            <RadioButton Content="v2RayN" GroupName="SubscriptionMode" IsChecked="{Binding IsV2RayN, Mode=TwoWay}" />
-            <RadioButton Content="v2Flux" GroupName="SubscriptionMode" IsChecked="{Binding IsV2Flux, Mode=TwoWay}" />
-        </StackPanel>
-    </DockPanel>
+    </Border>
 </Window>

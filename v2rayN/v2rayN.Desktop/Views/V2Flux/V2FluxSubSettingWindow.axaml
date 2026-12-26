@@ -1,0 +1,118 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxSubSettingWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:dialogHost="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="{x:Static resx:ResUI.menuSubSetting}"
+    Width="940"
+    Height="620"
+    MinWidth="720"
+    MinHeight="460"
+    Background="{DynamicResource V2FluxBgBrush}"
+    x:DataType="vms:SubSettingViewModel"
+    Design.DataContext="{x:Static dd:DesignData.SubSetting}"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner"
+    mc:Ignorable="d">
+    <dialogHost:DialogHost
+        CloseOnClickAway="True"
+        DisableOpeningAnimation="True"
+        Identifier="dialogHostSub">
+        <DockPanel Margin="18" LastChildFill="True">
+
+            <!-- Header + Toolbar -->
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,12" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Grid.Column="0" Spacing="2">
+                    <TextBlock Classes="v2f-kicker" Text="ПОДПИСКИ" />
+                    <TextBlock
+                        FontSize="19"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                        Text="Управление подписками" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button x:Name="menuSubAdd" Classes="v2f-btn-accent" FontWeight="SemiBold" Content="{x:Static resx:ResUI.menuSubAdd}" />
+                    <Button x:Name="menuSubEdit" Classes="v2f-btn-ghost" Content="{x:Static resx:ResUI.menuSubEdit}" />
+                    <Button x:Name="menuSubShare" Classes="v2f-btn-ghost" Content="{x:Static resx:ResUI.menuSubShare}" />
+                    <Button x:Name="menuSubDelete" Classes="v2f-btn-danger" Content="{x:Static resx:ResUI.menuSubDelete}" />
+                    <Button x:Name="menuClose" Classes="v2f-btn-ghost" Content="{x:Static resx:ResUI.menuClose}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- DataGrid Card -->
+            <Border Classes="v2f-card" Padding="10">
+                <DataGrid
+                    x:Name="lstSubscription"
+                    AutoGenerateColumns="False"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    CanUserAddRows="False"
+                    CanUserDeleteRows="False"
+                    CanUserResizeColumns="True"
+                    CanUserSortColumns="False"
+                    GridLinesVisibility="Horizontal"
+                    HeadersVisibility="Column"
+                    IsReadOnly="False"
+                    ItemsSource="{Binding SubItems}">
+                    <DataGrid.KeyBindings>
+                        <KeyBinding Command="{Binding SubDeleteCmd}" Gesture="Delete" />
+                    </DataGrid.KeyBindings>
+                    <DataGrid.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem x:Name="menuSubAdd2" Header="{x:Static resx:ResUI.menuSubAdd}" />
+                            <MenuItem x:Name="menuSubDelete2" Header="{x:Static resx:ResUI.menuSubDelete}" />
+                            <MenuItem x:Name="menuSubEdit2" Header="{x:Static resx:ResUI.menuSubEdit}" />
+                            <MenuItem x:Name="menuSubShare2" Header="{x:Static resx:ResUI.menuSubShare}" />
+                            <Separator />
+                            <MenuItem Header="{x:Static resx:ResUI.menuMoveTo}">
+                                <MenuItem x:Name="menuMoveTop" Header="{x:Static resx:ResUI.menuMoveTop}" />
+                                <MenuItem x:Name="menuMoveUp" Header="{x:Static resx:ResUI.menuMoveUp}" />
+                                <MenuItem x:Name="menuMoveDown" Header="{x:Static resx:ResUI.menuMoveDown}" />
+                                <MenuItem x:Name="menuMoveBottom" Header="{x:Static resx:ResUI.menuMoveBottom}" />
+                            </MenuItem>
+                        </ContextMenu>
+                    </DataGrid.ContextMenu>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn
+                            Width="*"
+                            Binding="{Binding Remarks}"
+                            Header="{x:Static resx:ResUI.LvRemarks}"
+                            IsReadOnly="True" />
+                        <DataGridTextColumn
+                            Width="1.6*"
+                            Binding="{Binding Url}"
+                            Header="{x:Static resx:ResUI.LvUrl}"
+                            IsReadOnly="True" />
+                        <DataGridCheckBoxColumn
+                            Width="90"
+                            Binding="{Binding Enabled}"
+                            Header="{x:Static resx:ResUI.LvEnabled}"
+                            IsReadOnly="True" />
+                        <DataGridTextColumn
+                            Width="130"
+                            Binding="{Binding AutoUpdateInterval}"
+                            Header="{x:Static resx:ResUI.LvAutoUpdateInterval}"
+                            IsReadOnly="True" />
+                        <DataGridTextColumn
+                            Width="140"
+                            Binding="{Binding UserAgent}"
+                            Header="{x:Static resx:ResUI.LvUserAgent}"
+                            IsReadOnly="True" />
+                        <DataGridTextColumn
+                            Width="80"
+                            Binding="{Binding Sort}"
+                            Header="{x:Static resx:ResUI.LvSort}"
+                            IsReadOnly="True"
+                            IsVisible="False" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+        </DockPanel>
+    </dialogHost:DialogHost>
+</Window>

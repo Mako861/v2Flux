@@ -1,0 +1,137 @@
+using ServiceLib.Models.Configs;
+using ServiceLib.V2Flux;
+
+namespace V2Flux.Tests;
+
+public class WaveDSettingsAndHelpersTests
+{
+    [Test]
+    public async Task DefaultSubscriptionModeDefaultsToV2Flux()
+    {
+        var item = new V2FluxItem();
+        await Assert.That(item.DefaultSubscriptionMode).IsEqualTo("v2flux");
+    }
+
+    [Test]
+    public async Task SubscriptionExpiryReminderEvaluatesAllSevenBucketsAndSuppressesDuplicateBucket()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+
+        await Assert.That(SubscriptionExpiryReminder.Evaluate(0, now, null)).IsNull();
+        await Assert.That(SubscriptionExpiryReminder.Evaluate(now.AddDays(4).ToUnixTimeSeconds(), now, null)).IsNull();
+
+        var b3d = SubscriptionExpiryReminder.Evaluate(now.AddHours(60).ToUnixTimeSeconds(), now, null, "Main", "Плановое обновление");
+        await Assert.That(b3d?.Bucket).IsEqualTo("3d");
+        await Assert.That(b3d?.Announce).IsEqualTo("Плановое обновление");
+
+        var b2d = SubscriptionExpiryReminder.Evaluate(now.AddHours(36).ToUnixTimeSeconds(), now, null);
+        await Assert.That(b2d?.Bucket).IsEqualTo("2d");
+
+        var b24h = SubscriptionExpiryReminder.Evaluate(now.AddHours(20).ToUnixTimeSeconds(), now, null);
+        await Assert.That(b24h?.Bucket).IsEqualTo("24h");
+
+        // Duplicate bucket suppressed
+        await Assert.That(SubscriptionExpiryReminder.Evaluate(now.AddHours(20).ToUnixTimeSeconds(), now, "24h")).IsNull();
+
+        // Escalation to tighter bucket allowed
+        var b12h = SubscriptionExpiryReminder.Evaluate(now.AddHours(10).ToUnixTimeSeconds(), now, "24h");
+        await Assert.That(b12h?.Bucket).IsEqualTo("12h");
+
+        var b6h = SubscriptionExpiryReminder.Evaluate(now.AddHours(5).ToUnixTimeSeconds(), now, "12h");
+        await Assert.That(b6h?.Bucket).IsEqualTo("6h");
+
+        var b3h = SubscriptionExpiryReminder.Evaluate(now.AddHours(2).ToUnixTimeSeconds(), now, "6h");
+        await Assert.That(b3h?.Bucket).IsEqualTo("3h");
+
+        var expired = SubscriptionExpiryReminder.Evaluate(now.AddMinutes(-5).ToUnixTimeSeconds(), now, "3h");
+        await Assert.That(expired?.Bucket).IsEqualTo("expired");
+    }
+
+    private sealed class SyncProgress<T>(Action<T> onReport) : IProgress<T>
+    {
+        public void Report(T value) => onReport(value);
+    }
+
+    [Test]
+    public async Task BatchedPingRunnerCapsConcurrencyAndReportsProgress()
+    {
+        var items = Enumerable.Range(0, 25).ToList();
+        var active = 0;
+        var maxActive = 0;
+        var lastCompleted = 0;
+        var totalSeen = 0;
+
+        var progress = new SyncProgress<PingBatchProgress>(p =>
+        {
+            int prev;
+            do
+            {
+                prev = Volatile.Read(ref lastCompleted);
+                if (p.Completed <= prev) break;
+            } while (Interlocked.CompareExchange(ref lastCompleted, p.Completed, prev) != prev);
+            Interlocked.Exchange(ref totalSeen, p.Total);
+        });
+
+        var results = await BatchedPingRunner.RunAsync(
+            items,
+            async (item, ct) =>
+            {
+                var current = Interlocked.Increment(ref active);
+                int snapshot;
+                do
+                {
+                    snapshot = Volatile.Read(ref maxActive);
+                    if (current <= snapshot) break;
+                } while (Interlocked.CompareExchange(ref maxActive, current, snapshot) != snapshot);
+
+                await Task.Delay(15, ct);
+                Interlocked.Decrement(ref active);
+                return item % 2 == 0;
+            },
+            maxConcurrency: 10,
+            progress: progress);
+
+        await Assert.That(results.Count).IsEqualTo(25);
+        await Assert.That(maxActive).IsLessThanOrEqualTo(10);
+        for (var i = 0; i < 25; i++)
+        {
+            await Assert.That(results[i].Item).IsEqualTo(i);
+            await Assert.That(results[i].Succeeded).IsEqualTo(i % 2 == 0);
+        }
+        await Assert.That(totalSeen).IsEqualTo(25);
+        await Assert.That(lastCompleted).IsEqualTo(25);
+    }
+
+    [Test]
+    public async Task BatchedPingRunnerSupportsCancellation()
+    {
+        var items = Enumerable.Range(0, 20).ToList();
+        using var cts = new CancellationTokenSource();
+        var started = 0;
+
+        var threw = false;
+        try
+        {
+            await BatchedPingRunner.RunAsync(
+                items,
+                async (_, ct) =>
+                {
+                    if (Interlocked.Increment(ref started) >= 3)
+                    {
+                        cts.Cancel();
+                    }
+                    await Task.Delay(100, ct);
+                    return true;
+                },
+                maxConcurrency: 2,
+                cancellationToken: cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            threw = true;
+        }
+
+        await Assert.That(threw).IsTrue();
+        await Assert.That(started).IsLessThan(20);
+    }
+}

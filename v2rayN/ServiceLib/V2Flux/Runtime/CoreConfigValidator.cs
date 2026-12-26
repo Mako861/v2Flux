@@ -51,6 +51,7 @@ internal static class CoreConfigValidator
             }
             if (!File.Exists(configFile))
             {
+                Logging.SaveLog($"{_tag}: {coreType} config file was not created; reload rejected");
                 return (false, $"Файл конфигурации {coreType} не был создан (работающее подключение не остановлено).");
             }
             if (coreType is not (ECoreType.Xray or ECoreType.mihomo)) return (true, null);
@@ -82,13 +83,12 @@ internal static class CoreConfigValidator
             using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Validator did not start.");
             try
             {
-                // Drain both streams without retaining or logging potentially sensitive config details.
-                var output = Task.WhenAll(
-                    process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, timeout.Token),
-                    process.StandardError.BaseStream.CopyToAsync(Stream.Null, timeout.Token));
+                var stdoutTask = ReadBoundedLinesAsync(process.StandardOutput, 25, 4096, timeout.Token);
+                var stderrTask = ReadBoundedLinesAsync(process.StandardError, 25, 4096, timeout.Token);
                 // Cancellation must not wait on a pipe read until the child exits.
                 await process.WaitForExitAsync(timeout.Token);
-                await output.WaitAsync(timeout.Token);
+                var stdoutLines = await stdoutTask.WaitAsync(timeout.Token);
+                var stderrLines = await stderrTask.WaitAsync(timeout.Token);
                 if (process.ExitCode == 0)
                 {
                     if (cacheKey.Length > 0)
@@ -98,7 +98,19 @@ internal static class CoreConfigValidator
                     }
                     return (true, null);
                 }
-                Logging.SaveLog($"{_tag}: {coreType} config validation failed (exit {process.ExitCode}); output suppressed");
+                Logging.SaveLog($"{_tag}: {coreType} config validation failed (exit {process.ExitCode})");
+                var lines = stderrLines.Concat(stdoutLines).Take(25).ToList();
+                if (lines.Count == 0)
+                {
+                    Logging.SaveLog($"{_tag}: {coreType} validator produced no output");
+                }
+                else
+                {
+                    foreach (var line in lines)
+                    {
+                        Logging.SaveLog($"{_tag}: {coreType} validator: {line}");
+                    }
+                }
             }
             catch (OperationCanceledException)
             {
@@ -117,11 +129,44 @@ internal static class CoreConfigValidator
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Logging.SaveLog($"{_tag}: {coreType} config validation failed: {ex.GetType().Name}");
+            Logging.SaveLog($"{_tag}: {coreType} config validation failed: {ex.GetType().Name}: {ex.Message}");
         }
         var guidance = coreType == ECoreType.mihomo
             ? "Проверьте пользовательские правила и обновите подписку"
             : "Проверьте профиль и настройки ядра";
         return (false, $"Конфигурация {coreType} не прошла проверку. {guidance} (работающее подключение не остановлено).");
+    }
+
+    internal static async Task<List<string>> ReadBoundedLinesAsync(
+        StreamReader reader, int maxLines, int maxChars, CancellationToken token)
+    {
+        var lines = new List<string>();
+        var totalChars = 0;
+        try
+        {
+            while (await reader.ReadLineAsync(token) is { } rawLine)
+            {
+                if (lines.Count >= maxLines || totalChars >= maxChars)
+                {
+                    continue; // Drain remaining output so the child process cannot block on a full pipe.
+                }
+                var line = rawLine.Trim();
+                if (line.Length == 0)
+                {
+                    continue;
+                }
+                var remaining = maxChars - totalChars;
+                if (line.Length > remaining)
+                {
+                    line = line[..remaining];
+                }
+                lines.Add(line);
+                totalChars += line.Length;
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        return lines;
     }
 }

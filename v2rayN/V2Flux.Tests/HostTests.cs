@@ -72,6 +72,7 @@ public class HostTests
             var store = new PlanStore();
             var host = new V2FluxHostImpl(store);
             var config = TestConfig();
+            config.V2FluxItem!.DirectXrayEgress = false;
             var node = new ProfileItem
             {
                 IndexId = "main-2",

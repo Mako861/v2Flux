@@ -21,6 +21,12 @@ public partial class ProfilesViewModel : MyReactiveObject
     private string _serverFilter = string.Empty;
     private readonly Dictionary<string, bool> _dicHeaderSort = new();
     private SpeedtestService? _speedtestService;
+    private readonly HashSet<string> _speedtestSeenIds = [];
+
+    [Reactive] public partial bool IsSpeedtesting { get; set; }
+    [Reactive] public partial int SpeedtestDone { get; set; }
+    [Reactive] public partial int SpeedtestTotal { get; set; }
+    [Reactive] public partial string SpeedtestProgressText { get; set; } = string.Empty;
     private string? _pendingSelectIndexId;
     private long _activationRevision;
     private readonly Func<Task>? _reloadActiveProfile;
@@ -81,6 +87,7 @@ public partial class ProfilesViewModel : MyReactiveObject
     public ReactiveCommand<RxVoid, RxVoid> SortServerResultCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> RemoveInvalidServerResultCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> FastRealPingCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> CancelSpeedtestCmd { get; }
 
     //servers export
     public ReactiveCommand<RxVoid, RxVoid> Export2ClientConfigCmd { get; }
@@ -186,6 +193,7 @@ public partial class ProfilesViewModel : MyReactiveObject
         {
             await ServerSpeedtest(ESpeedActionType.FastRealping);
         });
+        CancelSpeedtestCmd = ReactiveCommand.Create(ServerSpeedtestStop);
         MixedTestServerCmd = ReactiveCommand.CreateFromTask(async () =>
         {
             await ServerSpeedtest(ESpeedActionType.Mixedtest);
@@ -787,11 +795,18 @@ public partial class ProfilesViewModel : MyReactiveObject
                 actionType = ESpeedActionType.Realping;
             }
 
-            lstSelected = JsonUtils.Deserialize<List<ProfileItem>>(JsonUtils.Serialize(ProfileItems?.OrderBy(t => t.Sort).ToList()));
+            var orderedIds = ProfileItems?.OrderBy(t => t.Sort).Select(t => t.IndexId).ToList() ?? [];
+            lstSelected = orderedIds.Count > 0
+                ? await ConfigDbQuery.GetProfileItemsOrderedByIndexIds(orderedIds)
+                : [];
+            if (lstSelected.Count == 0 && ProfileItems is { Count: > 0 })
+            {
+                lstSelected = JsonUtils.Deserialize<List<ProfileItem>>(JsonUtils.Serialize(ProfileItems.OrderBy(t => t.Sort).ToList()));
+            }
         }
         else
         {
-            lstSelected = await GetProfileItems(false);
+            lstSelected = await GetProfileItems(true);
         }
 
         if (lstSelected is null || lstSelected.Count <= 0)
@@ -799,20 +814,41 @@ public partial class ProfilesViewModel : MyReactiveObject
             return;
         }
 
+        _speedtestSeenIds.Clear();
+        SpeedtestDone = 0;
+        SpeedtestTotal = lstSelected.Count;
+        SpeedtestProgressText = $"Пинг: 0 / {lstSelected.Count}";
+        IsSpeedtesting = true;
+
         _speedtestService ??= new SpeedtestService(_config, async (SpeedTestResult result) =>
         {
             RxSchedulers.MainThreadScheduler.Schedule(() =>
             {
+                if (result.IndexId.IsNotEmpty() && _speedtestSeenIds.Add(result.IndexId))
+                {
+                    SpeedtestDone = Math.Min(_speedtestSeenIds.Count, SpeedtestTotal);
+                    SpeedtestProgressText = $"Пинг: {SpeedtestDone} / {SpeedtestTotal}";
+                }
                 _ = SetSpeedTestResult(result);
             });
             await Task.CompletedTask;
         });
-        _speedtestService?.RunLoop(actionType, lstSelected);
+        var runTask = _speedtestService?.RunLoop(actionType, lstSelected);
+        if (runTask is not null)
+        {
+            _ = runTask.ContinueWith(_ =>
+                RxSchedulers.MainThreadScheduler.Schedule(() => IsSpeedtesting = false));
+        }
+        else
+        {
+            IsSpeedtesting = false;
+        }
     }
 
     public void ServerSpeedtestStop()
     {
         _speedtestService?.ExitLoop();
+        IsSpeedtesting = false;
     }
 
     private async Task Export2ClientConfigAsync(bool blClipboard)

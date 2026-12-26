@@ -1,0 +1,67 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxQrcodeView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Width="440"
+    mc:Ignorable="d">
+    <Border
+        Padding="20"
+        Background="{DynamicResource V2FluxBgBrush}"
+        BorderBrush="{DynamicResource V2FluxBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="18">
+        <StackPanel Spacing="14">
+            <!-- Header -->
+            <StackPanel Spacing="2">
+                <TextBlock Classes="v2f-kicker" Text="ПОДЕЛИТЬСЯ" />
+                <TextBlock
+                    FontSize="19"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="QR-код и ссылка" />
+            </StackPanel>
+
+            <!-- QR Card -->
+            <Border
+                HorizontalAlignment="Center"
+                Padding="12"
+                Background="{DynamicResource V2FluxPanelBrush}"
+                BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="14">
+                <Image
+                    x:Name="imgQrcode"
+                    Width="320"
+                    Height="320" />
+            </Border>
+
+            <!-- URL Field -->
+            <TextBox
+                x:Name="txtContent"
+                MaxHeight="96"
+                IsReadOnly="True"
+                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                TextWrapping="WrapWithOverflow" />
+
+            <!-- Actions -->
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <Button
+                    x:Name="btnCopy"
+                    Grid.Column="1"
+                    MinWidth="120"
+                    Classes="v2f-btn-accent"
+                    FontWeight="SemiBold"
+                    Content="Копировать" />
+                <Button
+                    x:Name="btnClose"
+                    Grid.Column="2"
+                    MinWidth="100"
+                    Classes="v2f-btn-ghost"
+                    Content="Закрыть"
+                    IsCancel="True" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

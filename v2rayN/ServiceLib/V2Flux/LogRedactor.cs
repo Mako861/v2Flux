@@ -28,21 +28,16 @@ public static class LogRedactor
         if (string.IsNullOrEmpty(text)) return string.Empty;
         try
         {
-            // Never retain an arbitrary raw configuration supplied by a core or exception.
-            if (Configuration.IsMatch(text))
-                return "<configuration redacted>";
-            var value = Url.Replace(text, "<url>");
-            value = UserPath.Replace(value, "<user-path>");
-            value = Assignments.Replace(value, "${key}<redacted>");
-            value = Auth.Replace(value, "<authorization>");
-            value = Uuid.Replace(value, "<uuid>");
-            value = Jwt.Replace(value, "<token>");
-            value = Opaque.Replace(value, "<key>");
-            value = Email.Replace(value, "<email>");
-            value = Ip.Replace(value, match => IsAddress(match.Value) ? "<ip>" : match.Value);
-            value = HostPort.Replace(value, "<endpoint>");
-            return preserveTypeNames ? value : Domain.Replace(value, match =>
-                LogFileExtensions.Contains(Path.GetExtension(match.Value)) ? match.Value : "<domain>");
+            if (text.Contains('\n') || text.Contains('\r'))
+            {
+                var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    lines[i] = RedactLine(lines[i], preserveTypeNames);
+                }
+                return string.Join('\n', lines);
+            }
+            return RedactLine(text, preserveTypeNames);
         }
         catch (RegexMatchTimeoutException)
         {
@@ -50,14 +45,54 @@ public static class LogRedactor
         }
     }
 
+    private static string RedactLine(string line, bool preserveTypeNames)
+    {
+        if (line.Length == 0) return string.Empty;
+        // Never retain an arbitrary raw configuration line supplied by a core or exception.
+        if (Configuration.IsMatch(line))
+            return "<configuration redacted>";
+        var value = Url.Replace(line, "<url>");
+        value = UserPath.Replace(value, "<user-path>");
+        value = Assignments.Replace(value, "${key}<redacted>");
+        value = Auth.Replace(value, "<authorization>");
+        value = Uuid.Replace(value, "<uuid>");
+        value = Jwt.Replace(value, "<token>");
+        value = Opaque.Replace(value, "<key>");
+        value = Email.Replace(value, "<email>");
+        value = Ip.Replace(value, match => IsAddress(match.Value) ? "<ip>" : match.Value);
+        value = HostPort.Replace(value, "<endpoint>");
+        return preserveTypeNames ? value : Domain.Replace(value, match =>
+            LogFileExtensions.Contains(Path.GetExtension(match.Value)) ? match.Value : "<domain>");
+    }
+
     private static bool IsAddress(string token)
     {
         if (token.StartsWith('[') && token.IndexOf(']') is > 0 and var close)
-            return IPAddress.TryParse(token[1..close], out _);
+        {
+            var inner = token[1..close];
+            var innerZone = inner.IndexOf('%');
+            return IPAddress.TryParse(innerZone < 0 ? inner : inner[..innerZone], out var bracketedIpv6)
+                && bracketedIpv6.AddressFamily == AddressFamily.InterNetworkV6;
+        }
         if (!token.Contains('.') && !token.Contains(':')) return false;
-        if (IPAddress.TryParse(token, out _)) return true;
-        var separator = token.LastIndexOf(':');
-        return separator > 0 && token[..separator].Contains('.') && token[(separator + 1)..].All(char.IsAsciiDigit)
-            && IPAddress.TryParse(token[..separator], out _);
+        if (token.Contains(':'))
+        {
+            var separator = token.LastIndexOf(':');
+            if (separator > 0 && separator < token.Length - 1 && token[(separator + 1)..].All(char.IsAsciiDigit))
+            {
+                var host = token[..separator];
+                if (host.Count(ch => ch == '.') == 3 && IPAddress.TryParse(host, out var ipv4Port)
+                    && ipv4Port.AddressFamily == AddressFamily.InterNetwork)
+                {
+                    return true;
+                }
+            }
+            var zone = token.IndexOf('%');
+            return IPAddress.TryParse(zone < 0 ? token : token[..zone], out var ipv6)
+                && ipv6.AddressFamily == AddressFamily.InterNetworkV6;
+        }
+        // IPAddress.TryParse accepts shorter dotted forms (e.g. "0.1.4", "8.0.6") as IPv4.
+        return token.Count(ch => ch == '.') == 3 && IPAddress.TryParse(token, out var ipv4)
+            && ipv4.AddressFamily == AddressFamily.InterNetwork;
     }
 }

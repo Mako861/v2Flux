@@ -40,7 +40,7 @@ public static class MihomoConfigGenerator
         builder.AppendLine($"ipv6: {Bool(tun.IPv6)}");
         builder.AppendLine("log-level: info");
         builder.AppendLine("enable-process: true");
-        builder.AppendLine("find-process-mode: always");
+        builder.AppendLine("find-process-mode: strict");
         builder.AppendLine("geodata-mode: true");
         builder.AppendLine("geodata-loader: memconservative");
         builder.AppendLine("unified-delay: true");
@@ -76,15 +76,19 @@ public static class MihomoConfigGenerator
 
     private static void AppendBridge(StringBuilder builder, BridgePlan plan)
     {
-        builder.AppendLine("listeners:");
-        builder.AppendLine("  - name: v2fl-protect");
-        builder.AppendLine("    type: shadowsocks");
-        builder.AppendLine("    listen: 127.0.0.1");
-        builder.AppendLine($"    port: {plan.ProtectPort}");
-        builder.AppendLine("    cipher: 2022-blake3-aes-128-gcm");
-        builder.AppendLine($"    password: {Quote(plan.ProtectKeyBase64)}");
-        builder.AppendLine("    udp: true");
-        builder.AppendLine("    proxy: DIRECT");
+        if (string.IsNullOrWhiteSpace(plan.DirectInterface))
+        {
+            builder.AppendLine("listeners:");
+            builder.AppendLine("  - name: v2fl-protect");
+            builder.AppendLine("    type: socks");
+            builder.AppendLine("    listen: 127.0.0.1");
+            builder.AppendLine($"    port: {plan.ProtectPort}");
+            builder.AppendLine("    users:");
+            builder.AppendLine("      - username: 'v2fl'");
+            builder.AppendLine($"        password: {Quote(plan.ProtectKeyBase64)}");
+            builder.AppendLine("    udp: true");
+            builder.AppendLine("    proxy: DIRECT");
+        }
         builder.AppendLine("proxies:");
         builder.AppendLine($"  - name: {Quote(ProxyName)}");
         builder.AppendLine("    type: socks5");
@@ -108,13 +112,23 @@ public static class MihomoConfigGenerator
         builder.AppendLine($"  enhanced-mode: {tun.DnsMode}");
         builder.AppendLine($"  fake-ip-range: {Quote(tun.FakeIpRange)}");
         builder.AppendLine("  respect-rules: true");
+        builder.AppendLine($"  direct-nameserver-follow-policy: {Bool(!tun.DirectDnsForDirectRules)}");
         builder.AppendLine("  default-nameserver:");
         builder.AppendLine("    - '1.1.1.1'");
+        builder.AppendLine("    - '8.8.8.8'");
         builder.AppendLine("  direct-nameserver:");
+        if (tun.DirectDnsForDirectRules)
+        {
+            builder.AppendLine("    - 'system'");
+        }
         builder.AppendLine("    - 'https://1.1.1.1/dns-query'");
         builder.AppendLine("  nameserver:");
         builder.AppendLine("    - 'https://1.1.1.1/dns-query'");
         builder.AppendLine("  proxy-server-nameserver:");
+        if (tun.DirectDnsForDirectRules)
+        {
+            builder.AppendLine("    - 'system'");
+        }
         builder.AppendLine("    - 'https://1.1.1.1/dns-query'");
         builder.AppendLine("  fake-ip-filter:");
         builder.AppendLine("    - '+.lan'");

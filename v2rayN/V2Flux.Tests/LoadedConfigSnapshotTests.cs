@@ -71,6 +71,7 @@ public class LoadedConfigSnapshotTests
             await File.WriteAllTextAsync(source, SourcePayload);
             ConfigState.Instance.SetCurrent(new Config { V2FluxItem = new V2FluxItem { TunOnly = false } });
             var config = TestConfig();
+            config.V2FluxItem = new V2FluxItem { DirectXrayEgress = false };
             var node = new ProfileItem
             {
                 IndexId = "main-loaded",
@@ -177,10 +178,10 @@ public class LoadedConfigSnapshotTests
                 return body;
             });
             var v2fl = new V2FluxItem { TunOnly = false, UserRulesText = "DOMAIN,before-reload.test,DIRECT" };
-            ConfigState.Instance.SetCurrent(new Config { V2FluxItem = v2fl });
-            V2FluxHost.Current = host;
             var config = TestConfig();
             config.V2FluxItem = v2fl;
+            ConfigState.Instance.SetCurrent(new Config { V2FluxItem = v2fl, TunModeItem = config.TunModeItem });
+            V2FluxHost.Current = host;
             config.Inbound = [new InItem { Protocol = nameof(EInboundProtocol.socks), LocalPort = controllerPort - (int)EInboundProtocol.api2 }];
             var node = new ProfileItem
             {

@@ -1,0 +1,70 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxExpiryReminderWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Срок действия подписки"
+    Width="560"
+    MinWidth="460"
+    Background="{DynamicResource V2FluxBgBrush}"
+    CanResize="False"
+    SizeToContent="Height"
+    WindowStartupLocation="CenterOwner"
+    x:CompileBindings="True">
+    <Border Margin="18" Classes="v2f-card" Padding="20">
+        <StackPanel Spacing="14">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="v2f-kicker" Text="ПОДПИСКА" />
+                <TextBlock
+                    x:Name="txtTitle"
+                    FontSize="18.5"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="Скоро истечёт подписка"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    x:Name="txtMessage"
+                    FontSize="13.5"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Border
+                x:Name="boxAnnounce"
+                Classes="v2f-announce"
+                IsVisible="False">
+                <TextBlock
+                    x:Name="txtAnnounce"
+                    FontSize="13"
+                    LineHeight="19"
+                    Foreground="{DynamicResource V2FluxTextBrush}"
+                    TextWrapping="Wrap" />
+            </Border>
+
+            <StackPanel
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    x:Name="btnWebPage"
+                    Padding="14,8"
+                    CornerRadius="9"
+                    Content="Кабинет"
+                    IsVisible="False" />
+                <Button
+                    x:Name="btnSupport"
+                    Padding="14,8"
+                    CornerRadius="9"
+                    Content="Поддержка"
+                    IsVisible="False" />
+                <Button
+                    x:Name="btnOk"
+                    MinWidth="110"
+                    Padding="14,8"
+                    Classes="v2f-btn-accent"
+                    FontWeight="SemiBold"
+                    Content="Понятно"
+                    IsDefault="True" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

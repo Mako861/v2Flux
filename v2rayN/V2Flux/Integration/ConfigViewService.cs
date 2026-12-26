@@ -136,7 +136,7 @@ internal sealed class ConfigViewService(PlanStore planStore)
         string? userRulesText,
         string? globalRulesText)
     {
-        var tun = ManagedConfigInputs.BuildTunSettings(app.TunModeItem);
+        var tun = ManagedConfigInputs.BuildTunSettings(app.TunModeItem, app.V2FluxItem);
         var xrayProcessPath = ManagedConfigInputs.ResolveXrayProcessPath();
         var mode = ResolvePreviewMode(app, globalRulesText);
         var rules = UserRuleTextParser.Parse(userRulesText ?? app.V2FluxItem?.UserRulesText, MihomoConfigGenerator.ProxyName);

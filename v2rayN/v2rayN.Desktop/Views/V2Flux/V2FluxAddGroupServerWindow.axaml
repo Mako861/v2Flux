@@ -1,0 +1,237 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxAddGroupServerWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    Title="{x:Static resx:ResUI.menuServers}"
+    Width="960"
+    Height="700"
+    MinWidth="760"
+    MinHeight="520"
+    Background="{DynamicResource V2FluxBgBrush}"
+    Design.DataContext="{x:Static dd:DesignData.AddGroupServer}"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner"
+    x:DataType="vms:AddGroupServerViewModel"
+    mc:Ignorable="d">
+    <DockPanel Margin="18" LastChildFill="True">
+
+        <!-- Header -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="2">
+            <TextBlock Classes="v2f-kicker" Text="ГРУППА СЕРВЕРОВ" />
+            <TextBlock
+                x:Name="txtHeaderTitle"
+                FontSize="19"
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                Text="{x:Static resx:ResUI.menuServers}" />
+        </StackPanel>
+
+        <!-- Footer -->
+        <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                <Button
+                    x:Name="btnCancel"
+                    MinWidth="110"
+                    Classes="v2f-btn-ghost"
+                    Content="{x:Static resx:ResUI.TbCancel}"
+                    IsCancel="True" />
+                <Button
+                    x:Name="btnSave"
+                    MinWidth="130"
+                    Classes="v2f-btn-accent"
+                    FontWeight="SemiBold"
+                    Content="{x:Static resx:ResUI.TbConfirm}"
+                    IsDefault="True" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Top Metadata Card -->
+        <Border DockPanel.Dock="Top" Classes="v2f-card" Padding="14" Margin="0,0,0,12">
+            <Grid ColumnDefinitions="*,220,Auto" ColumnSpacing="14">
+                <StackPanel Grid.Column="0" Spacing="4">
+                    <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.TbRemarks}" />
+                    <TextBox x:Name="txtRemarks" Height="36" VerticalContentAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.TbCoreType}" />
+                    <ComboBox x:Name="cmbCoreType" Height="36" HorizontalAlignment="Stretch" />
+                </StackPanel>
+
+                <StackPanel x:Name="gridPolicyGroup" Grid.Column="2" Width="220" Spacing="4">
+                    <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.TbPolicyGroupType}" />
+                    <ComboBox x:Name="cmbPolicyGroupType" Height="36" HorizontalAlignment="Stretch" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Tabs -->
+        <TabControl x:Name="tabControl" HorizontalContentAlignment="Stretch">
+            <TabItem HorizontalAlignment="Left" Header="{x:Static resx:ResUI.menuServerList}">
+                <Border Classes="v2f-card" Padding="18" Margin="0,10,0,0" VerticalAlignment="Top">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.menuSubscription}" />
+                            <ComboBox
+                                x:Name="cmbSubChildItems"
+                                Height="36"
+                                HorizontalAlignment="Stretch"
+                                DisplayMemberBinding="{Binding Remarks}"
+                                ItemsSource="{Binding SubItems}" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{DynamicResource V2FluxDimBrush}"
+                                Text="{x:Static resx:ResUI.TbPolicyGroupSubChildTip}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvFilter}" />
+                            <ComboBox
+                                x:Name="cmbFilter"
+                                Height="36"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Center"
+                                IsEditable="True" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </TabItem>
+
+            <TabItem HorizontalAlignment="Left" Header="{x:Static resx:ResUI.menuServerList2}">
+                <Border Classes="v2f-card" Padding="10" Margin="0,10,0,0">
+                    <DataGrid
+                        x:Name="lstChild"
+                        AutoGenerateColumns="False"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        CanUserAddRows="False"
+                        CanUserDeleteRows="False"
+                        CanUserReorderColumns="False"
+                        CanUserResizeColumns="True"
+                        CanUserSortColumns="False"
+                        GridLinesVisibility="Horizontal"
+                        HeadersVisibility="All"
+                        IsReadOnly="False"
+                        ItemsSource="{Binding ChildItemsObs}"
+                        SelectionMode="Extended"
+                        ShowRowNumbers="True">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem x:Name="menuAddChildServer" Header="{x:Static resx:ResUI.menuAddChildServer}" />
+                                <MenuItem
+                                    x:Name="menuRemoveChildServer"
+                                    Header="{x:Static resx:ResUI.menuRemoveChildServer}"
+                                    InputGesture="Back" />
+                                <MenuItem
+                                    x:Name="menuSelectAllChild"
+                                    Header="{x:Static resx:ResUI.menuSelectAll}"
+                                    InputGesture="Ctrl+A" />
+                                <Separator />
+                                <MenuItem
+                                    x:Name="menuMoveTop"
+                                    Header="{x:Static resx:ResUI.menuMoveTop}"
+                                    InputGesture="T" />
+                                <MenuItem
+                                    x:Name="menuMoveUp"
+                                    Header="{x:Static resx:ResUI.menuMoveUp}"
+                                    InputGesture="U" />
+                                <MenuItem
+                                    x:Name="menuMoveDown"
+                                    Header="{x:Static resx:ResUI.menuMoveDown}"
+                                    InputGesture="D" />
+                                <MenuItem
+                                    x:Name="menuMoveBottom"
+                                    Header="{x:Static resx:ResUI.menuMoveBottom}"
+                                    InputGesture="B" />
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn
+                                Width="120"
+                                Binding="{Binding ConfigType}"
+                                Header="{x:Static resx:ResUI.LvServiceType}"
+                                IsReadOnly="True" />
+                            <DataGridTextColumn
+                                Width="*"
+                                Binding="{Binding Remarks}"
+                                Header="{x:Static resx:ResUI.LvRemarks}"
+                                IsReadOnly="True" />
+                            <DataGridTextColumn
+                                Width="*"
+                                Binding="{Binding Address}"
+                                Header="{x:Static resx:ResUI.LvAddress}"
+                                IsReadOnly="True" />
+                            <DataGridTextColumn
+                                Width="90"
+                                Binding="{Binding Port}"
+                                Header="{x:Static resx:ResUI.LvPort}"
+                                IsReadOnly="True" />
+                            <DataGridTextColumn
+                                Width="100"
+                                Binding="{Binding Network}"
+                                Header="{x:Static resx:ResUI.LvTransportProtocol}"
+                                IsReadOnly="True" />
+                            <DataGridTextColumn
+                                Width="100"
+                                Binding="{Binding StreamSecurity}"
+                                Header="{x:Static resx:ResUI.LvTLS}"
+                                IsReadOnly="True" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+            </TabItem>
+
+            <TabItem HorizontalAlignment="Left" Header="{x:Static resx:ResUI.menuServerListPreview}">
+                <Border Classes="v2f-card" Padding="10" Margin="0,10,0,0">
+                    <DataGrid
+                        x:Name="lstPreviewChild"
+                        AutoGenerateColumns="False"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        CanUserReorderColumns="False"
+                        CanUserResizeColumns="True"
+                        CanUserSortColumns="False"
+                        GridLinesVisibility="Horizontal"
+                        HeadersVisibility="All"
+                        IsReadOnly="True"
+                        ItemsSource="{Binding AllProfilePreviewItemsObs}"
+                        SelectionMode="Extended"
+                        ShowRowNumbers="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn
+                                Width="120"
+                                Binding="{Binding ConfigType}"
+                                Header="{x:Static resx:ResUI.LvServiceType}" />
+                            <DataGridTextColumn
+                                Width="*"
+                                Binding="{Binding Remarks}"
+                                Header="{x:Static resx:ResUI.LvRemarks}" />
+                            <DataGridTextColumn
+                                Width="*"
+                                Binding="{Binding Address}"
+                                Header="{x:Static resx:ResUI.LvAddress}" />
+                            <DataGridTextColumn
+                                Width="90"
+                                Binding="{Binding Port}"
+                                Header="{x:Static resx:ResUI.LvPort}" />
+                            <DataGridTextColumn
+                                Width="100"
+                                Binding="{Binding Network}"
+                                Header="{x:Static resx:ResUI.LvTransportProtocol}" />
+                            <DataGridTextColumn
+                                Width="100"
+                                Binding="{Binding StreamSecurity}"
+                                Header="{x:Static resx:ResUI.LvTLS}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

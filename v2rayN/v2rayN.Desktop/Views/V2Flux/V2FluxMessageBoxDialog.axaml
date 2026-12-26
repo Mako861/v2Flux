@@ -1,0 +1,63 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxMessageBoxDialog"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    Width="440"
+    MinWidth="360"
+    MaxWidth="600"
+    Background="{DynamicResource V2FluxBgBrush}"
+    CanResize="False"
+    ShowInTaskbar="False"
+    SizeToContent="Height"
+    WindowDecorations="Full"
+    WindowStartupLocation="CenterOwner"
+    mc:Ignorable="d">
+    <StackPanel Margin="20" Spacing="14">
+        <TextBlock
+            x:Name="txtCaption"
+            FontSize="16"
+            FontWeight="SemiBold"
+            Foreground="{DynamicResource V2FluxTextStrongBrush}"
+            TextWrapping="Wrap" />
+
+        <Border Classes="v2f-card" Padding="14">
+            <ScrollViewer
+                MinHeight="48"
+                MaxHeight="300"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <TextBlock
+                    x:Name="txtMessage"
+                    VerticalAlignment="Center"
+                    FontSize="13.5"
+                    Foreground="{DynamicResource V2FluxTextBrush}"
+                    LineHeight="21"
+                    TextWrapping="Wrap" />
+            </ScrollViewer>
+        </Border>
+
+        <StackPanel
+            HorizontalAlignment="Right"
+            Orientation="Horizontal"
+            Spacing="10">
+            <Button
+                x:Name="btnNo"
+                MinWidth="100"
+                HorizontalContentAlignment="Center"
+                Classes="v2f-btn-ghost"
+                Content="{x:Static resx:ResUI.TbCancel}"
+                IsCancel="True" />
+            <Button
+                x:Name="btnYes"
+                MinWidth="110"
+                HorizontalContentAlignment="Center"
+                Classes="v2f-btn-accent"
+                FontWeight="SemiBold"
+                Content="{x:Static resx:ResUI.TbConfirm}"
+                IsDefault="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

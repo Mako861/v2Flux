@@ -38,7 +38,7 @@ internal static class ManagedConfigInputs
     /// Builds the TUN settings for Mihomo from the v2RayN TUN options. Kept in
     /// one place so preview, start and hot-reload produce identical settings.
     /// </summary>
-    internal static TunSettings BuildTunSettings(TunModeItem? item)
+    internal static TunSettings BuildTunSettings(TunModeItem? item, V2FluxItem? v2flux = null)
     {
         item ??= new TunModeItem();
         var rawDnsMode = item.DnsMode?.Trim().ToLowerInvariant();
@@ -51,21 +51,22 @@ internal static class ManagedConfigInputs
         // Enhanced DNS mode is separate; legacy redir-host is still honoured.
         var enhancedMode = rawDnsMode is "redir-host" or "redir_host" ? "redir-host" : "fake-ip";
         return new TunSettings(
-            Stack: string.IsNullOrWhiteSpace(item.Stack) ? "mixed" : item.Stack,
+            Stack: string.IsNullOrWhiteSpace(item.Stack) ? "system" : item.Stack,
             StrictRoute: true,
             Mtu: item.Mtu > 0 ? item.Mtu : 9000,
             DnsMode: enhancedMode,
             RouteExcludeAddress: null,
             AutoRoute: true,
             IPv6: item.EnableIPv6Address,
-            TunDnsMode: "hijack");
+            TunDnsMode: "hijack",
+            DirectDnsForDirectRules: v2flux?.DirectDnsForDirectRules ?? true);
     }
 
     internal static string TunFingerprint(TunSettings tun)
         => string.Join('|',
             tun.Stack, tun.StrictRoute, tun.Mtu, tun.DnsMode, tun.TunDnsMode ?? string.Empty,
             tun.RouteExcludeAddress is null ? string.Empty : string.Join(",", tun.RouteExcludeAddress),
-            tun.Device, tun.FakeIpRange, tun.AutoRoute, tun.IPv6);
+            tun.Device, tun.FakeIpRange, tun.AutoRoute, tun.IPv6, tun.DirectDnsForDirectRules);
 
     internal static string ResolveXrayProcessPath()
     {
@@ -124,6 +125,7 @@ internal static class ManagedConfigInputs
         var builder = new StringBuilder();
         builder.Append("mode=").Append(mode).Append('\n');
         builder.Append("source=").Append(state.Plan.SourceHash).Append('\n');
+        builder.Append("directIface=").Append(state.Plan.DirectInterface ?? string.Empty).Append('\n');
         builder.Append("tun=").Append(TunFingerprint(tun)).Append('\n');
         builder.Append("xray=").Append(xrayProcessPath).Append('\n');
         builder.Append("servers=").Append(string.Join('\u001e', state.ServerDomainsOrIps)).Append('\n');

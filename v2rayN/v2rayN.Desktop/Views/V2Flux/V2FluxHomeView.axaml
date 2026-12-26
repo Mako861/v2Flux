@@ -1,0 +1,1002 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxHomeView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:v2rayN.Desktop.Views.V2Flux"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    d:DesignHeight="720"
+    d:DesignWidth="1220"
+    x:CompileBindings="True"
+    x:DataType="vms:MainWindowViewModel"
+    mc:Ignorable="d">
+    <UserControl.Styles>
+        <Style Selector="ToggleButton.v2f-orb">
+            <Setter Property="Background" Value="{DynamicResource V2FluxOrbBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border
+                        Width="{TemplateBinding Width}"
+                        Height="{TemplateBinding Height}"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.v2f-orb:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.v2f-orb:checked">
+            <Setter Property="Background" Value="{DynamicResource V2FluxOrbOnBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxSuccessBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.v2f-orb:checked:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBrush}" />
+        </Style>
+
+        <Style Selector="Button.v2f-seg-btn">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxMutedBrush}" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.v2f-seg-btn.active">
+            <Setter Property="Background" Value="{DynamicResource V2FluxAccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style Selector="ListBox#lstServerCards > ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="12" />
+        </Style>
+        <Style Selector="ListBox#lstServerCards > ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox#lstServerCards > ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox#lstServerCards > ListBoxItem:selected Border.v2f-srv-row">
+            <Setter Property="Background" Value="{DynamicResource V2FluxAccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBrush}" />
+        </Style>
+        <Style Selector="ListBox#lstServerCards > ListBoxItem:pointerover Border.v2f-srv-row">
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid
+        Margin="16,12,16,16"
+        ColumnDefinitions="340,*,310"
+        ColumnSpacing="14">
+
+        <!-- ── LEFT COLUMN: Servers & Subscriptions Card List ── -->
+        <Border Grid.Column="0" Classes="v2f-card" Padding="14">
+            <DockPanel LastChildFill="True">
+
+                <!-- Header: Подписки / Серверы [N] + Добавить -->
+                <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Classes="v2f-kicker" Text="ПОДПИСКИ" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock
+                                    FontSize="18.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                    Text="Серверы" />
+                                <Border Classes="v2f-pill" VerticalAlignment="Center">
+                                    <TextBlock
+                                        x:Name="txtServerCount"
+                                        FontSize="12"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource V2FluxAccentBrush}"
+                                        Text="0" />
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Button
+                            x:Name="btnAddProfile"
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Classes="v2f-btn-accent"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Padding="12,6"
+                            Content="+ Добавить">
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem x:Name="flyAddViaClipboard" Header="{x:Static resx:ResUI.menuAddServerViaClipboard}" InputGesture="Ctrl+V" />
+                                    <MenuItem x:Name="flyAddViaScan" Header="{x:Static resx:ResUI.menuAddServerViaScan}" InputGesture="Ctrl+S" />
+                                    <MenuItem x:Name="flyAddViaImage" Header="{x:Static resx:ResUI.menuAddServerViaImage}" />
+                                    <Separator />
+                                    <MenuItem x:Name="flyAddCustom" Header="{x:Static resx:ResUI.menuAddCustomServer}" />
+                                    <MenuItem x:Name="flyAddPolicyGroup" Header="{x:Static resx:ResUI.menuAddPolicyGroupServer}" />
+                                    <MenuItem x:Name="flyAddProxyChain" Header="{x:Static resx:ResUI.menuAddProxyChainServer}" />
+                                    <MenuItem x:Name="flyAddCustomOutbound" Header="{x:Static resx:ResUI.menuAddCustomOutboundServer}" />
+                                    <Separator />
+                                    <MenuItem x:Name="flyAddVless" Header="{x:Static resx:ResUI.menuAddVlessServer}" />
+                                    <MenuItem x:Name="flyAddVmess" Header="{x:Static resx:ResUI.menuAddVmessServer}" />
+                                    <MenuItem x:Name="flyAddShadowsocks" Header="{x:Static resx:ResUI.menuAddShadowsocksServer}" />
+                                    <MenuItem x:Name="flyAddTrojan" Header="{x:Static resx:ResUI.menuAddTrojanServer}" />
+                                    <MenuItem x:Name="flyAddHysteria2" Header="{x:Static resx:ResUI.menuAddHysteria2Server}" />
+                                    <MenuItem x:Name="flyAddTuic" Header="{x:Static resx:ResUI.menuAddTuicServer}" />
+                                    <MenuItem x:Name="flyAddWireguard" Header="{x:Static resx:ResUI.menuAddWireguardServer}" />
+                                    <MenuItem x:Name="flyAddAnytls" Header="{x:Static resx:ResUI.menuAddAnytlsServer}" />
+                                    <MenuItem x:Name="flyAddNaive" Header="{x:Static resx:ResUI.menuAddNaiveServer}" />
+                                    <MenuItem x:Name="flyAddMasque" Header="{x:Static resx:ResUI.menuAddMasqueServer}" />
+                                    <MenuItem x:Name="flyAddSocks" Header="{x:Static resx:ResUI.menuAddSocksServer}" />
+                                    <MenuItem x:Name="flyAddHttp" Header="{x:Static resx:ResUI.menuAddHttpServer}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </Grid>
+
+                    <!-- Filter Row 1: Subscription dropdown + Manage Subs -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <ComboBox
+                            x:Name="cmbSubFilter"
+                            Grid.Column="0"
+                            Height="36"
+                            HorizontalAlignment="Stretch"
+                            DisplayMemberBinding="{Binding Remarks}"
+                            ItemsSource="{Binding ProfilesViewModel.SubItems}" />
+                        <Button
+                            x:Name="btnManageSubs"
+                            Grid.Column="1"
+                            Classes="v2f-icon-sq"
+                            ToolTip.Tip="{x:Static resx:ResUI.menuSubSetting}">
+                            <PathIcon
+                                Width="16"
+                                Height="16"
+                                Data="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                        </Button>
+                    </Grid>
+
+                    <!-- Filter Row 2: Search + Ping All + List Operations Menu -->
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                        <TextBox
+                            x:Name="txtServerSearch"
+                            Grid.Column="0"
+                            Height="36"
+                            VerticalContentAlignment="Center"
+                            PlaceholderText="Поиск сервера…" />
+                        <Button
+                            x:Name="btnPingAll"
+                            Grid.Column="1"
+                            Classes="v2f-icon-sq"
+                            ToolTip.Tip="Проверить пинг всех (по 10)">
+                            <PathIcon
+                                Width="16"
+                                Height="16"
+                                Data="{StaticResource SemiIconBolt}" />
+                        </Button>
+                        <Button
+                            x:Name="btnServerListMenu"
+                            Grid.Column="2"
+                            Classes="v2f-icon-sq"
+                            Content="☰"
+                            FontSize="15"
+                            ToolTip.Tip="Подписки и массовые действия" />
+                    </Grid>
+
+                    <!-- Batched Ping Progress Bar -->
+                    <Border
+                        x:Name="barSpeedtestProgress"
+                        Padding="10,7"
+                        Classes="v2f-announce"
+                        IsVisible="{Binding ProfilesViewModel.IsSpeedtesting}">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock
+                                    Grid.Column="0"
+                                    FontSize="12.5"
+                                    Foreground="{DynamicResource V2FluxTextBrush}"
+                                    Text="{Binding ProfilesViewModel.SpeedtestProgressText}" />
+                                <Button
+                                    x:Name="btnCancelSpeedtest"
+                                    Grid.Column="1"
+                                    Padding="8,1"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    FontSize="12"
+                                    Foreground="{DynamicResource V2FluxAccentBrush}"
+                                    Content="Отмена" />
+                            </Grid>
+                            <ProgressBar
+                                Height="5"
+                                Maximum="{Binding ProfilesViewModel.SpeedtestTotal}"
+                                Minimum="0"
+                                Value="{Binding ProfilesViewModel.SpeedtestDone}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Server Card List -->
+                <Panel>
+                    <ListBox
+                        x:Name="lstServerCards"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="local:ServerCardRow">
+                                <Border
+                                    Classes="v2f-srv-row"
+                                    Background="{DynamicResource V2FluxPanel2Brush}"
+                                    BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="10,9">
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                                        <!-- Rounded-Rect Colored Vector Flag (or '?' fallback) -->
+                                        <Border
+                                            Grid.Column="0"
+                                            Width="28"
+                                            Height="20"
+                                            VerticalAlignment="Center"
+                                            Background="{DynamicResource V2FluxPanel3Brush}"
+                                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                            BorderThickness="1"
+                                            ClipToBounds="True"
+                                            CornerRadius="4">
+                                            <Panel>
+                                                <Image
+                                                    Stretch="UniformToFill"
+                                                    IsVisible="{Binding HasFlagImage}"
+                                                    Source="{Binding FlagImage}" />
+                                                <TextBlock
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    FontSize="11"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{DynamicResource V2FluxDimBrush}"
+                                                    IsVisible="{Binding !HasFlagImage}"
+                                                    Text="?" />
+                                            </Panel>
+                                        </Border>
+
+                                        <!-- Remark (ellipsis-safe!) + Optional Protocol/Sub -->
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock
+                                                FontSize="13.5"
+                                                FontWeight="SemiBold"
+                                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                                Text="{Binding Title}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <TextBlock
+                                                FontSize="11.5"
+                                                Foreground="{DynamicResource V2FluxDimBrush}"
+                                                IsVisible="{Binding HasSubtitle}"
+                                                Text="{Binding Subtitle}"
+                                                TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+
+                                        <!-- Ping Capsule + АКТИВЕН label -->
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="2">
+                                            <Border
+                                                HorizontalAlignment="Right"
+                                                Padding="7,2"
+                                                CornerRadius="999"
+                                                BorderThickness="1"
+                                                Background="{Binding PingBgBrush}"
+                                                BorderBrush="{Binding PingBorderBrush}">
+                                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                    <Ellipse
+                                                        Width="5"
+                                                        Height="5"
+                                                        VerticalAlignment="Center"
+                                                        Fill="{Binding PingDotBrush}"
+                                                        IsVisible="{Binding HasPingDot}" />
+                                                    <TextBlock
+                                                        FontSize="11.5"
+                                                        FontWeight="SemiBold"
+                                                        Foreground="{Binding PingFgBrush}"
+                                                        Text="{Binding PingText}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <TextBlock
+                                                HorizontalAlignment="Right"
+                                                FontSize="9.5"
+                                                FontWeight="Bold"
+                                                Foreground="{DynamicResource V2FluxAmberBrush}"
+                                                IsVisible="{Binding IsActive}"
+                                                Text="АКТИВЕН" />
+                                        </StackPanel>
+
+                                        <!-- Subtle Row Actions Button -->
+                                        <Button
+                                            Grid.Column="3"
+                                            Width="28"
+                                            Height="28"
+                                            Padding="0"
+                                            VerticalAlignment="Center"
+                                            HorizontalContentAlignment="Center"
+                                            VerticalContentAlignment="Center"
+                                            Background="{DynamicResource V2FluxPanel3Brush}"
+                                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Click="BtnRowActions_Click"
+                                            Content="⋯"
+                                            FontSize="16"
+                                            FontWeight="Bold"
+                                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                                            ToolTip.Tip="Управление профилем" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Empty State -->
+                    <StackPanel
+                        x:Name="panelServerEmpty"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        IsVisible="False"
+                        Spacing="8">
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                            Text="Ничего не найдено" />
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            FontSize="12.5"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            Text="Сбросьте фильтр или добавьте подписку."
+                            TextAlignment="Center" />
+                        <Button
+                            x:Name="btnResetFilters"
+                            HorizontalAlignment="Center"
+                            Classes="v2f-btn-ghost"
+                            Content="Сбросить" />
+                    </StackPanel>
+                </Panel>
+            </DockPanel>
+        </Border>
+
+        <!-- ── CENTER COLUMN: Hero Card + Separate Protection/Routing Card ── -->
+        <Grid Grid.Column="1" RowDefinitions="*,Auto" RowSpacing="14">
+
+            <!-- Hero Card -->
+            <Border Grid.Row="0" Classes="v2f-hero-card" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+
+                    <!-- Subtle orbit rings background -->
+                    <Grid Grid.RowSpan="3" IsHitTestVisible="False" Opacity="0.22">
+                        <Ellipse Width="260" Height="260" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource V2FluxBorderStrongBrush}" StrokeThickness="1" />
+                        <Ellipse Width="380" Height="380" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource V2FluxBorderBrush}" StrokeDashArray="4,6" StrokeThickness="1" />
+                        <Ellipse Width="500" Height="500" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource V2FluxBorderBrush}" StrokeThickness="1" />
+                    </Grid>
+
+                    <!-- Status Banner right above large Power Orb -->
+                    <Border
+                        x:Name="statusBanner"
+                        Grid.Row="0"
+                        Padding="14,10"
+                        Background="{DynamicResource V2FluxSuccessSoftBrush}"
+                        BorderBrush="{DynamicResource V2FluxSuccessBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        ToolTip.Tip="{Binding StatusBarViewModel.HealthTooltip}">
+                        <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <Ellipse
+                                    x:Name="dotHealth"
+                                    Grid.Column="0"
+                                    Width="10"
+                                    Height="10"
+                                    VerticalAlignment="Center"
+                                    Fill="{DynamicResource V2FluxSuccessBrush}" />
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock
+                                        x:Name="txtHealthTitle"
+                                        FontSize="14.5"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                        Text="Проверка состояния клиента…"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        x:Name="txtHealthDetail"
+                                        FontSize="12.5"
+                                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                                        MaxLines="2"
+                                        Text="Проверяем состояние TUN, ядер и Kill Switch."
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Button
+                                        x:Name="btnBannerDisarmKs"
+                                        Classes="v2f-btn-danger"
+                                        Content="Снять KS"
+                                        FontSize="12"
+                                        FontWeight="SemiBold"
+                                        IsVisible="False"
+                                        Padding="10,5" />
+                                </StackPanel>
+                            </Grid>
+                            <ProgressBar
+                                x:Name="prgHealthBusy"
+                                Grid.Row="1"
+                                Height="2"
+                                IsIndeterminate="True"
+                                IsVisible="False" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Large VPN Power Orb + Empty State -->
+                    <Panel Grid.Row="1">
+                        <StackPanel
+                            x:Name="heroPowerZone"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Spacing="14">
+                        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Ellipse
+                                Width="226"
+                                Height="226"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsHitTestVisible="False"
+                                Stroke="{DynamicResource V2FluxBorderBrush}"
+                                StrokeThickness="1" />
+                            <Ellipse
+                                Width="202"
+                                Height="202"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsHitTestVisible="False"
+                                Stroke="{DynamicResource V2FluxBorderStrongBrush}"
+                                StrokeThickness="1" />
+                            <ToggleButton
+                                x:Name="btnVpnPower"
+                                Width="180"
+                                Height="180"
+                                Classes="v2f-orb"
+                                CornerRadius="90">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                                    <PathIcon
+                                        x:Name="icoVpnPower"
+                                        Width="40"
+                                        Height="40"
+                                        HorizontalAlignment="Center"
+                                        Data="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42A6.92 6.92 0 0 1 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.16.98-4.09 2.58-5.41L6.17 5.17A8.932 8.932 0 0 0 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"
+                                        Foreground="{DynamicResource V2FluxTextStrongBrush}" />
+                                    <TextBlock
+                                        x:Name="txtOrbLabel"
+                                        HorizontalAlignment="Center"
+                                        FontSize="15"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                        Text="ВЫКЛЮЧЕН"
+                                        TextAlignment="Center" />
+                                    <TextBlock
+                                        x:Name="txtOrbSub"
+                                        HorizontalAlignment="Center"
+                                        FontSize="11.5"
+                                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                                        Text="Нажмите для вкл."
+                                        TextAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
+                        </Grid>
+
+                        <Border
+                            HorizontalAlignment="Center"
+                            Padding="12,5"
+                            Background="{DynamicResource V2FluxPanel2Brush}"
+                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="999">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock
+                                    FontSize="13"
+                                    Foreground="{DynamicResource V2FluxDimBrush}"
+                                    Text="◷"
+                                    VerticalAlignment="Center" />
+                                <TextBlock
+                                    x:Name="txtConnTimer"
+                                    FontSize="14.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                    Text="00:00:00"
+                                    VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel
+                        x:Name="panelHeroEmpty"
+                        MaxWidth="380"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        IsVisible="False"
+                        Spacing="10">
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            FontSize="18.5"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                            Text="Нет добавленных подписок"
+                            TextAlignment="Center" />
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            FontSize="13"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            Text="Добавьте первую подписку от провайдера – режим v2Flux и правила применятся автоматически."
+                            TextAlignment="Center"
+                            TextWrapping="Wrap" />
+                        <Button
+                            x:Name="btnHeroEmptyAdd"
+                            HorizontalAlignment="Center"
+                            Padding="16,9"
+                            Classes="v2f-btn-accent"
+                            FontWeight="SemiBold"
+                            Content="+ Добавить подписку" />
+                    </StackPanel>
+                    </Panel>
+
+                    <!-- Hero Footer: Active Server Pill + Check Button -->
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <Border
+                            x:Name="pillActiveServer"
+                            Grid.Column="0"
+                            Padding="12,8"
+                            Background="{DynamicResource V2FluxPanel2Brush}"
+                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Cursor="Hand"
+                            ToolTip.Tip="{Binding StatusBarViewModel.RunningServerToolTipText}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <Border
+                                    Grid.Column="0"
+                                    Width="30"
+                                    Height="22"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource V2FluxPanel3Brush}"
+                                    BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                    BorderThickness="1"
+                                    ClipToBounds="True"
+                                    CornerRadius="5">
+                                    <Panel>
+                                        <Image
+                                            x:Name="imgActiveFlag"
+                                            Stretch="UniformToFill"
+                                            IsVisible="False" />
+                                        <TextBlock
+                                            x:Name="txtActiveFlag"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            FontSize="12"
+                                            FontWeight="SemiBold"
+                                            Foreground="{DynamicResource V2FluxDimBrush}"
+                                            Text="?" />
+                                    </Panel>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                    <TextBlock
+                                        x:Name="txtActiveServerName"
+                                        FontSize="13.5"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                        Text="Нет активного профиля"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        x:Name="txtActiveProto"
+                                        FontSize="11.5"
+                                        Foreground="{DynamicResource V2FluxDimBrush}"
+                                        IsVisible="False"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <Border
+                                    x:Name="pillActivePing"
+                                    Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    Classes="v2f-pill">
+                                    <TextBlock
+                                        x:Name="txtActivePing"
+                                        FontSize="11.5"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                                        Text="–" />
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <Button
+                            x:Name="btnCheckConn"
+                            Grid.Column="1"
+                            Height="48"
+                            Padding="14,0"
+                            Classes="v2f-btn-ghost">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Width="14" Height="14" Data="{StaticResource SemiIconBolt}" />
+                                <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="Medium" Text="Проверить" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Separate Protection & Routing Card (prot-card) -->
+            <Border Grid.Row="1" Classes="v2f-card" Padding="16">
+                <Grid ColumnDefinitions="*,1,*" ColumnSpacing="16">
+
+                    <!-- Left Half: Kill Switch -->
+                    <StackPanel Grid.Column="0" Spacing="10">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Border Grid.Column="0" Classes="v2f-prot-ico">
+                                <PathIcon
+                                    Width="18"
+                                    Height="18"
+                                    Data="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"
+                                    Foreground="{DynamicResource V2FluxAccentBrush}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                <TextBlock Classes="v2f-kicker" Text="ЗАЩИТА ОТ УТЕЧКИ" />
+                                <TextBlock
+                                    FontSize="15.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                    Text="Kill Switch" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                x:Name="tglKillSwitch"
+                                Grid.Column="2"
+                                VerticalAlignment="Center"
+                                OffContent=""
+                                OnContent="" />
+                        </Grid>
+                        <TextBlock
+                            x:Name="txtKillSwitchDesc"
+                            FontSize="12.5"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            Text="Выключен. Сейчас при сбое в работе VPN трафик пойдёт через обычную сеть."
+                            TextWrapping="Wrap" />
+                        <Button
+                            x:Name="btnDisarmKs"
+                            HorizontalAlignment="Left"
+                            Classes="v2f-btn-danger"
+                            Content="Снять Kill Switch сейчас"
+                            FontSize="12.5"
+                            IsVisible="False" />
+                    </StackPanel>
+
+                    <Border
+                        Grid.Column="1"
+                        Width="1"
+                        Background="{DynamicResource V2FluxBorderBrush}" />
+
+                    <!-- Right Half: Dynamic Routing -->
+                    <StackPanel Grid.Column="2" Spacing="10">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Border Grid.Column="0" Classes="v2f-prot-ico">
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontSize="16"
+                                    Foreground="{DynamicResource V2FluxAccentBrush}"
+                                    Text="⇄" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                <TextBlock Classes="v2f-kicker" Text="МАРШРУТИЗАЦИЯ" />
+                                <TextBlock
+                                    x:Name="txtHomeRouteTitle"
+                                    FontSize="15.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                    Text="v2Flux" />
+                            </StackPanel>
+                            <Button
+                                x:Name="btnGoRules"
+                                Grid.Column="2"
+                                Padding="8,4"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Foreground="{DynamicResource V2FluxAccentBrush}"
+                                FontSize="12.5"
+                                FontWeight="SemiBold"
+                                Content="Правила →" />
+                        </Grid>
+
+                        <Border
+                            x:Name="panelRoutingV2Flux"
+                            Classes="v2f-seg">
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                                <Button x:Name="btnRouteRules" Grid.Column="0" Classes="v2f-seg-btn" Content="Rules" />
+                                <Button x:Name="btnRouteGlobal" Grid.Column="1" Classes="v2f-seg-btn" Content="Global" />
+                            </Grid>
+                        </Border>
+
+                        <ComboBox
+                            x:Name="cmbRouting"
+                            Height="36"
+                            HorizontalAlignment="Stretch"
+                            DisplayMemberBinding="{Binding Remarks}"
+                            IsVisible="False"
+                            ItemsSource="{Binding StatusBarViewModel.RoutingItems}" />
+
+                        <TextBlock
+                            x:Name="txtRouteNote"
+                            FontSize="12.5"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            Text="Через VPN идёт только трафик по правилам подписки и вашим правилам."
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ── RIGHT COLUMN: Subscription Info Card + Traffic / Quick Monitor ── -->
+        <Grid Grid.Column="2" RowDefinitions="*,Auto" RowSpacing="14">
+
+            <!-- Subscription Card -->
+            <Border Grid.Row="0" Classes="v2f-card" Padding="16">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <StackPanel Grid.Column="0" Spacing="2">
+                                <TextBlock Classes="v2f-kicker" Text="ПОДПИСКА" />
+                                <TextBlock
+                                    x:Name="txtSubTitle"
+                                    FontSize="17"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                    Text="Все подписки"
+                                    TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <Border x:Name="pillSubMode" Grid.Column="1" VerticalAlignment="Top" Classes="v2f-pill">
+                                <TextBlock
+                                    x:Name="txtSubMode"
+                                    FontSize="11.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxAccentBrush}"
+                                    Text="v2Flux" />
+                            </Border>
+                        </Grid>
+
+                        <!-- Bordered Update Timestamp + Single prominent Refresh button -->
+                        <Border Classes="v2f-announce" Padding="10,9">
+                            <StackPanel Spacing="7">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <TextBlock
+                                        x:Name="txtSubUpdatedAt"
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        FontSize="12"
+                                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                                        Text="Обновлено: –"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <Button
+                                        x:Name="btnUpdateSubProxy"
+                                        Grid.Column="1"
+                                        Padding="7,2"
+                                        Classes="v2f-btn-ghost"
+                                        FontSize="11"
+                                        Content="Через прокси" />
+                                </Grid>
+                                <Button
+                                    x:Name="btnUpdateSub"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    Classes="v2f-btn-accent"
+                                    FontSize="13.5"
+                                    FontWeight="SemiBold"
+                                    Content="↻  Обновить подписку" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Calm bordered Announce block (no close button) -->
+                        <Border x:Name="boxAnnounce" Classes="v2f-announce" IsVisible="False">
+                            <TextBlock
+                                x:Name="txtAnnounce"
+                                FontSize="12.5"
+                                LineHeight="18"
+                                Foreground="{DynamicResource V2FluxTextBrush}"
+                                TextWrapping="Wrap" />
+                        </Border>
+
+                        <!-- Quota Bar Block -->
+                        <StackPanel x:Name="panelSubQuota" Spacing="6" IsVisible="False">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <TextBlock
+                                    x:Name="txtSubQuotaUsed"
+                                    Grid.Column="0"
+                                    FontSize="13.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxTextStrongBrush}" />
+                                <TextBlock
+                                    x:Name="txtSubQuotaTotal"
+                                    Grid.Column="1"
+                                    HorizontalAlignment="Right"
+                                    FontSize="12"
+                                    Foreground="{DynamicResource V2FluxMutedBrush}" />
+                            </Grid>
+                            <ProgressBar
+                                x:Name="prgSubQuota"
+                                Height="6"
+                                Minimum="0"
+                                Maximum="100"
+                                Value="0" />
+                        </StackPanel>
+
+                        <!-- 2-Column Info Tiles (matching v2Flux_web.png) -->
+                        <UniformGrid x:Name="gridSubTiles" Columns="2" ColumnSpacing="8">
+                            <Border Classes="v2f-announce" Padding="10,8">
+                                <StackPanel Spacing="2">
+                                    <TextBlock
+                                        x:Name="txtSubDaysLeft"
+                                        FontSize="11"
+                                        Foreground="{DynamicResource V2FluxDimBrush}"
+                                        Text="Срок действия" />
+                                    <TextBlock
+                                        x:Name="txtSubExpire"
+                                        FontSize="13"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                        Text="–" />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="v2f-announce" Padding="10,8">
+                                <StackPanel Spacing="2">
+                                    <TextBlock
+                                        FontSize="11"
+                                        Foreground="{DynamicResource V2FluxDimBrush}"
+                                        Text="Автообновление" />
+                                    <TextBlock
+                                        x:Name="txtSubAutoUpdate"
+                                        FontSize="13"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                        Text="Вручную" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <!-- Links -->
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button
+                                x:Name="btnSubPortal"
+                                Grid.Column="0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Classes="v2f-btn-ghost"
+                                Content="Кабинет"
+                                IsVisible="False" />
+                            <Button
+                                x:Name="btnSubSupport"
+                                Grid.Column="1"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Classes="v2f-btn-ghost"
+                                Content="Поддержка"
+                                IsVisible="False" />
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- Collapsible Traffic & Quick Monitoring Card -->
+            <Panel Grid.Row="1">
+                <Border x:Name="cardTrafficExpanded" Classes="v2f-card" Padding="14,13">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="1">
+                                <TextBlock Classes="v2f-kicker" Text="ТРАФИК" />
+                                <TextBlock
+                                    FontSize="15"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                    Text="Скорость сейчас" />
+                            </StackPanel>
+                            <Button
+                                x:Name="btnHideTraffic"
+                                Grid.Column="1"
+                                VerticalAlignment="Top"
+                                Classes="v2f-btn-ghost"
+                                Content="Скрыть"
+                                FontSize="12"
+                                Padding="10,4" />
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Border
+                                Grid.Column="0"
+                                Padding="10,8"
+                                Background="{DynamicResource V2FluxPanel2Brush}"
+                                BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10">
+                                <StackPanel Spacing="2">
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource V2FluxDimBrush}" Text="PROXY" />
+                                    <TextBlock
+                                        x:Name="txtSpeedProxy"
+                                        FontSize="12.5"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                        Text="–"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
+                            <Border
+                                Grid.Column="1"
+                                Padding="10,8"
+                                Background="{DynamicResource V2FluxPanel2Brush}"
+                                BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10">
+                                <StackPanel Spacing="2">
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource V2FluxDimBrush}" Text="DIRECT" />
+                                    <TextBlock
+                                        x:Name="txtSpeedDirect"
+                                        FontSize="12.5"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                        Text="–"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5">
+                            <Button x:Name="btnQuickLogs" Grid.Column="0" Classes="v2f-btn-ghost" FontSize="11.5" Padding="8,6" HorizontalContentAlignment="Center" Content="Логи" />
+                            <Button x:Name="btnQuickConns" Grid.Column="1" Classes="v2f-btn-ghost" FontSize="11.5" Padding="6,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Соединения" />
+                            <Button x:Name="btnQuickProxies" Grid.Column="2" Classes="v2f-btn-ghost" FontSize="11.5" Padding="8,6" HorizontalContentAlignment="Center" Content="Прокси" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="cardTrafficCollapsed" Classes="v2f-card" Padding="14,12" IsVisible="False">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="1">
+                                <TextBlock Classes="v2f-kicker" Text="ТРАФИК" />
+                                <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Блок скорости скрыт" />
+                            </StackPanel>
+                            <Button
+                                x:Name="btnShowTraffic"
+                                Grid.Column="1"
+                                Classes="v2f-btn-accent"
+                                Content="Показать"
+                                FontSize="12"
+                                Padding="10,4" />
+                        </Grid>
+                        <StackPanel Spacing="6">
+                            <Button x:Name="btnColLogs" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Classes="v2f-btn-ghost" FontSize="12.5" Content="Поток логов" />
+                            <Button x:Name="btnColConns" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Classes="v2f-btn-ghost" FontSize="12.5" Content="Активные соединения" />
+                            <Button x:Name="btnColProxies" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Classes="v2f-btn-ghost" FontSize="12.5" Content="Прокси Mihomo" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Panel>
+        </Grid>
+    </Grid>
+</UserControl>

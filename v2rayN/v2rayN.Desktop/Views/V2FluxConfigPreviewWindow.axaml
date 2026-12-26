@@ -3,23 +3,27 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
-    Title="v2Flux — конфигурация"
+    Title="v2Flux – конфигурация"
     Width="1120"
     Height="760"
     MinWidth="760"
     MinHeight="520"
+    Background="{DynamicResource V2FluxBgBrush}"
     WindowStartupLocation="CenterOwner">
-    <Grid Margin="{StaticResource Margin8}" RowDefinitions="Auto,*,Auto">
-        <StackPanel Grid.Row="0" Spacing="4">
+    <DockPanel Margin="18" LastChildFill="True">
+        <!-- Header -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="4">
+            <TextBlock Classes="v2f-kicker" Text="ПРЕДПРОСМОТР КОНФИГУРАЦИИ" />
             <TextBlock
                 x:Name="txtTitle"
-                FontSize="16"
+                FontSize="19"
                 FontWeight="SemiBold"
+                Foreground="{DynamicResource V2FluxTextStrongBrush}"
                 TextWrapping="Wrap" />
             <TextBlock
                 x:Name="txtPath"
                 FontSize="12"
-                Opacity="0.75"
+                Foreground="{DynamicResource V2FluxDimBrush}"
                 TextWrapping="Wrap" />
             <ItemsControl x:Name="notesList" Margin="0,4,0,0">
                 <ItemsControl.ItemTemplate>
@@ -27,46 +31,58 @@
                         <TextBlock
                             Margin="0,1"
                             FontSize="12"
-                            Opacity="0.85"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
                             Text="{Binding}"
                             TextWrapping="Wrap" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </StackPanel>
-        <Border
-            Grid.Row="1"
-            Margin="0,8"
-            Background="{DynamicResource SemiColorFill0}"
-            BorderBrush="{DynamicResource SemiColorBorder}"
-            BorderThickness="1"
-            ClipToBounds="True"
-            CornerRadius="6">
-            <ae:TextEditor
-                x:Name="txtConfig"
-                Padding="10,8"
-                Background="{DynamicResource SemiColorFill0}"
-                FontSize="13"
-                Foreground="{DynamicResource SemiColorText0}"
-                HorizontalScrollBarVisibility="Auto"
-                IsReadOnly="True"
-                LineNumbersForeground="{DynamicResource SemiColorText3}"
-                LineNumbersMargin="8,0,8,0"
-                ShowLineNumbers="True"
-                VerticalScrollBarVisibility="Auto"
-                WordWrap="False" />
-        </Border>
+
+        <!-- Footer -->
         <StackPanel
-            Grid.Row="2"
+            DockPanel.Dock="Bottom"
+            Margin="0,12,0,0"
             HorizontalAlignment="Right"
             Orientation="Horizontal"
-            Spacing="8">
-            <Button x:Name="btnCopy" Content="Копировать" />
+            Spacing="10">
+            <Button
+                x:Name="btnCopy"
+                MinWidth="120"
+                Classes="v2f-btn-accent"
+                FontWeight="SemiBold"
+                Content="Копировать" />
             <Button
                 x:Name="btnClose"
                 MinWidth="110"
+                Classes="v2f-btn-ghost"
                 Content="Закрыть"
                 Click="Close_Click" />
         </StackPanel>
-    </Grid>
+
+        <!-- Editor Card -->
+        <Border Classes="v2f-card" Padding="8">
+            <Border
+                Background="{DynamicResource V2FluxInputBgBrush}"
+                BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                BorderThickness="1"
+                ClipToBounds="True"
+                CornerRadius="12">
+                <ae:TextEditor
+                    x:Name="txtConfig"
+                    Padding="10,8"
+                    Background="Transparent"
+                    FontFamily="Cascadia Mono, Consolas, JetBrains Mono, monospace"
+                    FontSize="13"
+                    Foreground="{DynamicResource V2FluxTextBrush}"
+                    HorizontalScrollBarVisibility="Auto"
+                    IsReadOnly="True"
+                    LineNumbersForeground="{DynamicResource V2FluxDimBrush}"
+                    LineNumbersMargin="8,0,8,0"
+                    ShowLineNumbers="True"
+                    VerticalScrollBarVisibility="Auto"
+                    WordWrap="False" />
+            </Border>
+        </Border>
+    </DockPanel>
 </Window>

@@ -12,6 +12,9 @@ internal static class V2FluxGuiUpdate
         return types;
     }
 
+    internal static string GetDisplayName(ECoreType coreType) =>
+        coreType == ECoreType.v2rayN ? V2FluxConstants.ProductName : coreType.ToString();
+
     internal static CoreInfo CreateCoreInfo()
     {
         var url = $"{Global.GithubUrl}/{V2FluxConstants.UpdateRepository}/releases";

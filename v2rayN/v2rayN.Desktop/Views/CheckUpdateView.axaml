@@ -7,108 +7,193 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
     xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
-    d:DesignHeight="600"
-    d:DesignWidth="800"
+    d:DesignHeight="640"
+    d:DesignWidth="960"
     x:DataType="vms:CheckUpdateViewModel"
     Design.DataContext="{x:Static dd:DesignData.CheckUpdate}"
     mc:Ignorable="d">
 
-    <DockPanel Margin="{StaticResource Margin8}">
-        <Border
-            Margin="{StaticResource Margin4}"
-            VerticalAlignment="Center"
-            DockPanel.Dock="Bottom"
-            Theme="{DynamicResource CardBorder}">
+    <UserControl.Styles>
+        <Style Selector="ListBox#lstCheckUpdates > ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="ListBox#lstCheckUpdates > ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox#lstCheckUpdates > ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox#lstCheckUpdates > ListBoxItem:pointerover Border.v2f-upd-row">
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+        </Style>
+    </UserControl.Styles>
 
-            <StackPanel
-                Margin="{StaticResource Margin4}"
-                HorizontalAlignment="Center"
-                Orientation="Horizontal">
+    <Grid
+        Margin="16,12,16,16"
+        MaxWidth="1040"
+        HorizontalAlignment="Stretch"
+        RowDefinitions="Auto,*,Auto"
+        RowSpacing="14">
 
+        <!-- Page Head -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="14">
+            <StackPanel Grid.Column="0" Spacing="3">
+                <TextBlock Classes="v2f-kicker" Text="КОМПОНЕНТЫ И РЕЛИЗЫ" />
                 <TextBlock
-                    Margin="{StaticResource Margin4}"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Center"
-                    Text="{x:Static resx:ResUI.TbSettingsEnableUpdateViaProxy}" />
-                <ToggleSwitch
-                    x:Name="togEnableUpdateViaProxy"
-                    Margin="{StaticResource Margin4}"
-                    HorizontalAlignment="Left" />
-
-                <Button
-                    x:Name="btnCheckOnly"
-                    MinWidth="100"
-                    Margin="{StaticResource Margin4}"
-                    Content="{x:Static resx:ResUI.menuCheckOnly}" />
-
-                <Button
-                    x:Name="btnCheckUpdate"
-                    MinWidth="100"
-                    Margin="{StaticResource Margin4}"
-                    Content="{x:Static resx:ResUI.menuCheckAndUpdate}" />
+                    FontSize="23"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="Проверка обновлений" />
+                <TextBlock
+                    FontSize="13.5"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    Text="Обновление v2Flux, ядер и гео-баз. Выберите нужные компоненты и нажмите «Проверить» или «Проверить и обновить»."
+                    TextWrapping="Wrap" />
             </StackPanel>
-        </Border>
+        </Grid>
 
-        <Border
-            Margin="{StaticResource Margin4}"
-            VerticalAlignment="Center"
-            Theme="{DynamicResource CardBorder}">
+        <!-- Components Card -->
+        <Border Grid.Row="1" Classes="v2f-card" Padding="18">
+            <DockPanel LastChildFill="True">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,12" ColumnDefinitions="*,Auto">
+                    <TextBlock
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        Classes="v2f-kicker"
+                        Text="КОМПОНЕНТЫ" />
+                    <StackPanel
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="10"
+                        VerticalAlignment="Center">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            Text="Проверять через прокси" />
+                        <ToggleSwitch
+                            x:Name="togEnableUpdateViaProxy"
+                            VerticalAlignment="Center"
+                            OffContent=""
+                            OnContent="" />
+                    </StackPanel>
+                </Grid>
 
-            <ListBox
-                x:Name="lstCheckUpdates"
-                BorderThickness="1"
-                ItemsSource="{Binding CheckUpdateModels}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Vertical" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Panel Width="680" VerticalAlignment="Center">
-                            <Grid ColumnDefinitions="1*,3*,1*,3*" RowDefinitions="Auto">
-                                <ToggleSwitch
-                                    x:Name="togAutoRefresh"
-                                    Grid.Column="0"
-                                    Margin="{StaticResource Margin4}"
-                                    HorizontalAlignment="Left"
-                                    VerticalAlignment="Center"
-                                    IsChecked="{Binding IsSelected}" />
-
-                                <DockPanel
-                                    Grid.Column="1"
-                                    Margin="{StaticResource MarginLr4}"
-                                    IsVisible="{Binding ShowCheckPreRelease}">
+                <ListBox
+                    x:Name="lstCheckUpdates"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                    ItemsSource="{Binding CheckUpdateModels}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Vertical" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border
+                                Classes="v2f-upd-row"
+                                Padding="14,12"
+                                Background="{DynamicResource V2FluxPanel2Brush}"
+                                BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="11">
+                                <Grid ColumnDefinitions="Auto,160,Auto,*" ColumnSpacing="14">
                                     <ToggleSwitch
-                                        Margin="{StaticResource Margin4}"
-                                        HorizontalAlignment="Left"
+                                        x:Name="togAutoRefresh"
+                                        Grid.Column="0"
                                         VerticalAlignment="Center"
-                                        IsChecked="{Binding IsCheckPreRelease}"
+                                        IsChecked="{Binding IsSelected}"
                                         OffContent=""
                                         OnContent="" />
-                                    <TextBlock
-                                        Margin="{StaticResource Margin4}"
-                                        VerticalAlignment="Center"
-                                        Text="{x:Static resx:ResUI.TbSettingsEnableCheckPreReleaseUpdate}"
-                                        TextWrapping="Wrap" />
-                                </DockPanel>
 
-                                <TextBlock
-                                    Grid.Column="2"
-                                    HorizontalAlignment="Left"
-                                    VerticalAlignment="Center"
-                                    Text="{Binding CoreTypeDisplay}" />
-                                <TextBlock
-                                    Grid.Column="3"
-                                    HorizontalAlignment="Left"
-                                    VerticalAlignment="Center"
-                                    Text="{Binding Remarks}"
-                                    TextWrapping="WrapWithOverflow" />
-                            </Grid>
-                        </Panel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ListBox>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock
+                                            FontSize="14"
+                                            FontWeight="SemiBold"
+                                            Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                            Text="{Binding CoreTypeDisplay}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+
+                                    <StackPanel
+                                        Grid.Column="2"
+                                        Orientation="Horizontal"
+                                        Spacing="8"
+                                        VerticalAlignment="Center"
+                                        IsVisible="{Binding ShowCheckPreRelease}">
+                                        <ToggleSwitch
+                                            VerticalAlignment="Center"
+                                            IsChecked="{Binding IsCheckPreRelease}"
+                                            OffContent=""
+                                            OnContent="" />
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            FontSize="12.5"
+                                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                                            Text="Pre-release" />
+                                    </StackPanel>
+
+                                    <Border
+                                        Grid.Column="3"
+                                        Padding="10,5"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8">
+                                        <TextBlock
+                                            FontSize="12.5"
+                                            Foreground="{DynamicResource V2FluxTextBrush}"
+                                            Text="{Binding Remarks}"
+                                            TextAlignment="Right"
+                                            TextWrapping="Wrap" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ListBox>
+            </DockPanel>
         </Border>
-    </DockPanel>
+
+        <!-- Footer Action Bar -->
+        <Border Grid.Row="2" Classes="v2f-card" Padding="16,12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                <TextBlock
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    FontSize="12.5"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    Text="Предварительные версии (Pre-release) включают RC и beta-сборки. Кнопка «Проверить» не устанавливает обновления."
+                    TextWrapping="Wrap" />
+
+                <StackPanel
+                    Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="10"
+                    VerticalAlignment="Center">
+                    <Button
+                        x:Name="btnCheckOnly"
+                        MinWidth="128"
+                        Padding="16,8"
+                        Classes="v2f-btn-ghost"
+                        Content="{x:Static resx:ResUI.menuCheckOnly}" />
+                    <Button
+                        x:Name="btnCheckUpdate"
+                        MinWidth="168"
+                        Padding="16,8"
+                        Classes="v2f-btn-accent"
+                        FontWeight="SemiBold"
+                        Content="{x:Static resx:ResUI.menuCheckAndUpdate}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
 </UserControl>

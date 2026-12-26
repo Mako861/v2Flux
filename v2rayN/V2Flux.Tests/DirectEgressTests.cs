@@ -1,0 +1,99 @@
+using System.Net.NetworkInformation;
+using System.Text.Json.Nodes;
+using V2Flux.Core;
+
+namespace V2Flux.Tests;
+
+public class DirectEgressTests
+{
+    private static readonly byte[] TestKey = Enumerable.Range(1, 16).Select(x => (byte)x).ToArray();
+
+    [Test]
+    public async Task SelectBestInterfaceExcludesVirtualAndTunAdapters()
+    {
+        NetworkInterfaceCandidate[] candidates =
+        [
+            new("v2flux_tun", "Wintun Userspace Tunnel", NetworkInterfaceType.Ethernet, OperationalStatus.Up, true, true, 100_000_000_000, 10),
+            new("vEthernet (WSL)", "Hyper-V Virtual Ethernet Adapter", NetworkInterfaceType.Ethernet, OperationalStatus.Up, true, true, 10_000_000_000, 11),
+            new("VMware Network Adapter VMnet8", "VMware Virtual Ethernet", NetworkInterfaceType.Ethernet, OperationalStatus.Up, true, true, 1_000_000_000, 12),
+            new("docker0", "Docker bridge", NetworkInterfaceType.Ethernet, OperationalStatus.Up, true, true, 10_000_000_000, 13),
+            new("Tailscale", "Tailscale Tunnel", NetworkInterfaceType.Unknown, OperationalStatus.Up, true, true, 100_000_000_000, 14),
+            new("Ethernet NoGW", "Intel I225-V", NetworkInterfaceType.Ethernet, OperationalStatus.Up, false, true, 2_500_000_000, 15),
+            new("Wi-Fi", "Intel Wi-Fi 6E AX211", NetworkInterfaceType.Wireless80211, OperationalStatus.Up, true, true, 1_200_000_000, 16),
+        ];
+
+        var selected = PhysicalInterfaceDetector.SelectBestInterface(candidates, osBestInterfaceIndex: 10, tunDeviceName: "v2flux_tun");
+        await Assert.That(selected).IsEqualTo("Wi-Fi");
+    }
+
+    [Test]
+    public async Task SelectBestInterfaceHonorsWindowsBestRouteMetric()
+    {
+        NetworkInterfaceCandidate[] candidates =
+        [
+            new("Ethernet", "Realtek PCIe GbE", NetworkInterfaceType.Ethernet, OperationalStatus.Up, true, true, 1_000_000_000, 4),
+            new("Wi-Fi", "Intel Wi-Fi 6E", NetworkInterfaceType.Wireless80211, OperationalStatus.Up, true, true, 600_000_000, 7),
+        ];
+
+        var selected = PhysicalInterfaceDetector.SelectBestInterface(candidates, osBestInterfaceIndex: 7, tunDeviceName: "v2flux_tun");
+        await Assert.That(selected).IsEqualTo("Wi-Fi");
+    }
+
+    [Test]
+    public async Task SelectBestInterfacePrefersWiredEthernetWhenOsMetricUnavailable()
+    {
+        NetworkInterfaceCandidate[] candidates =
+        [
+            new("Wi-Fi", "Intel Wi-Fi 6E", NetworkInterfaceType.Wireless80211, OperationalStatus.Up, true, true, 2_400_000_000, 7),
+            new("Ethernet", "Realtek PCIe GbE", NetworkInterfaceType.Ethernet, OperationalStatus.Up, true, true, 1_000_000_000, 4),
+        ];
+
+        var selected = PhysicalInterfaceDetector.SelectBestInterface(candidates, osBestInterfaceIndex: null, tunDeviceName: "v2flux_tun");
+        await Assert.That(selected).IsEqualTo("Ethernet");
+    }
+
+    [Test]
+    public async Task SelectBestInterfaceReturnsNullWhenOnlyVirtualAdaptersExist()
+    {
+        NetworkInterfaceCandidate[] candidates =
+        [
+            new("lo", "Loopback", NetworkInterfaceType.Loopback, OperationalStatus.Up, false, false, 0, 1),
+            new("v2flux_tun", "TUN device", NetworkInterfaceType.Tunnel, OperationalStatus.Up, true, true, 0, 2),
+            new("docker0", "Docker virtual bridge", NetworkInterfaceType.Ethernet, OperationalStatus.Up, true, true, 1_000_000_000, 3),
+        ];
+
+        var selected = PhysicalInterfaceDetector.SelectBestInterface(candidates, osBestInterfaceIndex: 2, tunDeviceName: "v2flux_tun");
+        await Assert.That(selected).IsNull();
+    }
+
+    [Test]
+    public async Task DirectEgressBindsXrayInterfaceAndOmitsProtectListener()
+    {
+        var source = JsonNode.Parse("""
+        {
+          "outbounds": [
+            {
+              "tag": "proxy",
+              "protocol": "vless",
+              "settings": {"vnext": [{"address": "edge.example.test", "port": 443, "users": [{"id": "11111111-2222-3333-4444-555555555555", "encryption": "none"}]}]},
+              "streamSettings": {"network": "tcp", "security": "tls"}
+            }
+          ]
+        }
+        """)!.AsObject();
+
+        var adapted = XrayConfigAdapter.Adapt(source, new AdapterOptions(2080, "u0", "p0", 2081, TestKey, "hash", DirectInterface: "Ethernet"));
+        var sockopt = adapted.Config["outbounds"]![0]!["streamSettings"]!["sockopt"]!;
+        await Assert.That(sockopt["interface"]!.GetValue<string>()).IsEqualTo("Ethernet");
+        await Assert.That(sockopt["dialerProxy"]).IsNull();
+        await Assert.That(adapted.Config["outbounds"]!.AsArray().Any(x => x?["tag"]?.GetValue<string>() == "v2fl-protect")).IsFalse();
+        await Assert.That(adapted.Plan.DirectInterface).IsEqualTo("Ethernet");
+
+        var converted = XrayRuleConverter.Convert(new JsonArray(), adapted.Plan.MainTag, MihomoConfigGenerator.ProxyName);
+        var yaml = MihomoConfigGenerator.Generate(new MihomoGenerationInput(adapted.Plan, converted));
+        await Assert.That(yaml).DoesNotContain("listeners:");
+        await Assert.That(yaml).DoesNotContain("v2fl-protect");
+        await Assert.That(yaml).Contains("proxies:");
+        await Assert.That(yaml).Contains("MATCH,→ Xray");
+    }
+}

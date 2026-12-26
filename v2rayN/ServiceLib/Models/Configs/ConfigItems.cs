@@ -224,12 +224,18 @@ public class V2FluxItem
     public bool ThemeDefaultApplied { get; set; }
     public bool KillSwitchEnabled { get; set; }
     public bool TunOnly { get; set; } = true;
+    public bool DirectDnsForDirectRules { get; set; } = true;
+    public bool DirectXrayEgress { get; set; } = true;
     public DateTime? KillSwitchPausedUntil { get; set; }
     // Legacy migration field from pre-0.1.5 Soft/Hard split (null after normalization).
     public bool? KillSwitchHard { get; set; }
     public bool HardKillSwitchIntroShown { get; set; }
     public bool OnboardingShown { get; set; }
     public bool ConfirmTunDisable { get; set; } = true;
+    public bool HideHomeTraffic { get; set; }
+    public string DefaultSubscriptionMode { get; set; } = "v2flux";
+    public Dictionary<string, string>? ExpiryReminderShownBucket { get; set; }
+    public Dictionary<string, SubHeaderMetadata>? SubMetadata { get; set; }
 
     public bool NormalizeKillSwitch()
     {

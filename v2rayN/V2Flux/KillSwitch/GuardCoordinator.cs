@@ -218,7 +218,7 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
     private async Task ArmEgressGuardUnderGateAsync(long? armRevision)
     {
         var options = new EgressGuardOptions(V2FluxConstants.TunDeviceName, ResolveMihomoPath() ?? string.Empty,
-            AllowLan: true, AllowDhcp: true);
+            AllowLan: true, AllowDhcp: true, XrayPath: ResolveXrayPath());
         try
         {
             Task<EgressGuardResult> arm;
@@ -340,14 +340,18 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
     private static string DisarmFailure(RetResult result)
         => $"Не удалось снять Kill Switch: {result.Msg}. Сеть может оставаться заблокированной.";
 
-    private static string? ResolveMihomoPath()
+    private static string? ResolveMihomoPath() => ResolveCorePath(ECoreType.mihomo);
+
+    private static string? ResolveXrayPath() => ResolveCorePath(ECoreType.Xray);
+
+    private static string? ResolveCorePath(ECoreType coreType)
     {
         try
         {
-            var info = CoreInfoManager.Instance.GetCoreInfo(ECoreType.mihomo);
+            var info = CoreInfoManager.Instance.GetCoreInfo(coreType);
             foreach (var name in info?.CoreExes ?? [])
             {
-                var path = Utils.GetBinPath(Utils.GetExeName(name), ECoreType.mihomo.ToString());
+                var path = Utils.GetBinPath(Utils.GetExeName(name), coreType.ToString());
                 if (File.Exists(path))
                 {
                     return path;
@@ -356,7 +360,7 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
         }
         catch
         {
-            // ignored: guard refuses to arm without the exact Mihomo path
+            // ignored: guard refuses to arm without the exact core path
         }
         return null;
     }

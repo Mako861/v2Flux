@@ -102,6 +102,37 @@
 
             </WrapPanel>
 
+            <Border
+                x:Name="barSpeedtestProgress"
+                Margin="4,2,4,6"
+                Padding="10,6"
+                Classes="v2f-announce"
+                DockPanel.Dock="Top"
+                IsVisible="{Binding IsSpeedtesting}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <TextBlock
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        FontSize="12.5"
+                        Foreground="{DynamicResource V2FluxTextBrush}"
+                        Text="{Binding SpeedtestProgressText}" />
+                    <ProgressBar
+                        Grid.Column="1"
+                        Height="6"
+                        VerticalAlignment="Center"
+                        Maximum="{Binding SpeedtestTotal}"
+                        Minimum="0"
+                        Value="{Binding SpeedtestDone}" />
+                    <Button
+                        x:Name="btnCancelSpeedtest"
+                        Grid.Column="2"
+                        Padding="10,3"
+                        CornerRadius="7"
+                        FontSize="12"
+                        Content="Отмена" />
+                </Grid>
+            </Border>
+
             <DataGrid
                 x:Name="lstProfiles"
                 AutoGenerateColumns="False"

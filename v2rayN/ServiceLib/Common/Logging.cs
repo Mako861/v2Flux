@@ -14,16 +14,18 @@ public class Logging
     private static Timer? _retentionTimer;
     private static int _trimRunning;
     private static long _writtenSinceTrim;
+    private static string _activeLogFileName = string.Empty;
     private const long MaxTotalLogBytes = 50L * 1024 * 1024;
     private const long TrimTriggerBytes = 1024 * 1024;
 
     public static void Setup()
     {
+        _activeLogFileName = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture) + ".txt";
         LoggingConfiguration config = new();
         FileTarget fileTarget = new();
         config.AddTarget("file", fileTarget);
         fileTarget.Layout = "${longdate}-${level:uppercase=true} ${message}";
-        fileTarget.FileName = Utils.GetLogPath("${shortdate}.txt");
+        fileTarget.FileName = Utils.GetLogPath(_activeLogFileName);
         fileTarget.ArchiveAboveSize = 10L * 1024 * 1024;
         fileTarget.MaxArchiveFiles = 4;
         config.LoggingRules.Add(new LoggingRule("*", LogLevel.Debug, fileTarget));
@@ -49,7 +51,9 @@ public class Logging
     {
         try
         {
-            var active = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".txt";
+            var active = string.IsNullOrEmpty(_activeLogFileName)
+                ? DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".txt"
+                : _activeLogFileName;
             GuiLogRetention.Trim(Utils.GetLogPath(), MaxTotalLogBytes, active);
         }
         catch

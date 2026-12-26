@@ -112,6 +112,31 @@ public class TunDnsModeTests
         await Assert.That(yaml).DoesNotContain("1.1.1.1/32,no-resolve");
     }
 
+    [Test]
+    public async Task DefaultsUseSystemStackAndDirectDnsForDirectRules()
+    {
+        var settings = new TunSettings();
+        await Assert.That(settings.Stack).IsEqualTo("system");
+        await Assert.That(settings.DirectDnsForDirectRules).IsTrue();
+
+        var built = ManagedConfigInputs.BuildTunSettings(new TunModeItem());
+        await Assert.That(built.Stack).IsEqualTo("system");
+        await Assert.That(built.DirectDnsForDirectRules).IsTrue();
+
+        var directYaml = Generate(built);
+        await Assert.That(directYaml).Contains("stack: 'system'");
+        await Assert.That(directYaml).Contains("find-process-mode: strict");
+        await Assert.That(directYaml).Contains("direct-nameserver-follow-policy: false");
+        await Assert.That(directYaml).Contains("    - 'system'");
+
+        var proxied = ManagedConfigInputs.BuildTunSettings(new TunModeItem(), new V2FluxItem { DirectDnsForDirectRules = false });
+        var proxiedYaml = Generate(proxied);
+        await Assert.That(proxiedYaml).Contains("direct-nameserver-follow-policy: true");
+        await Assert.That(proxiedYaml).DoesNotContain("    - 'system'");
+        await Assert.That(ManagedConfigInputs.TunFingerprint(built))
+            .IsNotEqualTo(ManagedConfigInputs.TunFingerprint(proxied));
+    }
+
     private static string Generate(TunSettings tun)
         => MihomoConfigGenerator.Generate(new(Plan(), ConvertRules("[]"), Tun: tun));
 

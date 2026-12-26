@@ -26,11 +26,17 @@ public partial class StatusBarViewModel : MyReactiveObject
     [Reactive]
     public partial RoutingItem SelectedRouting { get; set; }
 
-    private const string V2FluxRoutingGlobalId = "v2flux:global";
-    private const string V2FluxRoutingRulesId = "v2flux:rules";
+    public const string V2FluxRoutingGlobalId = "v2flux:global";
+    public const string V2FluxRoutingRulesId = "v2flux:rules";
     private readonly SemaphoreSlim _routingRefreshLock = new(1, 1);
     private readonly SemaphoreSlim _routingChangeLock = new(1, 1);
     private bool _updatingRoutings;
+
+    [Reactive]
+    public partial bool IsV2FluxRoutingMode { get; set; }
+
+    [Reactive]
+    public partial bool IsV2FluxGlobalMode { get; set; }
 
     #endregion ObservableCollection
 
@@ -43,6 +49,7 @@ public partial class StatusBarViewModel : MyReactiveObject
     public ReactiveCommand<RxVoid, RxVoid> ShowWindowCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> HideWindowCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> ToggleKillSwitchCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ToggleV2FluxRoutingModeCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> ExportDiagnosticLogCmd { get; }
 
     #region System Proxy
@@ -157,7 +164,9 @@ public partial class StatusBarViewModel : MyReactiveObject
     [Reactive]
     public partial string KillSwitchText { get; set; }
 
-    public string KillSwitchTooltip => "Kill Switch: hard-режим блокирует прямой выход трафика при сбое ядер/TUN (Windows WFP, Linux nftables); soft — только останавливает ядра. Снятие — переключатель; при закрытии приложения снимается автоматически.";
+    public const string KillSwitchTooltipText = "Kill Switch: при сбое ядер или TUN блокирует прямой выход трафика (Windows WFP, Linux nftables). Снятие – переключателем; при закрытии приложения снимается автоматически.";
+
+    public string KillSwitchTooltip => KillSwitchTooltipText;
 
     #endregion UI
 
@@ -245,12 +254,17 @@ public partial class StatusBarViewModel : MyReactiveObject
             if (!change.Success) return; // GuardCoordinator already reported the failure.
             if (KillSwitchOn)
             {
-                NoticeManager.Instance.SendMessageEx("Kill Switch активен: при сбое ядер/TUN прямой выход блокируется. Снятие – переключателем в статус-баре, трее или меню v2Flux.");
+                NoticeManager.Instance.SendMessageEx("Kill Switch активен: при сбое ядер/TUN прямой выход блокируется. Снятие – переключателем на главном экране или в трее.");
             }
             else
             {
                 NoticeManager.Instance.SendMessageEx("Kill Switch снят. Настройка сохранена; работающий VPN не перезапускался.");
             }
+        });
+        ToggleV2FluxRoutingModeCmd = ReactiveCommand.CreateFromTask(async () =>
+        {
+            var next = IsV2FluxGlobalMode ? "rule" : "global";
+            await SetV2FluxRoutingModeAsync(next);
         });
         ExportDiagnosticLogCmd = ReactiveCommand.CreateFromTask(ExportDiagnosticLog);
 
@@ -522,6 +536,8 @@ public partial class StatusBarViewModel : MyReactiveObject
                 {
                     RoutingItems.ReplaceRange([global, rules]);
                     SelectedRouting = global.IsActive ? global : rules;
+                    IsV2FluxRoutingMode = true;
+                    IsV2FluxGlobalMode = global.IsActive;
                 }
                 finally
                 {
@@ -536,6 +552,8 @@ public partial class StatusBarViewModel : MyReactiveObject
             {
                 RoutingItems.ReplaceRange(routings);
                 SelectedRouting = routings.FirstOrDefault(t => t.IsActive == true);
+                IsV2FluxRoutingMode = false;
+                IsV2FluxGlobalMode = false;
             }
             finally
             {
@@ -546,6 +564,28 @@ public partial class StatusBarViewModel : MyReactiveObject
         {
             _routingRefreshLock.Release();
         }
+    }
+
+    public async Task SetV2FluxRoutingModeAsync(string mode)
+    {
+        var targetId = string.Equals(mode, "global", StringComparison.OrdinalIgnoreCase)
+            ? V2FluxRoutingGlobalId
+            : V2FluxRoutingRulesId;
+        var match = RoutingItems.FirstOrDefault(x => x.Id == targetId);
+        if (match is null)
+        {
+            await RefreshRoutingsMenu();
+            match = RoutingItems.FirstOrDefault(x => x.Id == targetId);
+        }
+        if (match is null)
+        {
+            return;
+        }
+
+        SelectedRouting = match;
+        IsV2FluxRoutingMode = true;
+        IsV2FluxGlobalMode = targetId == V2FluxRoutingGlobalId;
+        await RoutingSelectedChangedAsync(match);
     }
 
     private async Task RoutingSelectedChangedAsync(RoutingItem selected)
@@ -571,8 +611,10 @@ public partial class StatusBarViewModel : MyReactiveObject
                     return;
                 }
                 var modeText = mode == "global"
-                    ? "v2Flux: Global — трафик через Xray, кроме системных исключений и правил Global (RU по умолчанию — напрямую)."
-                    : "v2Flux: Rules — правила из подписки.";
+                    ? "v2Flux: Global – трафик через Xray, кроме системных исключений и правил Global (RU по умолчанию – напрямую)."
+                    : "v2Flux: Rules – правила из подписки.";
+                IsV2FluxRoutingMode = true;
+                IsV2FluxGlobalMode = mode == "global";
                 if (change == ConnectionOutcome.Applied) modeText += " Применено без перезапуска ядер.";
                 NoticeManager.Instance.SendMessageEx(modeText);
                 if (change == ConnectionOutcome.ReloadRequired) ReloadRequested.Publish();

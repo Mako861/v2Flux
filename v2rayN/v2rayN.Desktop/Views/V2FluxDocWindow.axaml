@@ -2,40 +2,51 @@
     x:Class="v2rayN.Desktop.Views.V2FluxDocWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="v2Flux — документация"
+    Title="v2Flux – документация"
     Width="860"
     Height="700"
     MinWidth="640"
     MinHeight="480"
+    Background="{DynamicResource V2FluxBgBrush}"
     CanResize="True"
     WindowStartupLocation="CenterOwner"
     x:CompileBindings="False">
-    <Grid Margin="24" RowDefinitions="Auto,*,Auto">
-        <TextBlock
-            x:Name="txtTitle"
-            Grid.Row="0"
-            Margin="0,0,32,0"
-            FontSize="22"
-            FontWeight="SemiBold"
-            TextWrapping="Wrap" />
-        <ScrollViewer
-            Grid.Row="1"
-            Margin="0,12,0,12"
-            HorizontalScrollBarVisibility="Disabled"
-            VerticalScrollBarVisibility="Auto">
-            <!-- Right margin reserves room for the overlay scrollbar so it
-                 never covers the text (even at the minimum window width). -->
-            <StackPanel
-                x:Name="bodyPanel"
-                Margin="0,0,36,10"
-                Spacing="2" />
-        </ScrollViewer>
+    <DockPanel Margin="20" LastChildFill="True">
+        <!-- Header -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="2">
+            <TextBlock Classes="v2f-kicker" Text="СПРАВКА И ДОКУМЕНТАЦИЯ" />
+            <TextBlock
+                x:Name="txtTitle"
+                FontSize="20"
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- Footer -->
         <StackPanel
-            Grid.Row="2"
+            DockPanel.Dock="Bottom"
+            Margin="0,12,0,0"
             HorizontalAlignment="Right"
             Orientation="Horizontal"
             Spacing="8">
-            <Button x:Name="btnClose" MinWidth="120" Content="Закрыть" />
+            <Button
+                x:Name="btnClose"
+                MinWidth="120"
+                Classes="v2f-btn-ghost"
+                Content="Закрыть" />
         </StackPanel>
-    </Grid>
+
+        <!-- Body Card -->
+        <Border Classes="v2f-card" Padding="18">
+            <ScrollViewer
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <StackPanel
+                    x:Name="bodyPanel"
+                    Margin="0,0,20,6"
+                    Spacing="2" />
+            </ScrollViewer>
+        </Border>
+    </DockPanel>
 </Window>

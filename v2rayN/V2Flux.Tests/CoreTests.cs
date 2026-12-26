@@ -128,6 +128,10 @@ public class CoreTests
         await Assert.That(inbounds[0]!["protocol"]!.GetValue<string>()).IsEqualTo("socks");
         await Assert.That(inbounds.Any(x => x?["protocol"]?.GetValue<string>() == "tun")).IsFalse();
         await Assert.That(adapted.Config["outbounds"]!.AsArray().Any(x => x?["tag"]?.GetValue<string>() == "v2fl-protect")).IsTrue();
+        var protect = adapted.Config["outbounds"]!.AsArray().Single(x => x?["tag"]?.GetValue<string>() == "v2fl-protect")!;
+        await Assert.That(protect["protocol"]!.GetValue<string>()).IsEqualTo("socks");
+        await Assert.That(protect["settings"]!["servers"]![0]!["users"]![0]!["user"]!.GetValue<string>()).IsEqualTo("v2fl");
+        await Assert.That(protect["settings"]!["servers"]![0]!["users"]![0]!["pass"]!.GetValue<string>()).IsEqualTo(adapted.Plan.ProtectKeyBase64);
         var sockopt = adapted.Config["outbounds"]![0]!["streamSettings"]!["sockopt"]!;
         await Assert.That(sockopt["dialerProxy"]!.GetValue<string>()).IsEqualTo("v2fl-protect");
         await Assert.That(sockopt["domainStrategy"]!.GetValue<string>()).IsEqualTo("AsIs");
@@ -143,9 +147,16 @@ public class CoreTests
         var converted = XrayRuleConverter.Convert(item.Source["routing"]!["rules"]!.AsArray(), "proxy", MihomoConfigGenerator.ProxyName);
         var yaml = MihomoConfigGenerator.Generate(new(adapted.Plan, converted, [new("DOMAIN", "example.test", "DIRECT")], ServerDomainsOrIps: ["server.example", "203.0.113.1"]));
         await Assert.That(yaml).Contains("tun:");
+        await Assert.That(yaml).Contains("stack: 'system'");
+        await Assert.That(yaml).Contains("find-process-mode: strict");
         await Assert.That(yaml).Contains("v2fl-protect");
+        await Assert.That(yaml).Contains("type: socks");
+        await Assert.That(yaml).Contains("username: 'v2fl'");
+        await Assert.That(yaml).DoesNotContain("2022-blake3-aes-128-gcm");
         await Assert.That(yaml).Contains("type: socks5");
         await Assert.That(yaml).Contains("proxy: DIRECT");
+        await Assert.That(yaml).Contains("udp: true");
+        await Assert.That(yaml).Contains("direct-nameserver-follow-policy: false");
         await Assert.That(yaml).Contains("MATCH,→ Xray");
         await Assert.That(yaml).Contains("GEOSITE,private");
         await Assert.That(yaml).Contains("auto-route: true");

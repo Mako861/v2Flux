@@ -1,0 +1,249 @@
+<UserControl
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxClashProxiesView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="using:v2rayN.Desktop.Converters"
+    xmlns:converters="using:Avalonia.Data.Converters"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dd="clr-namespace:v2rayN.Desktop.DesignData"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
+    d:DesignHeight="480"
+    d:DesignWidth="880"
+    Design.DataContext="{x:Static dd:DesignData.ClashProxies}"
+    x:DataType="vms:ClashProxiesViewModel"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <conv:DelayColorConverter x:Key="DelayColorConverter" />
+    </UserControl.Resources>
+
+    <DockPanel Margin="4" LastChildFill="True">
+        <!-- Toolbar -->
+        <Border
+            DockPanel.Dock="Top"
+            Margin="0,0,0,10"
+            Padding="12,8"
+            Background="{DynamicResource V2FluxPanel2Brush}"
+            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="12">
+            <WrapPanel VerticalAlignment="Center" Orientation="Horizontal">
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12.5"
+                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                        Text="{x:Static resx:ResUI.menuRulemode}" />
+                    <ComboBox
+                        x:Name="cmbRulemode"
+                        Width="112"
+                        Height="34"
+                        IsEnabled="{Binding BlShowRuleMode}"
+                        ToolTip.Tip="Mihomo mode is fixed to Rule for v2Flux; use Global/Rules in the status bar.">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12.5"
+                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                        Text="{x:Static resx:ResUI.TbSorting}" />
+                    <ComboBox
+                        x:Name="cmbSorting"
+                        Width="120"
+                        Height="34">
+                        <ComboBoxItem Content="{x:Static resx:ResUI.TbSortingDelay}" />
+                        <ComboBoxItem Content="{x:Static resx:ResUI.TbSortingName}" />
+                        <ComboBoxItem Content="{x:Static resx:ResUI.TbSortingDefault}" />
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <Button
+                        x:Name="menuProxiesReload"
+                        Classes="v2f-icon-sq"
+                        ToolTip.Tip="{x:Static resx:ResUI.menuProxiesReload}">
+                        <PathIcon Width="15" Height="15" Data="{StaticResource SemiIconRefresh}" />
+                    </Button>
+
+                    <Button
+                        x:Name="menuGroupProxiesDelaytest"
+                        Classes="v2f-icon-sq"
+                        ToolTip.Tip="{x:Static resx:ResUI.menuDelaytest}">
+                        <PathIcon Width="15" Height="15" Data="{StaticResource SemiIconBolt}" />
+                    </Button>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12.5"
+                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                        Text="{x:Static resx:ResUI.TbAutoRefresh}" />
+                    <ToggleSwitch
+                        x:Name="togAutoRefresh"
+                        VerticalAlignment="Center"
+                        OffContent=""
+                        OnContent="" />
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+
+        <!-- Error Banner -->
+        <Border
+            x:Name="brdControllerError"
+            DockPanel.Dock="Top"
+            Margin="0,0,0,10"
+            Padding="12,8"
+            Background="{DynamicResource V2FluxDangerBgBrush}"
+            BorderBrush="{DynamicResource V2FluxDangerBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            IsVisible="{Binding ControllerError, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock
+                x:Name="txtControllerError"
+                FontSize="12.5"
+                Foreground="{DynamicResource V2FluxDangerBrush}"
+                Text="{Binding ControllerError}"
+                TextWrapping="Wrap" />
+        </Border>
+
+        <!-- Split Layout -->
+        <Grid ColumnDefinitions="230,*" ColumnSpacing="12">
+            <!-- Proxy Groups -->
+            <Border
+                Grid.Column="0"
+                Padding="6"
+                Background="{DynamicResource V2FluxPanel2Brush}"
+                BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <ListBox
+                    x:Name="lstProxyGroups"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    ItemsSource="{Binding ProxyGroups}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Vertical" Spacing="6" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border
+                                Padding="10,8"
+                                Background="{DynamicResource V2FluxPanelBrush}"
+                                BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10">
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <TextBlock
+                                            Grid.Column="0"
+                                            FontSize="13"
+                                            FontWeight="SemiBold"
+                                            Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                            Text="{Binding Name}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <Border Grid.Column="1" Classes="v2f-pill" Padding="6,1">
+                                            <TextBlock
+                                                FontSize="10.5"
+                                                Foreground="{DynamicResource V2FluxDimBrush}"
+                                                Text="{Binding Type}" />
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{DynamicResource V2FluxAccentBrush}"
+                                        Text="{Binding Now}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <!-- Proxy Details -->
+            <Border
+                Grid.Column="1"
+                Padding="6"
+                Background="{DynamicResource V2FluxPanel2Brush}"
+                BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <ListBox
+                    x:Name="lstProxyDetails"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    ItemsSource="{Binding ProxyDetails}">
+                    <ItemsControl.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem x:Name="menuProxyDelaytest" Header="{x:Static resx:ResUI.menuDelaytest}" />
+                            <MenuItem
+                                x:Name="menuProxiesSelectActivity"
+                                Header="{x:Static resx:ResUI.menuProxiesSelectActivity}"
+                                InputGesture="Enter" />
+                        </ContextMenu>
+                    </ItemsControl.ContextMenu>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border
+                                Width="196"
+                                Margin="3"
+                                Padding="10,8"
+                                Background="{DynamicResource V2FluxPanelBrush}"
+                                BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10">
+                                <DockPanel>
+                                    <Border
+                                        Width="4"
+                                        Margin="0,1,8,1"
+                                        Background="{DynamicResource V2FluxSuccessBrush}"
+                                        CornerRadius="2"
+                                        DockPanel.Dock="Left"
+                                        IsVisible="{Binding IsActive}" />
+                                    <StackPanel Spacing="6">
+                                        <TextBlock
+                                            FontSize="12.5"
+                                            FontWeight="Medium"
+                                            Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                            Text="{Binding Name}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                            <TextBlock
+                                                Grid.Column="0"
+                                                FontSize="11.5"
+                                                Foreground="{DynamicResource V2FluxDimBrush}"
+                                                Text="{Binding Type}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                FontSize="11.5"
+                                                FontWeight="SemiBold"
+                                                Foreground="{Binding Path=Delay, Converter={StaticResource DelayColorConverter}}"
+                                                Text="{Binding DelayName}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ListBox>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

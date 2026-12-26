@@ -27,6 +27,7 @@ public sealed class V2FluxHostImpl : IV2FluxHost
     private readonly ManagedPlanService _managedPlans;
     private readonly ManagedControllerService _managedController;
     private readonly GuardCoordinator _guard;
+    private readonly NetworkInterfaceWatcher _networkWatcher;
     private readonly IV2FluxUiHost? _ui;
 
     public V2FluxHostImpl(PlanStore? planStore = null, IV2FluxUiHost? ui = null)
@@ -46,6 +47,7 @@ public sealed class V2FluxHostImpl : IV2FluxHost
         _managedPlans = new ManagedPlanService(planStore);
         _managedController = new ManagedControllerService(planStore);
         _guard = guard;
+        _networkWatcher = new NetworkInterfaceWatcher(planStore);
         _ui = ui;
     }
 
@@ -110,6 +112,7 @@ public sealed class V2FluxHostImpl : IV2FluxHost
     public void PublishStartedPlan(CoreConfigContext? managedPreContext)
     {
         if (managedPreContext is not null) _managedPlans.PromoteStarted(managedPreContext.Node);
+        _networkWatcher.UpdateActiveState();
     }
 
     public async Task AfterCoreStartedAsync(CoreConfigContext? managedPreContext)
@@ -126,11 +129,16 @@ public sealed class V2FluxHostImpl : IV2FluxHost
     public Task OnCoreStoppedAsync()
     {
         _managedPlans.ClearRunningController();
+        _networkWatcher.UpdateActiveState();
         return _guard.OnCoreStoppedAsync();
     }
 
     public Task OnCoreFailedAsync(string reason)
-        => _guard.OnCoreFailedAsync(reason, _managedPlans.ClearRunningController);
+        => _guard.OnCoreFailedAsync(reason, () =>
+        {
+            _managedPlans.ClearRunningController();
+            _networkWatcher.UpdateActiveState();
+        });
 
     public Task<RetResult> DisarmHardKillSwitchAsync() => ReportGuardChangeAsync(_guard.DisarmHardKillSwitchAsync());
     public Task<RetResult> ArmTransitionGuardAsync() => _guard.ArmTransitionGuardAsync();
@@ -139,7 +147,11 @@ public sealed class V2FluxHostImpl : IV2FluxHost
         try { await _guard.RecoverEgressGuardAsync(); }
         finally { CoreManager.Instance.NotifyGuardChanged(); }
     }
-    public Task OnAppClosingAsync() => _guard.OnAppClosingAsync();
+    public Task OnAppClosingAsync()
+    {
+        _networkWatcher.Dispose();
+        return _guard.OnAppClosingAsync();
+    }
     public Task<RetResult> SetKillSwitchAsync(bool enabled) => ReportGuardChangeAsync(_guard.SetKillSwitchAsync(enabled));
 
     private static async Task<RetResult> ReportGuardChangeAsync(Task<RetResult> change)
