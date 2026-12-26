@@ -10,7 +10,7 @@
     SizeToContent="Height"
     WindowStartupLocation="CenterOwner"
     x:CompileBindings="True">
-    <Border Margin="18" Classes="v2f-card" Padding="20">
+    <Border Padding="20">
         <StackPanel Spacing="14">
             <StackPanel Spacing="4">
                 <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S013}" />

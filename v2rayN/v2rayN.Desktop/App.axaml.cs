@@ -58,6 +58,10 @@ public partial class App : Application
                 CreateMainWindow(viewLocator, desktop);
                 desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
             }
+            if (!Design.IsDesignMode)
+            {
+                RefreshTrayMenu();
+            }
 
             if (OperatingSystem.IsMacOS())
             {
@@ -211,6 +215,7 @@ public partial class App : Application
 
     private async void MenuExit_Click(object? sender, EventArgs e)
     {
+        Views.V2Flux.V2FluxTrayMenuBuilder.ClosePopup();
         if (V2FluxHost.Guard.IsHardKillSwitchArmed)
         {
             NoticeManager.Instance.SendMessageEx("Kill Switch снимается. После закрытия v2Flux трафик пойдёт через сеть пользователя.");

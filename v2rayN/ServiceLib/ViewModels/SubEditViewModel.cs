@@ -32,6 +32,8 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
     public IReadOnlyList<string> SubscriptionModes { get; } = ["v2RayN", "v2Flux", "Свой"];
 
     private readonly string _initialSubscriptionMode;
+    private readonly int _initialAutoUpdateInterval;
+    private readonly bool _isNewSub;
 
     public ReactiveCommand<RxVoid, RxVoid> SelectPrevProfileCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> SelectNextProfileCmd { get; }
@@ -63,6 +65,8 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
         });
 
         SelectedSource = subItem.Id.IsNullOrEmpty() ? subItem : JsonUtils.DeepCopy(subItem);
+        _isNewSub = subItem.Id.IsNullOrEmpty();
+        _initialAutoUpdateInterval = SelectedSource.AutoUpdateInterval;
         SubItemType = subItem.Id.IsNullOrEmpty() ? ESubItemType.Subscription : subItem.SubItemType;
         CustomCoreType = SelectedSource.CustomCoreType?.ToString() ?? string.Empty;
         SubscriptionMode = DetectSubscriptionMode(SelectedSource);
@@ -124,6 +128,11 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
         SelectedSource.CustomCoreType = Enum.TryParse<ECoreType>(CustomCoreType, out var coreType) ? coreType : null;
         SelectedSource.PrevProfile = PrevProfile;
         SelectedSource.NextProfile = NextProfile;
+        if (SelectedSource.AutoUpdateInterval != _initialAutoUpdateInterval
+            || (_isNewSub && SelectedSource.AutoUpdateInterval > 0))
+        {
+            SelectedSource.AutoUpdateIntervalUserSet = true;
+        }
         ApplySubscriptionMode();
 
         var result = await ConfigDbHandler.AddSubItem(SelectedSource);

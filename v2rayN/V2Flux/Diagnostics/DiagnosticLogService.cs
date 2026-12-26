@@ -363,8 +363,16 @@ public static partial class DiagnosticLogService
         sb.AppendLine($"LastValidationExitCode: {(lastFailure.ExitCode.HasValue ? lastFailure.ExitCode.Value.ToString(CultureInfo.InvariantCulture) : "none")}");
         sb.AppendLine();
         sb.AppendLine("[configuration summaries]");
-        AppendJsonSummary(sb, Utils.GetBinConfigPath(Global.CoreConfigFileName), "Config", ref omittedProtocols);
-        AppendYamlSummary(sb, Utils.GetBinConfigPath(Global.CorePreConfigFileName), "ConfigPre");
+        var liveConfig = Utils.GetBinConfigPath(Global.CoreConfigFileName);
+        var configSummaryPath = File.Exists(liveConfig)
+            ? liveConfig
+            : Path.Combine(Utils.GetBinConfigPath(), "v2flux-archive", "latest-config.json");
+        var livePre = Utils.GetBinConfigPath(Global.CorePreConfigFileName);
+        var preSummaryPath = File.Exists(livePre)
+            ? livePre
+            : Path.Combine(Utils.GetBinConfigPath(), "v2flux-archive", "latest-configPre.yaml");
+        AppendJsonSummary(sb, configSummaryPath, "Config", ref omittedProtocols);
+        AppendYamlSummary(sb, preSummaryPath, "ConfigPre");
         if (lastFailure.CoreType is not null && lastFailure.Lines.Count > 0)
         {
             sb.AppendLine();

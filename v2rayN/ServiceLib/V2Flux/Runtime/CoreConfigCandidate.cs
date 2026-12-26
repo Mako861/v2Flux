@@ -14,17 +14,32 @@ internal sealed class CoreConfigCandidate : IDisposable
     private bool _committed;
     private bool _disposed;
 
+    internal bool UseInMemoryMainConfig { get; }
+    internal string? MainConfigContent { get; private set; }
+    internal string? PreConfigContent { get; private set; }
+
     internal CoreConfigCandidate(CoreConfigContext main, CoreConfigContext? pre)
     {
         _mainContext = main;
         _preContext = pre;
+        UseInMemoryMainConfig = main.RunCoreType == ECoreType.Xray
+            && !CoreManager.ShouldRunAsSudo(main.IsTunEnabled, main.RunCoreType, Utils.IsNonWindows());
     }
 
     internal async Task<string?> PrepareAsync(CancellationToken token, Action checkLoad)
     {
         var watch = Stopwatch.StartNew();
-        _candidateMain = ConfigRollback.CandidatePath(_mainFile);
-        var result = await CoreConfigHandler.GenerateClientConfig(_mainContext, _candidateMain);
+        RetResult result;
+        if (UseInMemoryMainConfig)
+        {
+            result = await CoreConfigHandler.GenerateClientConfig(_mainContext, fileName: null);
+            MainConfigContent = result.Data?.ToString();
+        }
+        else
+        {
+            _candidateMain = ConfigRollback.CandidatePath(_mainFile);
+            result = await CoreConfigHandler.GenerateClientConfig(_mainContext, _candidateMain);
+        }
         checkLoad();
         if (!result.Success)
         {
@@ -33,11 +48,16 @@ internal sealed class CoreConfigCandidate : IDisposable
             V2FluxDiagnosticRecorder.Record("config-gen", $"{_mainContext.RunCoreType} generation failed: {msg}");
             return msg;
         }
+        if (UseInMemoryMainConfig && string.IsNullOrWhiteSpace(MainConfigContent))
+        {
+            return ResUI.FailedGenDefaultConfiguration;
+        }
 
         if (_preContext is not null)
         {
             _candidatePre = ConfigRollback.CandidatePath(PreFile);
             var preResult = await CoreConfigHandler.GenerateClientConfig(_preContext, _candidatePre);
+            PreConfigContent = preResult.Data?.ToString();
             checkLoad();
             if (!preResult.Success)
             {
@@ -51,8 +71,10 @@ internal sealed class CoreConfigCandidate : IDisposable
 
         // Require both launch binaries, even for cores without a syntax test.
         var mainType = _mainContext.RunCoreType;
-        var validateMain = CoreConfigValidator.ValidateConfigAsync(mainType, _candidateMain,
-            CoreInfoManager.Instance.GetCoreInfo(mainType), token);
+        var mainInfo = CoreInfoManager.Instance.GetCoreInfo(mainType);
+        var validateMain = UseInMemoryMainConfig
+            ? CoreConfigValidator.ValidateConfigContentAsync(mainType, MainConfigContent!, mainInfo, token)
+            : CoreConfigValidator.ValidateConfigAsync(mainType, _candidateMain!, mainInfo, token);
         var validatePre = _preContext?.RunCoreType is { } preType
             ? CoreConfigValidator.ValidateConfigAsync(preType, _candidatePre!,
                 CoreInfoManager.Instance.GetCoreInfo(preType), token)
@@ -73,19 +95,30 @@ internal sealed class CoreConfigCandidate : IDisposable
 
     internal void Backup()
     {
-        _mainRollback = new ConfigRollback(_mainFile);
+        if (!UseInMemoryMainConfig)
+        {
+            _mainRollback = new ConfigRollback(_mainFile);
+        }
         if (_candidatePre is not null) _preRollback = new ConfigRollback(PreFile);
     }
 
     internal void Install()
     {
-        _mainRollback!.InstallCandidate(_candidateMain!);
+        if (UseInMemoryMainConfig)
+        {
+            // Never keep raw Xray secrets on disk; clean up legacy config.json if present.
+            DeleteRuntimeFile(_mainFile);
+        }
+        else
+        {
+            _mainRollback!.InstallCandidate(_candidateMain!);
+        }
         if (_candidatePre is not null) _preRollback!.InstallCandidate(_candidatePre);
     }
 
     internal bool Restore()
     {
-        var mainRestored = _mainRollback?.Restore() == true;
+        var mainRestored = UseInMemoryMainConfig || _mainRollback?.Restore() == true;
         if (!mainRestored)
             Logging.SaveLog($"{_tag}: hot-switch rollback could not restore Xray config");
 
@@ -95,6 +128,28 @@ internal sealed class CoreConfigCandidate : IDisposable
 
         return mainRestored && preRestored;
     }
+
+    internal static void DeleteRuntimeFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.SetAttributes(path, FileAttributes.Normal);
+                File.Delete(path);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog($"{_tag}: could not delete runtime config file: {ex.GetType().Name}");
+        }
+    }
+
+    internal void DeletePreFileIfExists() => DeleteRuntimeFile(PreFile);
 
     internal void Commit() => _committed = true;
 

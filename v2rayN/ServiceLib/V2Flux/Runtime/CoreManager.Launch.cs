@@ -130,11 +130,17 @@ public partial class CoreManager
             AppManager.Instance.RunningCoreType = launch.Pre?.RunCoreType ?? launch.Main.RunCoreType;
             IsManagedCoreRunning = launch.Managed;
             _runningPairUsesTun = launch.UsesTun;
+            _runningMainConfigContent = launch.Files.MainConfigContent;
             _startedAtUtc = DateTime.UtcNow;
             SubscribeExits();
             if (launch.Managed && launch.UsesTun) StartTunWatchdog();
             Volatile.Write(ref _runningProfileId, profileId ?? launch.Main.Node.IndexId);
             launch.Files.Commit();
+            if (launch.Managed)
+            {
+                // Mihomo has already loaded its config into RAM; remove the runtime YAML copy from disk.
+                launch.Files.DeletePreFileIfExists();
+            }
             launch.ReplacingPair = false;
         });
 

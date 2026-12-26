@@ -102,6 +102,7 @@ public class ProcessService : IDisposable
                 RedirectStandardOutput = displayLog,
                 RedirectStandardError = displayLog,
                 CreateNoWindow = true,
+                StandardInputEncoding = redirectInput ? new UTF8Encoding(encoderShouldEmitUTF8Identifier: false) : null,
                 StandardOutputEncoding = displayLog ? Encoding.UTF8 : null,
                 StandardErrorEncoding = displayLog ? Encoding.UTF8 : null,
             },
@@ -123,7 +124,7 @@ public class ProcessService : IDisposable
         }
     }
 
-    public async Task StartAsync(string pwd = null)
+    public async Task StartAsync(string pwd = null, bool closeStdinAfterWrite = false)
     {
         await _stopGate.WaitAsync().ConfigureAwait(false);
         try
@@ -145,10 +146,22 @@ public class ProcessService : IDisposable
 
         if (_process.StartInfo.RedirectStandardInput)
         {
-            // Don't hold the stop gate while writing to a pipe that the
-            // child may never read.
-            await Task.Delay(10);
-            await _process.StandardInput.WriteLineAsync(pwd);
+            if (closeStdinAfterWrite)
+            {
+                if (!string.IsNullOrEmpty(pwd))
+                {
+                    await _process.StandardInput.WriteAsync(pwd).ConfigureAwait(false);
+                }
+                await _process.StandardInput.FlushAsync().ConfigureAwait(false);
+                _process.StandardInput.Close();
+            }
+            else
+            {
+                // Don't hold the stop gate while writing to a pipe that the
+                // child may never read.
+                await Task.Delay(10);
+                await _process.StandardInput.WriteLineAsync(pwd);
+            }
         }
     }
 

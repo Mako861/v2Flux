@@ -14,6 +14,7 @@ public partial class V2FluxServerActionsWindow : Window
     public V2FluxServerActionsWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
         btnClose.Click += (_, _) => Close();
     }
 
@@ -22,6 +23,7 @@ public partial class V2FluxServerActionsWindow : Window
         _profile = profile;
         _vm = vm;
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         var subLabel = string.IsNullOrWhiteSpace(profile.SubRemarks) ? Loc.Get("V2F_S150") : profile.SubRemarks;
         txtKicker.Text = Loc.Format("V2F_ManageProfile", subLabel.ToUpperInvariant());
@@ -39,12 +41,15 @@ public partial class V2FluxServerActionsWindow : Window
         txtMeta.Text = string.Join(" · ", metaParts);
         var pingText = string.IsNullOrWhiteSpace(profile.DelayVal) ? Loc.Get("V2F_S155") : Loc.Format("V2F_CurrentResult", profile.DelayVal);
         txtPingSub.Text = pingText;
-        txtSpeedSub.Text = string.IsNullOrWhiteSpace(profile.SpeedVal)
+        var speedDisplay = ServerCardRow.FormatSpeedDisplay(profile.SpeedVal);
+        txtSpeedSub.Text = string.IsNullOrWhiteSpace(speedDisplay)
             ? Loc.Get("V2F_S158")
-            : Loc.Format("V2F_CurrentSpeed", profile.SpeedVal);
-        txtUdpSub.Text = !string.IsNullOrWhiteSpace(profile.DelayVal) && profile.DelayVal.Contains("UDP", StringComparison.OrdinalIgnoreCase)
-            ? Loc.Format("V2F_LastTest", profile.DelayVal)
-            : Loc.Get("V2F_S160");
+            : Loc.Format("V2F_CurrentSpeed", speedDisplay);
+        txtUdpSub.Text = profile.UdpDelay > 0
+            ? Loc.Format("V2F_UdpOkTip", profile.UdpDelay)
+            : profile.UdpDelay < 0
+                ? Loc.Get("V2F_UdpFailTip")
+                : Loc.Get("V2F_S160");
 
         btnActivate.Click += async (_, _) =>
         {

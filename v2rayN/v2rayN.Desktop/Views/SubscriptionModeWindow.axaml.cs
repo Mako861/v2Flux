@@ -8,6 +8,7 @@ public partial class SubscriptionModeWindow : WindowBase<SubscriptionModeViewMod
     public SubscriptionModeWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
         btnOk.Click += (_, _) => Close(true);
         btnCancel.Click += (_, _) => Close(false);
     }

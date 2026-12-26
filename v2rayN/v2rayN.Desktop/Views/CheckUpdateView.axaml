@@ -180,6 +180,12 @@
                     Spacing="10"
                     VerticalAlignment="Center">
                     <Button
+                        x:Name="btnUpdateFromArchive"
+                        Padding="14,8"
+                        Classes="v2f-btn-ghost"
+                        Content="{DynamicResource V2F_UpdateFromArchive}"
+                        ToolTip.Tip="{DynamicResource V2F_UpdateFromArchiveTip}" />
+                    <Button
                         x:Name="btnCheckOnly"
                         MinWidth="128"
                         Padding="16,8"

@@ -7,6 +7,7 @@ public partial class V2FluxDNSSettingWindow : WindowBase<DNSSettingViewModel>
     public V2FluxDNSSettingWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         Loaded += Window_Loaded;
         btnCancel.Click += (s, e) => Close();

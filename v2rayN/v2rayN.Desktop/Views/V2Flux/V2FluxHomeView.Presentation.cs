@@ -126,6 +126,7 @@ public partial class V2FluxHomeView
             txtOrbLabel.Text = Loc.Get("V2F_VpnOn");
             txtOrbSub.Text = Loc.Get("V2F_TurnOff");
             icoVpnPower.Foreground = ResolveBrush("V2FluxSuccessBrush");
+            orbGlowAura.Fill = ResolveBrush("V2FluxOrbOnGlowBrush");
         }
         else if (status.IsHealthBusy || (status.EnableTun && status.HealthState == ClientHealthState.Info))
         {
@@ -133,6 +134,7 @@ public partial class V2FluxHomeView
             txtOrbLabel.Text = Loc.Get("V2F_Connecting");
             txtOrbSub.Text = Loc.Get("V2F_Wait");
             icoVpnPower.Foreground = ResolveBrush("V2FluxAccentBrush");
+            orbGlowAura.Fill = ResolveBrush("V2FluxOrbGlowBrush");
         }
         else
         {
@@ -140,6 +142,7 @@ public partial class V2FluxHomeView
             txtOrbLabel.Text = Loc.Get("V2F_S053");
             txtOrbSub.Text = Loc.Get("V2F_S054");
             icoVpnPower.Foreground = ResolveBrush("V2FluxTextStrongBrush");
+            orbGlowAura.Fill = ResolveBrush("V2FluxOrbGlowBrush");
         }
 
         if (status.IsHealthBusy)

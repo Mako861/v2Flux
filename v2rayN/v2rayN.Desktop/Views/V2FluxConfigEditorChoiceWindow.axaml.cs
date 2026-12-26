@@ -20,6 +20,7 @@ public partial class V2FluxConfigEditorChoiceWindow : Window
     public V2FluxConfigEditorChoiceWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
         btnStandard.Click += (_, _) => Close(V2FluxConfigEditorChoice.Standard);
         btnUserRules.Click += (_, _) => Close(V2FluxConfigEditorChoice.UserRules);
         btnGlobalRules.Click += (_, _) => Close(V2FluxConfigEditorChoice.GlobalRules);

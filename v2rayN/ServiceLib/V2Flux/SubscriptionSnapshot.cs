@@ -21,8 +21,10 @@ internal static class SubscriptionSnapshot
         return SQLiteHelper.Instance.RunInTransactionAsync(db =>
         {
             var current = db.Find<SubItem>(expected.Id);
-            if (Matches(expected, current) && current!.AutoUpdateInterval <= 0)
+            if (Matches(expected, current) && SubscriptionHeaderParser.ShouldApplyHeaderAutoUpdateInterval(current!, minutes))
+            {
                 db.Execute("UPDATE SubItem SET AutoUpdateInterval = ? WHERE Id = ?", minutes, expected.Id);
+            }
         });
     }
 
@@ -41,6 +43,7 @@ internal static class SubscriptionSnapshot
             && string.Equals(current.ConvertTarget, expected.ConvertTarget, StringComparison.Ordinal)
             && string.Equals(current.PreResolver, expected.PreResolver, StringComparison.Ordinal)
             && current.PreSocksPort == expected.PreSocksPort
+            && current.AutoUpdateIntervalUserSet == expected.AutoUpdateIntervalUserSet
             && current.IsV2FluxManaged == expected.IsV2FluxManaged
             && current.CustomCoreType == expected.CustomCoreType
             && string.Equals(current.PrevProfile, expected.PrevProfile, StringComparison.Ordinal)

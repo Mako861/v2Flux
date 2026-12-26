@@ -19,6 +19,7 @@ public partial class V2FluxRoutingRuleDetailsWindow : WindowBase<RoutingRuleDeta
     public V2FluxRoutingRuleDetailsWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         _conditionBlocks =
         [

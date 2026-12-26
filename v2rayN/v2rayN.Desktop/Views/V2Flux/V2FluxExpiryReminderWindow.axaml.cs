@@ -17,6 +17,7 @@ public partial class V2FluxExpiryReminderWindow : Window
     public V2FluxExpiryReminderWindow(SubscriptionExpiryNotice notice)
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         _webPageUrl = notice.WebPageUrl;
         _supportUrl = notice.SupportUrl;

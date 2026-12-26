@@ -28,11 +28,20 @@
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}">
-                        <ContentPresenter
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        <Panel>
+                            <Border
+                                Margin="5"
+                                BorderBrush="{DynamicResource V2FluxAccentBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="85"
+                                IsHitTestVisible="False"
+                                Opacity="0.38" />
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        </Panel>
                     </Border>
                 </ControlTemplate>
             </Setter>
@@ -243,8 +252,10 @@
                 <Panel>
                     <ListBox
                         x:Name="lstServerCards"
+                        Padding="0,0,8,0"
                         Background="Transparent"
                         BorderThickness="0"
+                        ScrollViewer.AllowAutoHide="False"
                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="local:ServerCardRow">
@@ -254,10 +265,12 @@
                                     BorderBrush="{DynamicResource V2FluxBorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="12"
-                                    Padding="10,9">
-                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                                    Padding="10,8">
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="5">
                                         <!-- Rounded-Rect Colored Vector Flag (or '?' fallback) -->
                                         <Border
+                                            Grid.Row="0"
+                                            Grid.RowSpan="2"
                                             Grid.Column="0"
                                             Width="28"
                                             Height="20"
@@ -283,70 +296,108 @@
                                             </Panel>
                                         </Border>
 
-                                        <!-- Remark (ellipsis-safe!) + Optional Protocol/Sub -->
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <!-- Row 1: Remark (ellipsis-safe) -->
+                                        <TextBlock
+                                            Grid.Row="0"
+                                            Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            FontSize="13.5"
+                                            FontWeight="SemiBold"
+                                            Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                            Text="{Binding Title}"
+                                            TextTrimming="CharacterEllipsis" />
+
+                                        <!-- Row 1: Ping Capsule -->
+                                        <Border
+                                            Grid.Row="0"
+                                            Grid.Column="2"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            Padding="7,2"
+                                            CornerRadius="999"
+                                            BorderThickness="1"
+                                            Background="{Binding PingBgBrush}"
+                                            BorderBrush="{Binding PingBorderBrush}">
+                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                <Ellipse
+                                                    Width="5"
+                                                    Height="5"
+                                                    VerticalAlignment="Center"
+                                                    Fill="{Binding PingDotBrush}"
+                                                    IsVisible="{Binding HasPingDot}" />
+                                                <TextBlock
+                                                    FontSize="11.5"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{Binding PingFgBrush}"
+                                                    Text="{Binding PingText}" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- Row 2: Compact Metadata Strip (Protocol/Sub + Active + UDP + Speed) -->
+                                        <WrapPanel
+                                            Grid.Row="1"
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center"
+                                            IsVisible="{Binding HasMetaRow}">
                                             <TextBlock
-                                                FontSize="13.5"
-                                                FontWeight="SemiBold"
-                                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                                                Text="{Binding Title}"
-                                                TextTrimming="CharacterEllipsis" />
-                                            <TextBlock
-                                                FontSize="11.5"
+                                                Margin="0,0,6,0"
+                                                VerticalAlignment="Center"
+                                                FontSize="11"
                                                 Foreground="{DynamicResource V2FluxDimBrush}"
                                                 IsVisible="{Binding HasSubtitle}"
                                                 Text="{Binding Subtitle}"
                                                 TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-
-                                        <!-- Ping Capsule + Speedtest/UDP + АКТИВЕН label -->
-                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="2">
                                             <Border
-                                                HorizontalAlignment="Right"
-                                                Padding="7,2"
-                                                CornerRadius="999"
+                                                Margin="0,0,4,0"
+                                                Padding="5,1"
+                                                CornerRadius="6"
                                                 BorderThickness="1"
-                                                Background="{Binding PingBgBrush}"
-                                                BorderBrush="{Binding PingBorderBrush}">
-                                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                    <Ellipse
-                                                        Width="5"
-                                                        Height="5"
-                                                        VerticalAlignment="Center"
-                                                        Fill="{Binding PingDotBrush}"
-                                                        IsVisible="{Binding HasPingDot}" />
-                                                    <TextBlock
-                                                        FontSize="11.5"
-                                                        FontWeight="SemiBold"
-                                                        Foreground="{Binding PingFgBrush}"
-                                                        Text="{Binding PingText}" />
-                                                </StackPanel>
+                                                Background="{DynamicResource V2FluxWarningSoftBrush}"
+                                                BorderBrush="{DynamicResource V2FluxAmberBrush}"
+                                                IsVisible="{Binding IsActive}">
+                                                <TextBlock
+                                                    FontSize="9.5"
+                                                    FontWeight="Bold"
+                                                    Foreground="{DynamicResource V2FluxAmberBrush}"
+                                                    Text="{DynamicResource V2F_S045}" />
                                             </Border>
                                             <Border
-                                                HorizontalAlignment="Right"
-                                                Padding="7,1.5"
-                                                CornerRadius="999"
+                                                Margin="0,0,4,0"
+                                                Padding="5,1"
+                                                CornerRadius="6"
+                                                BorderThickness="1"
+                                                Background="{Binding UdpBgBrush}"
+                                                BorderBrush="{Binding UdpBorderBrush}"
+                                                IsVisible="{Binding HasUdp}"
+                                                ToolTip.Tip="{Binding UdpTooltip}">
+                                                <TextBlock
+                                                    FontSize="10"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{Binding UdpFgBrush}"
+                                                    Text="{Binding UdpText}" />
+                                            </Border>
+                                            <Border
+                                                Padding="5,1"
+                                                CornerRadius="6"
                                                 BorderThickness="1"
                                                 Background="{DynamicResource V2FluxAccentSoftBrush}"
                                                 BorderBrush="{DynamicResource V2FluxAccentBorderBrush}"
-                                                IsVisible="{Binding HasSpeed}">
+                                                IsVisible="{Binding HasSpeed}"
+                                                ToolTip.Tip="{DynamicResource V2F_SpeedCardTip}">
                                                 <TextBlock
-                                                    FontSize="10.5"
+                                                    FontSize="10"
                                                     FontWeight="SemiBold"
                                                     Foreground="{DynamicResource V2FluxAccentBrush}"
                                                     Text="{Binding SpeedText}" />
                                             </Border>
-                                            <TextBlock
-                                                HorizontalAlignment="Right"
-                                                FontSize="9.5"
-                                                FontWeight="Bold"
-                                                Foreground="{DynamicResource V2FluxAmberBrush}"
-                                                IsVisible="{Binding IsActive}"
-                                                Text="{DynamicResource V2F_S045}" />
-                                        </StackPanel>
+                                        </WrapPanel>
 
                                         <!-- Subtle Row Actions Button -->
                                         <Button
+                                            Grid.Row="0"
+                                            Grid.RowSpan="2"
                                             Grid.Column="3"
                                             Width="28"
                                             Height="28"
@@ -423,50 +474,53 @@
                         BorderThickness="1"
                         CornerRadius="12"
                         ToolTip.Tip="{Binding StatusBarViewModel.HealthTooltip}">
-                        <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <StackPanel Spacing="4" HorizontalAlignment="Stretch">
+                            <StackPanel
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center">
                                 <Ellipse
                                     x:Name="dotHealth"
-                                    Grid.Column="0"
                                     Width="10"
                                     Height="10"
                                     VerticalAlignment="Center"
                                     Fill="{DynamicResource V2FluxSuccessBrush}" />
-                                <StackPanel Grid.Column="1" Spacing="2">
-                                    <TextBlock
-                                        x:Name="txtHealthTitle"
-                                        FontSize="14.5"
-                                        FontWeight="SemiBold"
-                                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                                        Text="{DynamicResource V2F_S050}"
-                                        TextTrimming="CharacterEllipsis" />
-                                    <TextBlock
-                                        x:Name="txtHealthDetail"
-                                        FontSize="12.5"
-                                        Foreground="{DynamicResource V2FluxMutedBrush}"
-                                        MaxLines="2"
-                                        Text="{DynamicResource V2F_S051}"
-                                        TextTrimming="CharacterEllipsis"
-                                        TextWrapping="Wrap" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <Button
-                                        x:Name="btnBannerDisarmKs"
-                                        Classes="v2f-btn-danger"
-                                        Content="{DynamicResource V2F_S052}"
-                                        FontSize="12"
-                                        FontWeight="SemiBold"
-                                        IsVisible="False"
-                                        Padding="10,5" />
-                                </StackPanel>
-                            </Grid>
+                                <TextBlock
+                                    x:Name="txtHealthTitle"
+                                    FontSize="14.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                    Text="{DynamicResource V2F_S050}"
+                                    TextAlignment="Center"
+                                    TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <TextBlock
+                                x:Name="txtHealthDetail"
+                                HorizontalAlignment="Center"
+                                FontSize="12.5"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                MaxLines="2"
+                                Text="{DynamicResource V2F_S051}"
+                                TextAlignment="Center"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="Wrap" />
+                            <Button
+                                x:Name="btnBannerDisarmKs"
+                                HorizontalAlignment="Center"
+                                Margin="0,4,0,0"
+                                Classes="v2f-btn-danger"
+                                Content="{DynamicResource V2F_S052}"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                IsVisible="False"
+                                Padding="10,5" />
                             <ProgressBar
                                 x:Name="prgHealthBusy"
-                                Grid.Row="1"
                                 Height="2"
                                 IsIndeterminate="True"
                                 IsVisible="False" />
-                        </Grid>
+                        </StackPanel>
                     </Border>
 
                     <!-- Large VPN Power Orb + Empty State -->
@@ -477,6 +531,14 @@
                             VerticalAlignment="Center"
                             Spacing="14">
                         <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Ellipse
+                                x:Name="orbGlowAura"
+                                Width="256"
+                                Height="256"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Fill="{DynamicResource V2FluxOrbGlowBrush}"
+                                IsHitTestVisible="False" />
                             <Ellipse
                                 Width="226"
                                 Height="226"
@@ -657,7 +719,7 @@
                             Classes="v2f-btn-ghost">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <PathIcon Width="14" Height="14" Data="{StaticResource SemiIconBolt}" />
-                                <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="Medium" Text="{DynamicResource V2F_S059}" />
+                                <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="Medium" Text="{DynamicResource V2F_CheckPing}" />
                             </StackPanel>
                         </Button>
                     </Grid>
@@ -778,7 +840,7 @@
 
             <!-- Subscription Card -->
             <Border x:Name="cardSubscription" Grid.Row="0" Grid.Column="0" Classes="v2f-card" Padding="16">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ScrollViewer Padding="0,0,6,0" VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="12">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <StackPanel Grid.Column="0" Spacing="2">

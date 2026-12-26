@@ -23,6 +23,7 @@ public partial class CoreManager
     private DateTime _startedAtUtc;
     private bool _runningPairUsesTun;
     private string? _runningProfileId;
+    private string? _runningMainConfigContent;
     private TunWatchdog? _tunWatchdog;
     private Func<bool, string, Task>? _updateFunc;
     private volatile bool _lastLoadHotSwitchFailed;
@@ -277,13 +278,14 @@ public partial class CoreManager
     {
         var coreType = selecteds.FirstOrDefault()?.CoreType == ECoreType.sing_box ? ECoreType.sing_box : ECoreType.Xray;
         var fileName = string.Format(Global.CoreSpeedtestConfigFileName, Utils.GetGuid(false));
-        var configPath = Utils.GetBinConfigPath(fileName);
-        // v2Flux: batched Xray speedtest config for managed profiles.
+        var configPath = coreType == ECoreType.Xray ? null : Utils.GetBinConfigPath(fileName);
+        // v2Flux: batched Xray speedtest config for managed profiles (in-memory via stdin:).
         if (V2FluxManagedSpeedtest.TryPrepareBatch(selecteds, configPath, out var managedResult))
         {
             await UpdateFunc(false, managedResult.Msg);
             return managedResult.Success == true
-                ? await RunProcess(CoreInfoManager.Instance.GetCoreInfo(ECoreType.Xray), fileName, true, false)
+                ? await RunProcess(CoreInfoManager.Instance.GetCoreInfo(ECoreType.Xray), "stdin:", true, false,
+                    stdinConfigContent: managedResult.Data?.ToString())
                 : null;
         }
         var result = await CoreConfigHandler.GenerateClientSpeedtestConfig(_config, configPath, selecteds, coreType);
@@ -294,10 +296,12 @@ public partial class CoreManager
         }
 
         await UpdateFunc(false, string.Format(ResUI.StartService, DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss")));
-        await UpdateFunc(false, configPath);
+        await UpdateFunc(false, configPath ?? "stdin:");
 
         var coreInfo = CoreInfoManager.Instance.GetCoreInfo(coreType);
-        return await RunProcess(coreInfo, fileName, true, false);
+        return coreType == ECoreType.Xray
+            ? await RunProcess(coreInfo, "stdin:", true, false, stdinConfigContent: result.Data?.ToString())
+            : await RunProcess(coreInfo, fileName, true, false);
     }
 
     public async Task<ProcessService?> LoadCoreConfigSpeedtest(ServerTestItem testItem)
@@ -309,22 +313,25 @@ public partial class CoreManager
         }
 
         var fileName = string.Format(Global.CoreSpeedtestConfigFileName, Utils.GetGuid(false));
-        var configPath = Utils.GetBinConfigPath(fileName);
-        // v2Flux: single Xray speedtest config for managed profiles.
-        if (V2FluxManagedSpeedtest.TryPrepareSingle(node, testItem, configPath))
+        // v2Flux: single Xray speedtest config for managed profiles (in-memory via stdin:).
+        if (V2FluxManagedSpeedtest.TryPrepareSingle(node, testItem, null, out var managedJson))
         {
-            return await RunProcess(CoreInfoManager.Instance.GetCoreInfo(ECoreType.Xray), fileName, true, false);
+            return await RunProcess(CoreInfoManager.Instance.GetCoreInfo(ECoreType.Xray), "stdin:", true, false,
+                stdinConfigContent: managedJson);
         }
         var (context, _) = await CoreConfigContextBuilder.Build(_config, node);
+        var coreType = context.RunCoreType;
+        var configPath = coreType == ECoreType.Xray ? null : Utils.GetBinConfigPath(fileName);
         var result = await CoreConfigHandler.GenerateClientSpeedtestConfig(_config, context, testItem, configPath);
         if (result.Success != true)
         {
             return null;
         }
 
-        var coreType = context.RunCoreType;
         var coreInfo = CoreInfoManager.Instance.GetCoreInfo(coreType);
-        return await RunProcess(coreInfo, fileName, true, false);
+        return coreType == ECoreType.Xray
+            ? await RunProcess(coreInfo, "stdin:", true, false, stdinConfigContent: result.Data?.ToString())
+            : await RunProcess(coreInfo, fileName, true, false);
     }
 
     private string LaunchFailure => _stopper.HasPending ? "stop-failed" : "start-failed";
@@ -404,7 +411,10 @@ public partial class CoreManager
         }
         IsManagedCoreRunning = false;
         _runningPairUsesTun = false;
+        _runningMainConfigContent = null;
         AppManager.Instance.RunningCoreType = default;
+        CoreConfigCandidate.DeleteRuntimeFile(Utils.GetBinConfigPath(Global.CoreConfigFileName));
+        CoreConfigCandidate.DeleteRuntimeFile(Utils.GetBinConfigPath(Global.CorePreConfigFileName));
         if (stopped) await V2FluxHost.Plan.OnCoreStoppedAsync();
         else await V2FluxHost.Plan.OnCoreFailedAsync("stop-failed");
         NotifyRuntimeChanged();
@@ -511,13 +521,23 @@ public partial class CoreManager
 
     #region Private
 
-    private async Task<bool> CoreStart(CoreConfigContext context, CancellationToken token)
+    private async Task<bool> CoreStart(CoreConfigContext context, CancellationToken token, string? inMemoryConfig = null)
     {
         var node = context.Node;
         var coreInfo = CoreInfoManager.Instance.GetCoreInfo(context.RunCoreType);
 
         var displayLog = node.ConfigType != EConfigType.Custom || node.DisplayLog;
-        var proc = await RunProcess(coreInfo, Global.CoreConfigFileName, displayLog, true, context.IsTunEnabled, token);
+        var useStdin = !string.IsNullOrEmpty(inMemoryConfig)
+            && context.RunCoreType == ECoreType.Xray
+            && !ShouldRunAsSudo(context.IsTunEnabled, context.RunCoreType, Utils.IsNonWindows());
+        var proc = await RunProcess(
+            coreInfo,
+            useStdin ? "stdin:" : Global.CoreConfigFileName,
+            displayLog,
+            true,
+            context.IsTunEnabled,
+            token,
+            stdinConfigContent: useStdin ? inMemoryConfig : null);
         if (proc is null)
         {
             return false;
@@ -645,7 +665,7 @@ public partial class CoreManager
             && isNonWindows;
     }
 
-    private async Task<ProcessService?> RunProcess(CoreInfo? coreInfo, string configPath, bool displayLog, bool mayNeedSudo, bool isTunLaunch = false, CancellationToken token = default)
+    private async Task<ProcessService?> RunProcess(CoreInfo? coreInfo, string configPath, bool displayLog, bool mayNeedSudo, bool isTunLaunch = false, CancellationToken token = default, string? stdinConfigContent = null)
     {
         token.ThrowIfCancellationRequested();
         var fileName = CoreInfoManager.Instance.GetCoreExecFile(coreInfo, out var msg);
@@ -671,7 +691,7 @@ public partial class CoreManager
                 return await launch;
             }
 
-            return await RunProcessNormal(fileName, coreInfo, configPath, displayLog, token);
+            return await RunProcessNormal(fileName, coreInfo, configPath, displayLog, token, stdinConfigContent);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -681,20 +701,25 @@ public partial class CoreManager
         }
     }
 
-    private async Task<ProcessService?> RunProcessNormal(string fileName, CoreInfo? coreInfo, string configPath, bool displayLog, CancellationToken token)
+    private async Task<ProcessService?> RunProcessNormal(string fileName, CoreInfo? coreInfo, string configPath, bool displayLog, CancellationToken token, string? stdinConfigContent = null)
     {
+        var isStdin = string.Equals(configPath, "stdin:", StringComparison.Ordinal);
+        var formattedConfigArg = isStdin
+            ? "stdin:"
+            : (coreInfo.AbsolutePath ? Utils.GetBinConfigPath(configPath).AppendQuotes() : configPath);
+
         var environmentVars = new Dictionary<string, string>();
         foreach (var kv in coreInfo.Environment)
         {
-            environmentVars[kv.Key] = string.Format(kv.Value, coreInfo.AbsolutePath ? Utils.GetBinConfigPath(configPath).AppendQuotes() : configPath);
+            environmentVars[kv.Key] = string.Format(kv.Value, formattedConfigArg);
         }
 
         var procService = new ProcessService(
             fileName: fileName,
-            arguments: string.Format(coreInfo.Arguments, coreInfo.AbsolutePath ? Utils.GetBinConfigPath(configPath).AppendQuotes() : configPath),
+            arguments: string.Format(coreInfo.Arguments, formattedConfigArg),
             workingDirectory: Utils.GetBinConfigPath(),
             displayLog: displayLog,
-            redirectInput: false,
+            redirectInput: isStdin,
             environmentVars: environmentVars,
             updateFunc: _updateFunc
         );
@@ -705,8 +730,10 @@ public partial class CoreManager
             lock (_lifecycle.RequestLock)
             {
                 token.ThrowIfCancellationRequested();
-                // The normal ProcessService starts its process synchronously here.
-                launch = procService.StartAsync();
+                // When passing config via stdin:, write UTF-8 without BOM and close EOF immediately.
+                launch = isStdin
+                    ? procService.StartAsync(stdinConfigContent, closeStdinAfterWrite: true)
+                    : procService.StartAsync();
             }
             await launch;
             await Task.Delay(100, token);

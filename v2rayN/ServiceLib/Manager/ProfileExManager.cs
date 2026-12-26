@@ -146,6 +146,14 @@ public class ProfileExManager
         IndexIdEnqueue(indexId);
     }
 
+    public void SetTestUdpDelay(string indexId, int udpDelay)
+    {
+        var profileEx = GetProfileExItem(indexId);
+
+        profileEx.UdpDelay = udpDelay;
+        IndexIdEnqueue(indexId);
+    }
+
     public void SetTestSpeed(string indexId, decimal speed)
     {
         var profileEx = GetProfileExItem(indexId);

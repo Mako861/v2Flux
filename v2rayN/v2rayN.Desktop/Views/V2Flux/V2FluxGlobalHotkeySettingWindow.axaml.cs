@@ -10,6 +10,7 @@ public partial class V2FluxGlobalHotkeySettingWindow : WindowBase<GlobalHotkeySe
     public V2FluxGlobalHotkeySettingWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         btnReset.Click += btnReset_Click;
 

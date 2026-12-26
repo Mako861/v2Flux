@@ -89,6 +89,11 @@ public static class SubscriptionHeaderParser
             ? hours * 60
             : null;
 
+    public static bool ShouldApplyHeaderAutoUpdateInterval(SubItem item, int headerMinutes)
+        => headerMinutes > 0
+            && !item.AutoUpdateIntervalUserSet
+            && item.AutoUpdateInterval != headerMinutes;
+
     public static string FormatQuota(SubHeaderMetadata meta)
     {
         if (meta.TotalBytes <= 0)

@@ -21,6 +21,7 @@ public partial class FirstRunLanguageWindow : Window
     public FirstRunLanguageWindow()
     {
         InitializeComponent();
+        V2FluxWindowChrome.Apply(this);
 
         var config = ConfigTextHandler.Config;
         config.V2FluxItem ??= new();

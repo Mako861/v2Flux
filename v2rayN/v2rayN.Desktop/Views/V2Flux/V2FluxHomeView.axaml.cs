@@ -2,8 +2,10 @@ using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DialogHostAvalonia;
 using ServiceLib.V2Flux;
 using v2rayN.Desktop.Common;
@@ -23,6 +25,10 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
     private bool _syncingSelection;
     private bool _openingRowActions;
     private bool _checkingConn;
+    private Avalonia.Point? _dragStartPoint;
+    private ServerCardRow? _dragSourceRow;
+    private bool _dragActive;
+    private Border? _dragHighlightBorder;
     private bool _lastEnableTun;
     private bool _mihomoTrafficActive;
     private int _responsiveMode = -1;
@@ -175,11 +181,17 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             }
         };
 
+        lstServerCards.AddHandler(InputElement.PointerPressedEvent, OnServerCardPointerPressed, RoutingStrategies.Tunnel);
+        lstServerCards.AddHandler(InputElement.PointerMovedEvent, OnServerCardPointerMoved, RoutingStrategies.Tunnel);
+        lstServerCards.AddHandler(InputElement.PointerReleasedEvent, OnServerCardPointerReleased, RoutingStrategies.Tunnel);
+        lstServerCards.AddHandler(InputElement.PointerCaptureLostEvent, (_, _) => ResetCardDrag(), RoutingStrategies.Tunnel);
+
         ActualThemeVariantChanged += (_, _) =>
         {
             foreach (var row in _serverRows)
             {
                 row.UpdatePing(ResolveBrush);
+                row.UpdateUdp(ResolveBrush);
             }
             UpdateHeroAndBanner();
             UpdateActiveServerPill();
@@ -194,6 +206,8 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             foreach (var row in _serverRows)
             {
                 row.UpdatePing(ResolveBrush);
+                row.UpdateUdp(ResolveBrush);
+                row.UpdateSpeed();
             }
         });
 
@@ -312,7 +326,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(text =>
                 {
-                    if (!_mihomoTrafficActive)
+                    if (!_mihomoTrafficActive && IsRealTimeSpeedEnabled)
                     {
                         lblSpeedPrimary.Text = "PROXY";
                         txtSpeedProxy.Text = string.IsNullOrWhiteSpace(text) ? "–" : text;
@@ -323,7 +337,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(text =>
                 {
-                    if (!_mihomoTrafficActive)
+                    if (!_mihomoTrafficActive && IsRealTimeSpeedEnabled)
                     {
                         lblSpeedSecondary.Text = "DIRECT";
                         txtSpeedDirect.Text = string.IsNullOrWhiteSpace(text) ? "–" : text;
@@ -331,13 +345,12 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                 })
                 .DisposeWith(disposables);
 
-            var sampler = new V2FluxTrafficSampler((down, up, active) =>
-                updates.Post(() => UpdateTraffic(down, up, active)));
-            sampler.Start();
+            _trafficSamplerScope = updates;
+            ReloadTrafficVisibility();
             new ActionDisposable(() =>
             {
-                sampler.Dispose();
-                _mihomoTrafficActive = false;
+                _trafficSamplerScope = null;
+                StopTrafficSampler();
             }).DisposeWith(disposables);
 
             // Expiry reminder on VPN start
@@ -487,7 +500,8 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                 void OnProfileChanged(object? sender, PropertyChangedEventArgs args)
                 {
                     var speed = args.PropertyName == nameof(ProfileItemModel.SpeedVal);
-                    if (!speed && args.PropertyName is not (nameof(ProfileItemModel.Delay)
+                    var udp = args.PropertyName == nameof(ProfileItemModel.UdpDelay);
+                    if (!speed && !udp && args.PropertyName is not (nameof(ProfileItemModel.Delay)
                         or nameof(ProfileItemModel.DelayVal) or nameof(ProfileItemModel.IsActive)))
                     {
                         return;
@@ -498,6 +512,11 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                         if (speed)
                         {
                             cardRow.UpdateSpeed();
+                            return;
+                        }
+                        if (udp)
+                        {
+                            cardRow.UpdateUdp(ResolveBrush);
                             return;
                         }
                         cardRow.UpdatePing(ResolveBrush);
@@ -555,6 +574,114 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         {
             _openingRowActions = false;
         }
+    }
+
+    private void OnServerCardPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        ResetCardDrag();
+        if (!_config.UiItem.EnableDragDropSort || !e.GetCurrentPoint(lstServerCards).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+        if (e.Source is not Visual source || source.FindAncestorOfType<Button>(includeSelf: true) is not null)
+        {
+            return;
+        }
+        var item = source.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        if (item?.DataContext is not ServerCardRow row)
+        {
+            return;
+        }
+        _dragStartPoint = e.GetPosition(lstServerCards);
+        _dragSourceRow = row;
+    }
+
+    private void OnServerCardPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_dragSourceRow is null || _dragStartPoint is not { } start)
+        {
+            return;
+        }
+        if (!e.GetCurrentPoint(lstServerCards).Properties.IsLeftButtonPressed)
+        {
+            ResetCardDrag();
+            return;
+        }
+
+        var pos = e.GetPosition(lstServerCards);
+        if (!_dragActive)
+        {
+            if (Math.Abs(pos.Y - start.Y) < 8)
+            {
+                return;
+            }
+            _dragActive = true;
+        }
+
+        var hit = lstServerCards.InputHitTest(pos) as Visual;
+        var targetItem = hit?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        var border = targetItem?.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("v2f-srv-row"));
+        if (!ReferenceEquals(_dragHighlightBorder, border))
+        {
+            ClearDragHighlight();
+            if (border is not null && !ReferenceEquals(targetItem?.DataContext, _dragSourceRow))
+            {
+                _dragHighlightBorder = border;
+                _dragHighlightBorder.BorderBrush = ResolveBrush("V2FluxAccentBrush");
+            }
+        }
+    }
+
+    private async void OnServerCardPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        var sourceRow = _dragSourceRow;
+        var wasDragging = _dragActive;
+        var pos = e.GetPosition(lstServerCards);
+        ResetCardDrag();
+
+        if (!wasDragging || sourceRow is null || ViewModel is null || !_config.UiItem.EnableDragDropSort)
+        {
+            return;
+        }
+
+        var hit = lstServerCards.InputHitTest(pos) as Visual;
+        var targetItem = hit?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        if (targetItem?.DataContext is not ServerCardRow targetRow || ReferenceEquals(targetRow, sourceRow))
+        {
+            return;
+        }
+
+        var sourceIndex = _serverRows.IndexOf(sourceRow);
+        if (sourceIndex < 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await ViewModel.ProfilesViewModel.MoveServerTo(sourceIndex, targetRow.Profile);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("V2FluxHomeView.DragDropSort", ex);
+        }
+    }
+
+    private void ClearDragHighlight()
+    {
+        if (_dragHighlightBorder is not null)
+        {
+            _dragHighlightBorder.ClearValue(Border.BorderBrushProperty);
+            _dragHighlightBorder = null;
+        }
+    }
+
+    private void ResetCardDrag()
+    {
+        ClearDragHighlight();
+        _dragStartPoint = null;
+        _dragSourceRow = null;
+        _dragActive = false;
     }
 
     private void BtnVpnPower_IsCheckedChanged(object? sender, RoutedEventArgs e)

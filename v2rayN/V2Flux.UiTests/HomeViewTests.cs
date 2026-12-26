@@ -17,7 +17,9 @@ public class HomeViewTests
         {
             var config = ConfigTextHandler.Config;
             var original = config.V2FluxItem.HideHomeTraffic;
+            var originalSpeed = config.GuiItem.DisplayRealTimeSpeed;
             config.V2FluxItem.HideHomeTraffic = false;
+            config.GuiItem.DisplayRealTimeSpeed = true;
             var writes = 0;
             var errors = new List<string>();
             var home = new V2FluxHomeView(edit =>
@@ -76,6 +78,7 @@ public class HomeViewTests
             {
                 host.Close();
                 config.V2FluxItem.HideHomeTraffic = original;
+                config.GuiItem.DisplayRealTimeSpeed = originalSpeed;
             }
         });
     }
@@ -92,16 +95,67 @@ public class HomeViewTests
                 writes++;
                 return pending.Task;
             }, _ => { });
-            var before = ConfigTextHandler.Config.V2FluxItem.HideHomeTraffic;
-            var collapsed = home.FindControl<Border>("cardTrafficCollapsed")!;
-            var first = home.SetTrafficHiddenAsync(!before);
-            var second = home.SetTrafficHiddenAsync(!before);
-            var unchanged = collapsed.IsVisible == before && !home.FindControl<Button>("btnHideTraffic")!.IsEnabled;
-            pending.SetResult(-1);
-            await Task.WhenAll(first, second);
-            if (!unchanged || writes != 1 || collapsed.IsVisible != before)
+            var config = ConfigTextHandler.Config;
+            var originalSpeed = config.GuiItem.DisplayRealTimeSpeed;
+            config.GuiItem.DisplayRealTimeSpeed = true;
+            try
             {
-                throw new InvalidOperationException("In-flight traffic edits must not be duplicated or published.");
+                var before = config.V2FluxItem.HideHomeTraffic;
+                var collapsed = home.FindControl<Border>("cardTrafficCollapsed")!;
+                var first = home.SetTrafficHiddenAsync(!before);
+                var second = home.SetTrafficHiddenAsync(!before);
+                var unchanged = collapsed.IsVisible == before && !home.FindControl<Button>("btnHideTraffic")!.IsEnabled;
+                pending.SetResult(-1);
+                await Task.WhenAll(first, second);
+                if (!unchanged || writes != 1 || collapsed.IsVisible != before)
+                {
+                    throw new InvalidOperationException("In-flight traffic edits must not be duplicated or published.");
+                }
+            }
+            finally
+            {
+                config.GuiItem.DisplayRealTimeSpeed = originalSpeed;
+            }
+        });
+    }
+
+    [Test]
+    public async Task TrafficPanelIsHiddenWhenStatisticsAndRealTimeSpeedAreDisabled()
+    {
+        await HeadlessUiSession.RunAsync(() =>
+        {
+            var config = ConfigTextHandler.Config;
+            var origStats = config.GuiItem.EnableStatistics;
+            var origSpeed = config.GuiItem.DisplayRealTimeSpeed;
+            var origHide = config.V2FluxItem.HideHomeTraffic;
+            config.GuiItem.EnableStatistics = false;
+            config.GuiItem.DisplayRealTimeSpeed = false;
+            config.V2FluxItem.HideHomeTraffic = false;
+            var home = new V2FluxHomeView();
+            var host = new Window { Content = home, Width = 1280, Height = 800 };
+            try
+            {
+                host.Show();
+                host.UpdateLayout();
+                var panel = home.FindControl<Panel>("panelTrafficHost")!;
+                if (panel.IsVisible)
+                {
+                    throw new InvalidOperationException("Traffic panel must be hidden when statistics and real-time speed are both disabled.");
+                }
+
+                config.GuiItem.DisplayRealTimeSpeed = true;
+                home.ReloadTrafficVisibility();
+                if (!panel.IsVisible)
+                {
+                    throw new InvalidOperationException("Traffic panel must appear when real-time speed is enabled.");
+                }
+            }
+            finally
+            {
+                host.Close();
+                config.GuiItem.EnableStatistics = origStats;
+                config.GuiItem.DisplayRealTimeSpeed = origSpeed;
+                config.V2FluxItem.HideHomeTraffic = origHide;
             }
         });
     }
@@ -166,6 +220,53 @@ public class HomeViewTests
             finally
             {
                 host.Close();
+            }
+        });
+    }
+
+    [Test]
+    public async Task ServerCardShowsUdpMarkerAndFormattedSpeedWithoutClobberingPing()
+    {
+        await HeadlessUiSession.RunAsync(() =>
+        {
+            var prevLang = v2rayN.Desktop.Common.V2FluxLocalization.CurrentLanguage;
+            try
+            {
+                v2rayN.Desktop.Common.V2FluxLocalization.Apply("ru");
+                var profile = new ProfileItemModel
+                {
+                    IndexId = "udp-test",
+                    Remarks = "DE Node",
+                    ConfigType = ServiceLib.Enums.EConfigType.VLESS,
+                    Delay = 45,
+                    UdpDelay = 62,
+                    SpeedVal = "12.4"
+                };
+                var row = new ServerCardRow(profile, false, _ => Avalonia.Media.Brushes.Gray);
+                if (row.PingText != "45 мс" || !row.HasUdp || row.UdpText != "UDP ✓" || row.SpeedText != "↓ 12.4 МБ/с")
+                {
+                    throw new InvalidOperationException($"Unexpected RU card state: ping='{row.PingText}', udp='{row.UdpText}', speed='{row.SpeedText}'.");
+                }
+
+                v2rayN.Desktop.Common.V2FluxLocalization.Apply("en");
+                row.UpdatePing(_ => Avalonia.Media.Brushes.Gray);
+                row.UpdateUdp(_ => Avalonia.Media.Brushes.Gray);
+                row.UpdateSpeed();
+                if (row.SpeedText != "↓ 12.4 MB/s" || row.UdpText != "UDP ✓")
+                {
+                    throw new InvalidOperationException($"Unexpected EN card state: udp='{row.UdpText}', speed='{row.SpeedText}'.");
+                }
+
+                profile.UdpDelay = -1;
+                row.UpdateUdp(_ => Avalonia.Media.Brushes.Gray);
+                if (row.PingText != "45 ms" || !row.HasUdp || row.UdpText != "UDP ✕")
+                {
+                    throw new InvalidOperationException($"Failed UDP must not clobber ping: ping='{row.PingText}', udp='{row.UdpText}'.");
+                }
+            }
+            finally
+            {
+                v2rayN.Desktop.Common.V2FluxLocalization.Apply(prevLang);
             }
         });
     }

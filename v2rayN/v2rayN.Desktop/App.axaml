@@ -32,29 +32,7 @@
             <TrayIcon
                 Clicked="TrayIcon_Clicked"
                 Icon="/Assets/NotifyIcon1.ico"
-                ToolTipText="{Binding RunningServerToolTipText, FallbackValue={x:Static service:Global.DisplayName}}">
-                <TrayIcon.Menu>
-                    <NativeMenu>
-                        <NativeMenuItem
-                            Command="{Binding ShowWindowCmd}"
-                            Header="{x:Static resx:ResUI.TbDisplayGUI}"
-                            IsVisible="{Binding BlIsNonWindows}" />
-                        <NativeMenuItem
-                            Command="{Binding NotifyLeftClickCmd}"
-                            Header="{x:Static resx:ResUI.menuShowOrHideMainWindow}"
-                            IsVisible="{Binding BlIsNonWindows}" />
-                        <NativeMenuItem Command="{Binding ToggleKillSwitchCmd}" Header="Kill Switch" />
-                        <NativeMenuItem Command="{Binding ToggleV2FluxRoutingModeCmd}" Header="Переключить Rules / Global" />
-                        <NativeMenuItemSeparator />
-                        <NativeMenuItem Command="{Binding ExportDiagnosticLogCmd}" Header="Собрать диагностический лог" />
-                        <NativeMenuItemSeparator />
-                        <NativeMenuItem Click="MenuAddServerViaClipboardClick" Header="{x:Static resx:ResUI.menuAddServerViaClipboard}" />
-                        <NativeMenuItem Command="{Binding SubUpdateCmd}" Header="{x:Static resx:ResUI.menuSubUpdate}" />
-                        <NativeMenuItemSeparator />
-                        <NativeMenuItem Click="MenuExit_Click" Header="{x:Static resx:ResUI.menuExit}" />
-                    </NativeMenu>
-                </TrayIcon.Menu>
-            </TrayIcon>
+                ToolTipText="{Binding RunningServerToolTipText, FallbackValue={x:Static service:Global.DisplayName}}" />
         </TrayIcons>
     </TrayIcon.Icons>
 </Application>

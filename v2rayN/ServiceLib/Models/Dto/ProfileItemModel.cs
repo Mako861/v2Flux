@@ -17,6 +17,9 @@ public partial class ProfileItemModel : ReactiveObject
     [Reactive]
     public partial int Delay { get; set; }
 
+    [Reactive]
+    public partial int UdpDelay { get; set; }
+
     public decimal Speed { get; set; }
 
     [Reactive]

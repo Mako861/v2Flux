@@ -47,7 +47,7 @@
                 <Button
                     x:Name="btnTrayClose"
                     Grid.Column="2"
-                    Classes="v2f-win-btn"
+                    Classes="v2f-win-close"
                     Width="28"
                     Height="28"
                     Content="✕"

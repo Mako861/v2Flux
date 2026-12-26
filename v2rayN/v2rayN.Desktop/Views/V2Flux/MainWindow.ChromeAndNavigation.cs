@@ -46,35 +46,61 @@ public partial class MainWindow
             };
         }
 
-        var fontItems = new (Button Item, int Size)[]
-        {
-            (miFontSmaller, 13),
-            (miFontDefault, 0),
-            (miFontLarger, 16),
-        };
-
         void ApplyFontSize(int size)
         {
-            FontSize = size > 0 ? size : 14.5;
-            foreach (var (item, itemSize) in fontItems)
-            {
-                item.Classes.Set("active", itemSize == size);
-            }
+            var clamped = size > 0 ? Math.Clamp(size, 10, 24) : 0;
+            FontSize = clamped > 0 ? clamped : 14.5;
+            miFontDefault.Content = clamped > 0 ? $"{clamped} px" : Loc.Get("V2F_S409");
+            miFontDefault.Classes.Set("active", clamped == 0);
+            miFontSmaller.IsEnabled = clamped == 0 || clamped > 10;
+            miFontLarger.IsEnabled = clamped == 0 || clamped < 24;
         }
 
-        foreach (var (item, size) in fontItems)
+        async Task SetFontSizeAsync(int size)
         {
-            item.Click += async (_, _) =>
-            {
-                _config.UiItem.CurrentFontSize = size;
-                ApplyFontSize(size);
-                await ConfigTextHandler.SaveConfig();
-            };
+            var clamped = size > 0 ? Math.Clamp(size, 10, 24) : 0;
+            _config.UiItem.CurrentFontSize = clamped;
+            ApplyFontSize(clamped);
+            await ConfigTextHandler.SaveConfig();
         }
 
-        Loc.Watch(this, UpdateMarks);
+        miFontSmaller.Click += async (_, _) =>
+        {
+            var baseSize = _config.UiItem.CurrentFontSize > 0 ? _config.UiItem.CurrentFontSize : 14;
+            await SetFontSizeAsync(Math.Max(10, baseSize - 1));
+        };
+        miFontLarger.Click += async (_, _) =>
+        {
+            var baseSize = _config.UiItem.CurrentFontSize > 0 ? _config.UiItem.CurrentFontSize : 14;
+            await SetFontSizeAsync(Math.Min(24, baseSize + 1));
+        };
+        miFontDefault.Click += async (_, _) => await SetFontSizeAsync(0);
+
+        Loc.Watch(this, () =>
+        {
+            UpdateMarks();
+            ApplyFontSize(_config.UiItem.CurrentFontSize);
+        });
         UpdateMarks();
         ApplyFontSize(_config.UiItem.CurrentFontSize);
+        ApplyFontFamily(_config.UiItem.CurrentFontFamily);
+    }
+
+    private void ApplyFontFamily(string? family)
+    {
+        if (string.IsNullOrWhiteSpace(family))
+        {
+            ClearValue(FontFamilyProperty);
+            return;
+        }
+        try
+        {
+            FontFamily = new Avalonia.Media.FontFamily(family);
+        }
+        catch
+        {
+            ClearValue(FontFamilyProperty);
+        }
     }
 
     private void InitWindowChrome()
@@ -292,6 +318,7 @@ public partial class MainWindow
         view.NavigateUpdatesRequested += () => SelectNavTab(5);
         view.TrafficVisibilityChanged += () => _homeView?.ReloadTrafficVisibility();
         view.FontSizeChanged += size => FontSize = size > 0 ? size : 14.5;
+        view.FontFamilyChanged += ApplyFontFamily;
         return view;
     }
 }

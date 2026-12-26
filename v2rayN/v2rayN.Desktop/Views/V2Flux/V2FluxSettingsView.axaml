@@ -488,7 +488,7 @@
                                 </Grid>
                             </Border>
 
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                                 <StackPanel Grid.Column="0" Spacing="6">
                                     <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S273}" />
                                     <ComboBox x:Name="cmbLanguage" Height="36" HorizontalAlignment="Stretch" x:DataType="dto:LanguageOption" DisplayMemberBinding="{Binding Display}" />
@@ -496,6 +496,10 @@
                                 <StackPanel Grid.Column="1" Spacing="6">
                                     <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S274}" />
                                     <ComboBox x:Name="cmbFontSize" Height="36" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="6">
+                                    <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_FontFamily}" />
+                                    <ComboBox x:Name="cmbFontFamily" Height="36" HorizontalAlignment="Stretch" />
                                 </StackPanel>
                             </Grid>
 
@@ -723,7 +727,6 @@
                                 </StackPanel>
                             </Grid>
 
-                            <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S324}" TextWrapping="Wrap" />
                         </StackPanel>
 
                         <!-- 5: Ядро -->
@@ -775,6 +778,22 @@
                             </Border>
 
                             <Border Classes="v2f-s-row">
+                                <StackPanel Spacing="8">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_SniffingTypes}" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_SniffingTypesHint}" />
+                                    </StackPanel>
+                                    <WrapPanel Orientation="Horizontal">
+                                        <CheckBox x:Name="chkDestHttp" Margin="0,0,14,4" Content="http" />
+                                        <CheckBox x:Name="chkDestTls" Margin="0,0,14,4" Content="tls" />
+                                        <CheckBox x:Name="chkDestQuic" Margin="0,0,14,4" Content="quic" />
+                                        <CheckBox x:Name="chkDestFakeDns" Margin="0,0,14,4" Content="fakedns" />
+                                        <CheckBox x:Name="chkDestFakeDnsOthers" Margin="0,0,0,4" Content="fakedns+others" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
                                     <StackPanel Grid.Column="0" Spacing="2">
                                         <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S335}" />
@@ -806,7 +825,7 @@
 
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                 <StackPanel Grid.Column="0" Spacing="6">
-                                    <TextBlock Classes="v2f-kicker" Text="TLS FINGERPRINT" />
+                                    <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_TlsFingerprint}" />
                                     <ComboBox x:Name="cmbDefFingerprint" Height="36" HorizontalAlignment="Stretch" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Spacing="6">
@@ -814,6 +833,16 @@
                                     <ComboBox x:Name="cmbDefUserAgent" Height="36" HorizontalAlignment="Stretch" />
                                 </StackPanel>
                             </Grid>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_RootCertProvider}" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_RootCertProviderHint}" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="cmbRootCertProvider" Grid.Column="1" Width="200" Height="36" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
 
                             <TextBlock Margin="0,4,0,0" Classes="v2f-kicker" Text="{DynamicResource V2F_S342}" />
 

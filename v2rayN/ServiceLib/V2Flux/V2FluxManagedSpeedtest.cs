@@ -168,7 +168,7 @@ public static class V2FluxManagedSpeedtest
         if (ordinary.Count > 0) yield return ordinary;
     }
 
-    public static bool TryPrepareBatch(List<ServerTestItem> selecteds, string configPath, out RetResult result)
+    public static bool TryPrepareBatch(List<ServerTestItem> selecteds, string? configPath, out RetResult result)
     {
         if (selecteds.Count > 0 && selecteds.All(x => ManagedProfilePolicy.IsManagedProfile(x.Profile)))
         {
@@ -179,17 +179,27 @@ public static class V2FluxManagedSpeedtest
         return false;
     }
 
-    public static bool TryPrepareSingle(ProfileItem node, ServerTestItem testItem, string configPath)
+    public static bool TryPrepareSingle(ProfileItem node, ServerTestItem testItem, string? configPath)
+        => TryPrepareSingle(node, testItem, configPath, out _);
+
+    public static bool TryPrepareSingle(ProfileItem node, ServerTestItem testItem, string? configPath, out string? configJson)
     {
+        configJson = null;
         if (!ManagedProfilePolicy.IsManagedProfile(node))
         {
             return false;
         }
         testItem.Profile = node;
-        return GenerateBatchedXrayConfig([testItem], configPath).Success == true;
+        var res = GenerateBatchedXrayConfig([testItem], configPath);
+        if (res.Success == true)
+        {
+            configJson = res.Data?.ToString();
+            return true;
+        }
+        return false;
     }
 
-    public static RetResult GenerateBatchedXrayConfig(List<ServerTestItem> managedItems, string outputPath)
+    public static RetResult GenerateBatchedXrayConfig(List<ServerTestItem> managedItems, string? outputPath)
     {
         var ret = new RetResult(false);
         if (managedItems.Count == 0)
@@ -355,14 +365,19 @@ public static class V2FluxManagedSpeedtest
             }
         };
 
-        var dir = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrEmpty(dir))
+        var json = root.ToJsonString();
+        if (!string.IsNullOrWhiteSpace(outputPath))
         {
-            Directory.CreateDirectory(dir);
+            var dir = Path.GetDirectoryName(outputPath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+            File.WriteAllText(outputPath, json);
         }
-        File.WriteAllText(outputPath, root.ToJsonString());
 
         ret.Success = true;
+        ret.Data = json;
         ret.Msg = $"Generated managed speedtest config for {validCount} profile(s).";
         return ret;
     }
@@ -384,7 +399,7 @@ public static class V2FluxManagedSpeedtest
 
         try
         {
-            var text = File.ReadAllText(path);
+            var text = ServiceLib.V2Flux.Security.V2FluxSecretFiles.ReadAllText(path);
             return JsonNode.Parse(text) as JsonObject;
         }
         catch

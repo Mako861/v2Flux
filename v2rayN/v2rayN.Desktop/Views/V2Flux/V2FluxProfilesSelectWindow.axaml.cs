@@ -8,6 +8,7 @@ public partial class V2FluxProfilesSelectWindow : WindowBase<ProfilesSelectViewM
     public V2FluxProfilesSelectWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         btnCancel.Click += (_, _) => Close();
         btnAutofitColumnWidth.Click += BtnAutofitColumnWidth_Click;

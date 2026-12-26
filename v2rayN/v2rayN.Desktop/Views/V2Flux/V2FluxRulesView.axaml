@@ -300,6 +300,7 @@
                         BorderThickness="1"
                         CanUserAddRows="False"
                         CanUserReorderColumns="False"
+                        CanUserResizeColumns="True"
                         CanUserSortColumns="False"
                         GridLinesVisibility="All"
                         HeadersVisibility="Column"
@@ -344,28 +345,6 @@
                                             HorizontalAlignment="Stretch"
                                             ItemsSource="{Binding Policies, ElementName=root}"
                                             SelectedItem="{Binding Policy, Mode=TwoWay}" />
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="110" Header="{DynamicResource V2F_S136}">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <TextBox
-                                            Margin="2,0"
-                                            VerticalAlignment="Center"
-                                            Text="{Binding Flags, Mode=TwoWay}" />
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="210" Header="{DynamicResource V2F_S137}">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <TextBlock
-                                            Margin="6,0"
-                                            VerticalAlignment="Center"
-                                            Foreground="{DynamicResource V2FluxDangerBrush}"
-                                            Text="{Binding Error}"
-                                            TextWrapping="Wrap" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>

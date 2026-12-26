@@ -41,7 +41,7 @@ internal sealed class ConfigViewService(PlanStore planStore)
             {
                 return null;
             }
-            var item = XrayPayloadParser.Parse(File.ReadAllText(sourcePath)).FirstOrDefault();
+            var item = XrayPayloadParser.Parse(ServiceLib.V2Flux.Security.V2FluxSecretFiles.ReadAllText(sourcePath)).FirstOrDefault();
             if (item is null)
             {
                 return null;
@@ -196,6 +196,10 @@ internal sealed class ConfigViewService(PlanStore planStore)
                 var fallbackPath = Utils.GetBinConfigPath(Global.CorePreConfigFileName);
                 if (!File.Exists(fallbackPath))
                 {
+                    fallbackPath = Path.Combine(Utils.GetBinConfigPath(), "v2flux-archive", "latest-configPre.yaml");
+                }
+                if (!File.Exists(fallbackPath))
+                {
                     return null;
                 }
                 return new LoadedCoreConfig(
@@ -258,6 +262,10 @@ internal sealed class ConfigViewService(PlanStore planStore)
                     return null;
                 }
                 var fallbackPath = Utils.GetBinConfigPath(Global.CoreConfigFileName);
+                if (!File.Exists(fallbackPath))
+                {
+                    fallbackPath = Path.Combine(Utils.GetBinConfigPath(), "v2flux-archive", "latest-config.json");
+                }
                 if (!File.Exists(fallbackPath))
                 {
                     return null;

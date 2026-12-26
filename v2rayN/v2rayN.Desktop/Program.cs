@@ -16,6 +16,13 @@ internal class Program
     {
         try
         {
+            if (ServiceLib.V2Flux.Security.KeyBrokerServiceHost.IsBrokerInvocation(args))
+            {
+                var exitCode = ServiceLib.V2Flux.Security.KeyBrokerServiceHost.RunAsync().GetAwaiter().GetResult();
+                Environment.Exit(exitCode);
+                return;
+            }
+
             if (OnStartup(args) == false)
             {
                 Environment.Exit(0);

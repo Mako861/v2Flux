@@ -11,6 +11,7 @@ public partial class V2FluxRoutingSettingWindow : WindowBase<RoutingSettingViewM
     public V2FluxRoutingSettingWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         Loaded += Window_Loaded;
         Closing += RoutingSettingWindow_Closing;

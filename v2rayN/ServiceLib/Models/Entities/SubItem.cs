@@ -25,6 +25,8 @@ public class SubItem : ServiceLib.V2Flux.ObservableEntityBase
 
     public int AutoUpdateInterval { get => field; set => SetProperty(ref field, value); }
 
+    public bool AutoUpdateIntervalUserSet { get => field; set => SetProperty(ref field, value); }
+
     public long UpdateTime { get => field; set => SetProperty(ref field, value); }
 
     public string? ConvertTarget { get => field; set => SetProperty(ref field, value); }

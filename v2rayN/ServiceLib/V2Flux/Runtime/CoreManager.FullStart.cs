@@ -54,7 +54,9 @@ public partial class CoreManager
         if (parallelStart)
         {
             var parallelWatch = System.Diagnostics.Stopwatch.StartNew();
-            var starts = await Task.WhenAll(CoreStart(mainContext, token), CoreStartPreService(preContext, token));
+            var starts = await Task.WhenAll(
+                CoreStart(mainContext, token, launch.Files.MainConfigContent),
+                CoreStartPreService(preContext, token));
             launch.Check();
             Logging.SaveLog($"{_tag}: parallel core start {parallelWatch.ElapsedMilliseconds} ms (main={starts[0]}, pre={starts[1]})");
             if (!starts[0] || !starts[1])
@@ -64,7 +66,7 @@ public partial class CoreManager
         }
         else
         {
-            if (!await CoreStart(mainContext, token))
+            if (!await CoreStart(mainContext, token, launch.Files.MainConfigContent))
             {
                 return false;
             }

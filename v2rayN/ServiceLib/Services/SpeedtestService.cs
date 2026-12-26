@@ -186,8 +186,11 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             {
                 case ESpeedActionType.Tcping:
                 case ESpeedActionType.Realping:
-                case ESpeedActionType.UdpTest:
                     await UpdateFunc(it.IndexId, message, "");
+                    break;
+
+                case ESpeedActionType.UdpTest:
+                    await UpdateFunc(it.IndexId, $"UDP:{message}", "");
                     break;
 
                 case ESpeedActionType.Speedtest:
@@ -581,8 +584,8 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             // Ignore
         }
 
-        ProfileExManager.Instance.SetTestDelay(it.IndexId, responseTime);
-        await UpdateFunc(it.IndexId, responseTime.ToString());
+        ProfileExManager.Instance.SetTestUdpDelay(it.IndexId, responseTime);
+        await UpdateFunc(it.IndexId, $"UDP:{responseTime}");
         completedIds.TryAdd(it.IndexId, 0);
         return responseTime;
     }

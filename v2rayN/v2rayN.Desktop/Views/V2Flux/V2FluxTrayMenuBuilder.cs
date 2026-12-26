@@ -1,16 +1,16 @@
-using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using ServiceLib.V2Flux;
 
 namespace v2rayN.Desktop.Views.V2Flux;
 
 /// <summary>
-/// Builds and refreshes the dynamic v2Flux system tray menu outside upstream App.axaml.cs.
+/// Replaces the native system tray context menu with the themed v2Flux popup window
+/// so both left-click and right-click open the unified Flux Orbit tray panel directly.
 /// </summary>
 internal static class V2FluxTrayMenuBuilder
 {
     private static bool _refreshQueued;
+    private static bool _menuHooked;
     private static V2FluxTrayPopupWindow? _popup;
 
     internal static void TogglePopup(Application app, EventHandler onAddFromClipboard, EventHandler onExit)
@@ -22,6 +22,16 @@ internal static class V2FluxTrayMenuBuilder
         }
         _popup ??= new V2FluxTrayPopupWindow(app, onAddFromClipboard, onExit);
         _popup.ShowNearTray();
+    }
+
+    internal static void ClosePopup()
+    {
+        if (_popup is null)
+        {
+            return;
+        }
+        _popup.ForceClose();
+        _popup = null;
     }
 
     internal static void RequestRefresh(Application app, EventHandler onAddFromClipboard, EventHandler onExit)
@@ -40,198 +50,21 @@ internal static class V2FluxTrayMenuBuilder
 
     internal static void Refresh(Application app, EventHandler onAddFromClipboard, EventHandler onExit)
     {
-        var icons = TrayIcon.GetIcons(app);
-        var menu = icons?.FirstOrDefault()?.Menu;
-        if (menu is null)
+        var icon = TrayIcon.GetIcons(app)?.FirstOrDefault();
+        if (icon is not null && !_menuHooked)
         {
-            return;
+            // Keep an empty NativeMenu attached so right-clicking the tray icon
+            // opens the themed v2Flux popup directly instead of a native OS menu.
+            var hookMenu = new NativeMenu();
+            hookMenu.Opening += (_, _) => Dispatcher.UIThread.Post(
+                () => TogglePopup(app, onAddFromClipboard, onExit));
+            icon.Menu = hookMenu;
+            _menuHooked = true;
         }
-
-        var status = StatusBarViewModel.Instance;
-        var mainVm = (app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is MainWindow mw
-            ? mw.ViewModel
-            : null;
-        var pvm = mainVm?.ProfilesViewModel;
-        var config = ConfigTextHandler.Config;
 
         if (_popup is { IsVisible: true })
         {
             _popup.RefreshState();
         }
-
-        menu.Items.Clear();
-
-        // 0. Open themed Flux Orbit tray popup
-        var openPanelItem = new NativeMenuItem(Loc.Get("V2F_TrayPanel"));
-        openPanelItem.Click += (_, _) => TogglePopup(app, onAddFromClipboard, onExit);
-        menu.Items.Add(openPanelItem);
-        menu.Items.Add(new NativeMenuItemSeparator());
-
-        // 1. Live status header
-        string statusText;
-        if (V2FluxHost.Guard.IsHardKillSwitchArmed)
-        {
-            statusText = Loc.Get("V2F_TrayBlocked");
-        }
-        else if (status.EnableTun)
-        {
-            var active = pvm?.ProfileItems.FirstOrDefault(p => p.IsActive);
-            var activeName = active is not null
-                ? V2FluxDisplayHelpers.StripLeadingFlag(active.Remarks)
-                : V2FluxDisplayHelpers.StripLeadingFlag(status.RunningServerDisplay);
-            if (string.IsNullOrWhiteSpace(activeName) || activeName == "-")
-            {
-                statusText = Loc.Get("V2F_TrayOn");
-            }
-            else
-            {
-                statusText = Loc.Format("V2F_TrayProfile", activeName);
-            }
-        }
-        else
-        {
-            statusText = Loc.Get("V2F_S379");
-        }
-        menu.Items.Add(new NativeMenuItem(statusText) { IsEnabled = false });
-
-        // 2. VPN (TUN) toggle
-        var tunItem = new NativeMenuItem("VPN (TUN)")
-        {
-            ToggleType = MenuItemToggleType.CheckBox,
-            IsChecked = status.EnableTun,
-        };
-        tunItem.Click += (_, _) =>
-        {
-            status.EnableTun = !status.EnableTun;
-            RequestRefresh(app, onAddFromClipboard, onExit);
-        };
-        menu.Items.Add(tunItem);
-
-        menu.Items.Add(new NativeMenuItemSeparator());
-
-        // 3. Subscription switcher submenu
-        if (pvm is not null && pvm.SubItems.Count > 0)
-        {
-            var subMenu = new NativeMenu();
-            foreach (var sub in pvm.SubItems)
-            {
-                var label = string.IsNullOrEmpty(sub.Id)
-                    ? (Loc.Get("V2F_S066"))
-                    : (string.IsNullOrWhiteSpace(sub.Remarks) ? sub.Id : sub.Remarks);
-                var subEntry = new NativeMenuItem(label)
-                {
-                    ToggleType = MenuItemToggleType.Radio,
-                    IsChecked = string.Equals(config.SubIndexId ?? string.Empty, sub.Id ?? string.Empty, StringComparison.Ordinal),
-                };
-                var capturedSub = sub;
-                subEntry.Click += (_, _) =>
-                {
-                    pvm.SelectedSub = capturedSub;
-                    RequestRefresh(app, onAddFromClipboard, onExit);
-                };
-                subMenu.Items.Add(subEntry);
-            }
-            var currentSub = pvm.SubItems.FirstOrDefault(s =>
-                string.Equals(config.SubIndexId ?? string.Empty, s.Id ?? string.Empty, StringComparison.Ordinal));
-            var currentSubLabel = currentSub is null || string.IsNullOrEmpty(currentSub.Id)
-                ? (Loc.Get("V2F_All"))
-                : (string.IsNullOrWhiteSpace(currentSub.Remarks) ? currentSub.Id : currentSub.Remarks);
-            menu.Items.Add(new NativeMenuItem(Loc.Format("V2F_TraySub", currentSubLabel)) { Menu = subMenu });
-        }
-
-        // 4. Configuration switcher submenu (capped at 40, always keeping active profile)
-        if (pvm is not null && pvm.ProfileItems.Count > 0)
-        {
-            var srvMenu = new NativeMenu();
-            var list = pvm.ProfileItems.Take(40).ToList();
-            var active = pvm.ProfileItems.FirstOrDefault(p => p.IsActive);
-            if (active is not null && list.All(p => p.IndexId != active.IndexId))
-            {
-                list.Insert(0, active);
-            }
-            foreach (var profile in list)
-            {
-                var name = V2FluxDisplayHelpers.StripLeadingFlag(profile.Remarks);
-                if (string.IsNullOrWhiteSpace(name)) name = profile.Address ?? Loc.Get("V2F_S150");
-                if (profile.Delay > 0) name = Loc.Format("V2F_TrayDelay", name, profile.Delay);
-                var srvEntry = new NativeMenuItem(name)
-                {
-                    ToggleType = MenuItemToggleType.Radio,
-                    IsChecked = profile.IsActive,
-                };
-                var id = profile.IndexId;
-                srvEntry.Click += async (_, _) =>
-                {
-                    await pvm.SetDefaultServer(id);
-                    RequestRefresh(app, onAddFromClipboard, onExit);
-                };
-                srvMenu.Items.Add(srvEntry);
-            }
-            var activeSrvLabel = active is not null
-                ? V2FluxDisplayHelpers.StripLeadingFlag(active.Remarks)
-                : (Loc.Get("V2F_NoneSelected"));
-            if (string.IsNullOrWhiteSpace(activeSrvLabel)) activeSrvLabel = active?.Address ?? "—";
-            menu.Items.Add(new NativeMenuItem(Loc.Format("V2F_TrayConfig", activeSrvLabel)) { Menu = srvMenu });
-        }
-
-        // 5. Routing mode submenu (v2Flux Rules / Global)
-        if (status.IsV2FluxRoutingMode)
-        {
-            var routeMenu = new NativeMenu();
-            var isGlobal = status.IsV2FluxGlobalMode;
-
-            var rulesItem = new NativeMenuItem("Rules")
-            {
-                ToggleType = MenuItemToggleType.Radio,
-                IsChecked = !isGlobal,
-            };
-            rulesItem.Click += async (_, _) =>
-            {
-                await status.SetV2FluxRoutingModeAsync("rule");
-                RequestRefresh(app, onAddFromClipboard, onExit);
-            };
-
-            var globalItem = new NativeMenuItem("Global")
-            {
-                ToggleType = MenuItemToggleType.Radio,
-                IsChecked = isGlobal,
-            };
-            globalItem.Click += async (_, _) =>
-            {
-                await status.SetV2FluxRoutingModeAsync("global");
-                RequestRefresh(app, onAddFromClipboard, onExit);
-            };
-
-            routeMenu.Items.Add(rulesItem);
-            routeMenu.Items.Add(globalItem);
-            var modeLabel = isGlobal ? "Global" : "Rules";
-            menu.Items.Add(new NativeMenuItem(Loc.Format("V2F_TrayMode", modeLabel)) { Menu = routeMenu });
-        }
-
-        // 6. Kill Switch toggle
-        var ksItem = new NativeMenuItem("Kill Switch")
-        {
-            ToggleType = MenuItemToggleType.CheckBox,
-            IsChecked = status.KillSwitchOn,
-            Command = status.ToggleKillSwitchCmd,
-        };
-        menu.Items.Add(ksItem);
-
-        menu.Items.Add(new NativeMenuItemSeparator());
-
-        // 7. Quick actions
-        menu.Items.Add(new NativeMenuItem(ResUI.menuSubUpdate) { Command = status.SubUpdateCmd });
-        var clipItem = new NativeMenuItem(ResUI.menuAddServerViaClipboard);
-        clipItem.Click += onAddFromClipboard;
-        menu.Items.Add(clipItem);
-        menu.Items.Add(new NativeMenuItem(Loc.Get("V2F_S387")) { Command = status.ExportDiagnosticLogCmd });
-
-        menu.Items.Add(new NativeMenuItemSeparator());
-
-        // 8. Window & Exit
-        menu.Items.Add(new NativeMenuItem(ResUI.menuShowOrHideMainWindow) { Command = status.NotifyLeftClickCmd });
-        var exitItem = new NativeMenuItem(ResUI.menuExit);
-        exitItem.Click += onExit;
-        menu.Items.Add(exitItem);
     }
 }

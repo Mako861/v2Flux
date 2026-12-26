@@ -85,6 +85,18 @@ public sealed class AppManager
         SQLiteHelper.Instance.CreateTable<SubItem>();
         SQLiteHelper.Instance.CreateTable<ProfileItem>();
         SQLiteHelper.Instance.MigrateV2FluxManagedFlag();
+        var migratedFiles = ServiceLib.V2Flux.Security.V2FluxSecretFiles.MigrateLegacyProfileFiles(
+            SQLiteHelper.Instance.GetCustomProfileAddresses(),
+            Utils.GetConfigPath());
+        if (migratedFiles > 0)
+        {
+            Logging.SaveLog($"v2Flux security: migrated {migratedFiles} legacy custom profile file(s) to encrypted storage");
+        }
+        var deletedRuntime = ServiceLib.V2Flux.Security.V2FluxSecretFiles.CleanupLegacyPlaintextRuntimeFiles(Utils.GetBinConfigPath());
+        if (deletedRuntime > 0)
+        {
+            Logging.SaveLog($"v2Flux security: removed {deletedRuntime} leftover plaintext runtime config file(s)");
+        }
         SQLiteHelper.Instance.CreateTable<ServerStatItem>();
         SQLiteHelper.Instance.CreateTable<RoutingItem>();
         SQLiteHelper.Instance.CreateTable<ProfileExItem>();

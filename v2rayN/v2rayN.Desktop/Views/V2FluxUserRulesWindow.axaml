@@ -9,6 +9,7 @@
     Height="780"
     MinWidth="900"
     MinHeight="560"
+    Background="{DynamicResource V2FluxBgBrush}"
     WindowStartupLocation="CenterOwner"
     x:CompileBindings="False">
     <Grid Margin="{StaticResource Margin8}" RowDefinitions="Auto,*,Auto">
@@ -92,6 +93,7 @@
                         BorderThickness="1"
                         CanUserAddRows="False"
                         CanUserReorderColumns="False"
+                        CanUserResizeColumns="True"
                         CanUserSortColumns="False"
                         GridLinesVisibility="All"
                         HeadersVisibility="Column"

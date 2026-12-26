@@ -22,6 +22,7 @@ public partial class V2FluxPickPathRuleWindow : Window
     {
         _folderMode = folderMode;
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         cmbPolicy.ItemsSource = new[] { "DIRECT", "PROXY", "REJECT" };
         cmbPolicy.SelectedIndex = 0;

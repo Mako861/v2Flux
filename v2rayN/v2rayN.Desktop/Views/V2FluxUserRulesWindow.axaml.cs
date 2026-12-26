@@ -45,6 +45,7 @@ public partial class V2FluxUserRulesWindow : Window
     {
         _globalRules = globalRules;
         InitializeComponent();
+        V2FluxWindowChrome.Apply(this);
         if (_globalRules)
         {
             Title = Loc.Get("V2F_S119");

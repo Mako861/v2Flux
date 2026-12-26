@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using ServiceLib.V2Flux.Security;
 
 namespace ServiceLib.Helper;
 
@@ -11,11 +12,30 @@ public sealed class SQLiteHelper
     private SQLiteAsyncConnection _dbAsync;
     private readonly string _configDB = "guiNDB.db";
 
-    public SQLiteHelper()
+    static SQLiteHelper()
     {
-        _connstr = Utils.GetConfigPath(_configDB);
-        _db = new SQLiteConnection(_connstr, false);
-        _dbAsync = new SQLiteAsyncConnection(_connstr, false);
+        SQLitePCL.Batteries_V2.Init();
+    }
+
+    public SQLiteHelper() : this(null, null)
+    {
+    }
+
+    internal SQLiteHelper(string? dbPathOverride, string? sqlCipherKeyOverride)
+    {
+        _connstr = string.IsNullOrWhiteSpace(dbPathOverride) ? Utils.GetConfigPath(_configDB) : dbPathOverride;
+        var sqlCipherKey = string.IsNullOrWhiteSpace(sqlCipherKeyOverride)
+            ? MasterKeyStore.Default.GetSqlCipherKeyHex()
+            : sqlCipherKeyOverride;
+
+        SqlCipherMigrator.EnsureEncrypted(_connstr, sqlCipherKey);
+
+        var connString = new SQLiteConnectionString(_connstr, storeDateTimeAsTicks: false, key: sqlCipherKey);
+        _db = new SQLiteConnection(connString);
+        // Fail fast on corrupt DB or mismatched key.
+        _ = _db.ExecuteScalar<int>("SELECT count(*) FROM sqlite_master;");
+        _dbAsync = new SQLiteAsyncConnection(connString);
+        FileAclHelper.RestrictFileToCurrentUser(_connstr);
     }
 
     public CreateTableResult CreateTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>()
@@ -32,6 +52,17 @@ public sealed class SQLiteHelper
             _db.Execute("UPDATE SubItem SET IsV2FluxManaged = 1, PreSocksPort = NULL WHERE PreSocksPort = ?", ServiceLib.V2Flux.V2FluxConstants.PreSocksSentinel);
             _db.Execute("UPDATE ProfileItem SET IsV2FluxManaged = 1, PreSocksPort = NULL WHERE PreSocksPort = ?", ServiceLib.V2Flux.V2FluxConstants.PreSocksSentinel);
         });
+    }
+
+    public List<string> GetCustomProfileAddresses()
+    {
+        return _db.Query<ProfileItem>(
+                "SELECT Address FROM ProfileItem WHERE ConfigType = ? OR ConfigType = ?",
+                (int)EConfigType.Custom,
+                (int)EConfigType.Outbound)
+            .Select(p => p.Address)
+            .Where(a => !string.IsNullOrWhiteSpace(a))
+            .ToList();
     }
 
     public async Task<int> InsertAllAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(IEnumerable<T> models)
@@ -131,9 +162,10 @@ public sealed class SQLiteHelper
 
             try
             {
-                var conn = _dbAsync?.GetConnection();
-                conn?.Close();
-                conn?.Dispose();
+                if (_dbAsync is not null)
+                {
+                    _dbAsync.CloseAsync().GetAwaiter().GetResult();
+                }
             }
             finally
             {

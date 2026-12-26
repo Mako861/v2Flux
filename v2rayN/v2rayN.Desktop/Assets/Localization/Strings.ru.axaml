@@ -61,6 +61,7 @@
     <sys:String x:Key="V2F_S057">+ Добавить подписку</sys:String>
     <sys:String x:Key="V2F_S058">Нет активного профиля</sys:String>
     <sys:String x:Key="V2F_S059">Проверить</sys:String>
+    <sys:String x:Key="V2F_CheckPing">Проверить пинг</sys:String>
     <sys:String x:Key="V2F_S060">ЗАЩИТА ОТ УТЕЧКИ</sys:String>
     <sys:String x:Key="V2F_S061">Выключен. Сейчас при сбое в работе VPN трафик пойдёт через обычную сеть.</sys:String>
     <sys:String x:Key="V2F_S062">Снять Kill Switch сейчас</sys:String>
@@ -343,6 +344,13 @@
     <sys:String x:Key="V2F_S339">Лог приложения (guiLogs)</sys:String>
     <sys:String x:Key="V2F_S340">Записывать события интерфейса на диск.</sys:String>
     <sys:String x:Key="V2F_S341">USER-AGENT ПО УМОЛЧАНИЮ</sys:String>
+    <sys:String x:Key="V2F_TlsFingerprint">TLS-ОТПЕЧАТОК ПО УМОЛЧАНИЮ</sys:String>
+    <sys:String x:Key="V2F_SniffingTypes">Типы сниффинга</sys:String>
+    <sys:String x:Key="V2F_SniffingTypesHint">Протоколы для определения домена (DestOverride).</sys:String>
+    <sys:String x:Key="V2F_RootCertProvider">Поставщик корневых сертификатов</sys:String>
+    <sys:String x:Key="V2F_RootCertProviderHint">Источник корневых CA-сертификатов для TLS-соединений.</sys:String>
+    <sys:String x:Key="V2F_FontFamily">ШРИФТ ИНТЕРФЕЙСА</sys:String>
+    <sys:String x:Key="V2F_FontAuto">По умолчанию (системный)</sys:String>
     <sys:String x:Key="V2F_S342">FRAGMENT И MUX</sys:String>
     <sys:String x:Key="V2F_S343">Fragment (обход DPI)</sys:String>
     <sys:String x:Key="V2F_S344">авто</sys:String>
@@ -424,6 +432,10 @@
     <sys:String x:Key="V2F_S420">Проверять через прокси</sys:String>
     <sys:String x:Key="V2F_S421">Проверить обновления этого компонента</sys:String>
     <sys:String x:Key="V2F_S422">Предварительные версии (Pre-release) включают RC и beta-сборки. Кнопка «Проверить» не устанавливает обновления.</sys:String>
+    <sys:String x:Key="V2F_UpdateFromArchive">Из архива (.zip)…</sys:String>
+    <sys:String x:Key="V2F_UpdateFromArchiveTip">Установить тестовую сборку v2Flux из локального ZIP-архива (как обновление с GitHub)</sys:String>
+    <sys:String x:Key="V2F_PickArchiveTitle">Выберите ZIP-архив обновления v2Flux</sys:String>
+    <sys:String x:Key="V2F_ConfirmLocalUpdate">Установить обновление v2Flux из архива «{0}»? Приложение остановит ядро, применит архив и перезапустится.</sys:String>
     <sys:String x:Key="V2F_RuleInvalid">Исправьте ошибки перед сохранением: {0}. {1}</sys:String>
     <sys:String x:Key="V2F_RuleWriteFailed">Не удалось сохранить правила. Попробуйте ещё раз.</sys:String>
     <sys:String x:Key="V2F_RuleApplyFailed">Правила сохранены ({0}), но применить их не удалось: {1}.</sys:String>
@@ -576,6 +588,12 @@
     <sys:String x:Key="V2F_ManageProfile">УПРАВЛЕНИЕ ПРОФИЛЕМ · {0}</sys:String>
     <sys:String x:Key="V2F_CurrentResult">Текущий результат: {0}</sys:String>
     <sys:String x:Key="V2F_CurrentSpeed">Текущая скорость: {0}</sys:String>
+    <sys:String x:Key="V2F_SpeedCardVal">↓ {0} МБ/с</sys:String>
+    <sys:String x:Key="V2F_SpeedCardTip">Скорость скачивания по тесту скорости (МБ/с)</sys:String>
+    <sys:String x:Key="V2F_UdpOkChip">UDP ✓</sys:String>
+    <sys:String x:Key="V2F_UdpFailChip">UDP ✕</sys:String>
+    <sys:String x:Key="V2F_UdpOkTip">UDP работает ({0} мс)</sys:String>
+    <sys:String x:Key="V2F_UdpFailTip">UDP не отвечает (таймаут или заблокирован)</sys:String>
     <sys:String x:Key="V2F_LastTest">Последний тест: {0}</sys:String>
     <sys:String x:Key="V2F_Untitled">Без названия</sys:String>
     <sys:String x:Key="V2F_Custom">Свой</sys:String>

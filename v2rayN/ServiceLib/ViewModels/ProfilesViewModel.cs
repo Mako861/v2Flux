@@ -307,8 +307,18 @@ public partial class ProfilesViewModel : MyReactiveObject
 
         if (result.Delay.IsNotEmpty())
         {
-            item.Delay = result.Delay.ToInt();
-            item.DelayVal = result.Delay ?? string.Empty;
+            if (result.Delay!.StartsWith("UDP:", StringComparison.Ordinal))
+            {
+                if (int.TryParse(result.Delay.AsSpan(4), out var udpDelay))
+                {
+                    item.UdpDelay = udpDelay;
+                }
+            }
+            else
+            {
+                item.Delay = result.Delay.ToInt();
+                item.DelayVal = result.Delay ?? string.Empty;
+            }
         }
         if (result.Speed.IsNotEmpty())
         {
@@ -443,6 +453,7 @@ public partial class ProfilesViewModel : MyReactiveObject
                         IsActive = t.IndexId == _config.IndexId,
                         Sort = t33?.Sort ?? 0,
                         Delay = t33?.Delay ?? 0,
+                        UdpDelay = t33?.UdpDelay ?? 0,
                         Speed = t33?.Speed ?? 0,
                         DelayVal = t33?.Delay != 0 ? $"{t33?.Delay}" : string.Empty,
                         SpeedVal = t33?.Speed > 0 ? $"{t33?.Speed}" : t33?.Message ?? string.Empty,

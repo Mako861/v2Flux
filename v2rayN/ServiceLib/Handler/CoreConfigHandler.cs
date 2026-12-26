@@ -59,16 +59,10 @@ public static class CoreConfigHandler
         var ret = new RetResult();
         try
         {
-            if (node == null || fileName is null)
+            if (node == null)
             {
                 ret.Msg = "Не удалось определить файл конфигурации профиля.";
                 return ret;
-            }
-
-            if (File.Exists(fileName))
-            {
-                File.SetAttributes(fileName, FileAttributes.Normal); //If the file has a read-only attribute, direct deletion will fail
-                File.Delete(fileName);
             }
 
             var addressFileName = node.Address;
@@ -83,21 +77,30 @@ public static class CoreConfigHandler
                 ret.Msg = message;
                 return ret;
             }
-            File.Copy(addressFileName, fileName);
-            File.SetAttributes(fileName, FileAttributes.Normal); //Copy will keep the attributes of addressFileName, so we need to add write permissions to fileName just in case of addressFileName is a read-only file.
 
-            //check again
-            if (!File.Exists(fileName))
+            var content = ServiceLib.V2Flux.Security.V2FluxSecretFiles.ReadAllText(addressFileName);
+            ret.Data = content;
+
+            if (fileName.IsNotEmpty())
             {
-                var message = $"{ResUI.FailedReadConfiguration}: {fileName}";
-                Logging.SaveLog($"{_tag}: {message}");
-                ret.Msg = message;
-                return ret;
+                if (File.Exists(fileName))
+                {
+                    File.SetAttributes(fileName, FileAttributes.Normal);
+                    File.Delete(fileName);
+                }
+                await Utils.WriteSensitiveTextAsync(fileName, content);
+                if (!File.Exists(fileName))
+                {
+                    var message = $"{ResUI.FailedReadConfiguration}: {fileName}";
+                    Logging.SaveLog($"{_tag}: {message}");
+                    ret.Msg = message;
+                    return ret;
+                }
             }
 
             ret.Msg = string.Format(ResUI.SuccessfulConfiguration, "");
             ret.Success = true;
-            return await Task.FromResult(ret);
+            return ret;
         }
         catch (Exception ex)
         {
@@ -107,7 +110,7 @@ public static class CoreConfigHandler
         }
     }
 
-    public static async Task<RetResult> GenerateClientSpeedtestConfig(Config config, string fileName, List<ServerTestItem> selecteds, ECoreType coreType)
+    public static async Task<RetResult> GenerateClientSpeedtestConfig(Config config, string? fileName, List<ServerTestItem> selecteds, ECoreType coreType)
     {
         var result = new RetResult();
         var dummyNode = new ProfileItem
@@ -138,11 +141,14 @@ public static class CoreConfigHandler
         {
             return result;
         }
-        await Utils.WriteSensitiveTextAsync(fileName, result.Data.ToString());
+        if (fileName.IsNotEmpty())
+        {
+            await Utils.WriteSensitiveTextAsync(fileName, result.Data.ToString());
+        }
         return result;
     }
 
-    public static async Task<RetResult> GenerateClientSpeedtestConfig(Config config, CoreConfigContext context, ServerTestItem testItem, string fileName)
+    public static async Task<RetResult> GenerateClientSpeedtestConfig(Config config, CoreConfigContext context, ServerTestItem testItem, string? fileName)
     {
         var result = new RetResult();
         var initPort = AppManager.Instance.GetLocalPort(EInboundProtocol.speedtest);
@@ -162,7 +168,10 @@ public static class CoreConfigHandler
             return result;
         }
 
-        await Utils.WriteSensitiveTextAsync(fileName, result.Data.ToString());
+        if (fileName.IsNotEmpty())
+        {
+            await Utils.WriteSensitiveTextAsync(fileName, result.Data.ToString());
+        }
         return result;
     }
 }

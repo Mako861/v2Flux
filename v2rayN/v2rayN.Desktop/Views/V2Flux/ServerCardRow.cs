@@ -1,5 +1,6 @@
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using System.ComponentModel;
+using System.Globalization;
 using Avalonia.Media;
 using ServiceLib.V2Flux;
 using v2rayN.Desktop.Common;
@@ -18,8 +19,15 @@ public sealed class ServerCardRow : INotifyPropertyChanged
     public bool IsActive => Profile.IsActive;
     public string PingText { get; private set; } = "–";
     public bool HasPingDot { get; private set; }
-    public string SpeedText => Profile.SpeedVal ?? string.Empty;
+    public bool HasUdp { get; private set; }
+    public string UdpText { get; private set; } = string.Empty;
+    public string UdpTooltip { get; private set; } = string.Empty;
+    public IBrush UdpBgBrush { get; private set; } = Brushes.Transparent;
+    public IBrush UdpBorderBrush { get; private set; } = Brushes.Gray;
+    public IBrush UdpFgBrush { get; private set; } = Brushes.Gray;
+    public string SpeedText => FormatSpeedDisplay(Profile.SpeedVal);
     public bool HasSpeed => !string.IsNullOrWhiteSpace(Profile.SpeedVal);
+    public bool HasMetaRow => HasSubtitle || IsActive || HasUdp || HasSpeed;
     public IBrush PingDotBrush { get; private set; } = Brushes.Gray;
     public IBrush PingBgBrush { get; private set; } = Brushes.Transparent;
     public IBrush PingBorderBrush { get; private set; } = Brushes.Gray;
@@ -48,6 +56,22 @@ public sealed class ServerCardRow : INotifyPropertyChanged
         Subtitle = string.Join(" · ", parts);
 
         UpdatePing(brushResolver);
+        UpdateUdp(brushResolver);
+    }
+
+    public static string FormatSpeedDisplay(string? rawSpeed)
+    {
+        var trimmed = rawSpeed?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return string.Empty;
+        }
+        if (decimal.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var val)
+            || decimal.TryParse(trimmed, NumberStyles.Float, CultureInfo.CurrentCulture, out val))
+        {
+            return Loc.Format("V2F_SpeedCardVal", val.ToString("0.#", CultureInfo.InvariantCulture));
+        }
+        return trimmed;
     }
 
     public void UpdatePing(Func<string, IBrush> brushResolver)
@@ -92,26 +116,11 @@ public sealed class ServerCardRow : INotifyPropertyChanged
         {
             var rawVal = Profile.DelayVal?.Trim() ?? string.Empty;
             PingText = string.IsNullOrWhiteSpace(rawVal) ? "–" : rawVal;
-            if (rawVal.Contains("UDP", StringComparison.OrdinalIgnoreCase))
-            {
-                var failed = rawVal.Contains("fail", StringComparison.OrdinalIgnoreCase)
-                    || rawVal.Contains("error", StringComparison.OrdinalIgnoreCase)
-                    || rawVal.Contains("timeout", StringComparison.OrdinalIgnoreCase)
-                    || rawVal.Contains("-1", StringComparison.Ordinal);
-                HasPingDot = !failed;
-                PingDotBrush = brushResolver(failed ? "V2FluxDangerBrush" : "V2FluxAccentBrush");
-                PingBgBrush = brushResolver(failed ? "V2FluxDangerBgBrush" : "V2FluxAccentSoftBrush");
-                PingBorderBrush = brushResolver(failed ? "V2FluxDangerBrush" : "V2FluxAccentBorderBrush");
-                PingFgBrush = brushResolver(failed ? "V2FluxDangerBrush" : "V2FluxAccentBrush");
-            }
-            else
-            {
-                HasPingDot = false;
-                PingDotBrush = brushResolver("V2FluxMutedBrush");
-                PingBgBrush = brushResolver("V2FluxSurfaceSubtleBrush");
-                PingBorderBrush = brushResolver("V2FluxBorderBrush");
-                PingFgBrush = brushResolver("V2FluxMutedBrush");
-            }
+            HasPingDot = false;
+            PingDotBrush = brushResolver("V2FluxMutedBrush");
+            PingBgBrush = brushResolver("V2FluxSurfaceSubtleBrush");
+            PingBorderBrush = brushResolver("V2FluxBorderBrush");
+            PingFgBrush = brushResolver("V2FluxMutedBrush");
         }
 
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasPingDot)));
@@ -120,12 +129,55 @@ public sealed class ServerCardRow : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PingBgBrush)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PingBorderBrush)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PingFgBrush)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsActive)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasMetaRow)));
+    }
+
+    public void UpdateUdp(Func<string, IBrush> brushResolver)
+    {
+        var udp = Profile.UdpDelay;
+        if (udp > 0)
+        {
+            HasUdp = true;
+            UdpText = Loc.Get("V2F_UdpOkChip");
+            UdpTooltip = Loc.Format("V2F_UdpOkTip", udp);
+            UdpBgBrush = brushResolver("V2FluxSuccessSoftBrush");
+            UdpBorderBrush = brushResolver("V2FluxSuccessBrush");
+            UdpFgBrush = brushResolver("V2FluxSuccessBrush");
+        }
+        else if (udp < 0)
+        {
+            HasUdp = true;
+            UdpText = Loc.Get("V2F_UdpFailChip");
+            UdpTooltip = Loc.Get("V2F_UdpFailTip");
+            UdpBgBrush = brushResolver("V2FluxDangerBgBrush");
+            UdpBorderBrush = brushResolver("V2FluxDangerBrush");
+            UdpFgBrush = brushResolver("V2FluxDangerBrush");
+        }
+        else
+        {
+            HasUdp = false;
+            UdpText = string.Empty;
+            UdpTooltip = string.Empty;
+            UdpBgBrush = Brushes.Transparent;
+            UdpBorderBrush = Brushes.Transparent;
+            UdpFgBrush = brushResolver("V2FluxMutedBrush");
+        }
+
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasUdp)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UdpText)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UdpTooltip)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UdpBgBrush)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UdpBorderBrush)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UdpFgBrush)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasMetaRow)));
     }
 
     public void UpdateSpeed()
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SpeedText)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasSpeed)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasMetaRow)));
     }
 }
 

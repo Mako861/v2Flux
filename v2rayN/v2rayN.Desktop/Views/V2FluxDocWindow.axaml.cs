@@ -16,6 +16,7 @@ public partial class V2FluxDocWindow : Window
     public V2FluxDocWindow()
     {
         InitializeComponent();
+        V2FluxWindowChrome.Apply(this);
         btnClose.Click += (_, _) => Close();
         Closed += OnClosed;
     }

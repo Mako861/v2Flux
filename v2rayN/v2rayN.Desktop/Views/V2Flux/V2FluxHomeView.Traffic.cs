@@ -1,11 +1,20 @@
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using ServiceLib.V2Flux;
+using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views.V2Flux;
 
 public partial class V2FluxHomeView
 {
     private bool _savingTraffic;
+    private V2FluxTrafficSampler? _trafficSampler;
+    private ViewUpdateScope? _trafficSamplerScope;
+
+    private bool IsTrafficMonitoringEnabled =>
+        _config.GuiItem.EnableStatistics || _config.GuiItem.DisplayRealTimeSpeed;
+
+    private bool IsRealTimeSpeedEnabled =>
+        _config.GuiItem.DisplayRealTimeSpeed;
 
     internal async Task SetTrafficHiddenAsync(bool hide)
     {
@@ -43,12 +52,68 @@ public partial class V2FluxHomeView
 
     private void ApplyTrafficVisibility(bool hidden)
     {
+        if (!IsTrafficMonitoringEnabled)
+        {
+            panelTrafficHost.IsVisible = false;
+            StopTrafficSampler();
+            ResetTrafficDisplay();
+            return;
+        }
+
+        panelTrafficHost.IsVisible = true;
         cardTrafficExpanded.IsVisible = !hidden;
         cardTrafficCollapsed.IsVisible = hidden;
+        SyncTrafficSampler(hidden);
+    }
+
+    private void SyncTrafficSampler(bool hidden)
+    {
+        var shouldRun = _trafficSamplerScope is not null && IsRealTimeSpeedEnabled && !hidden;
+        if (shouldRun)
+        {
+            if (_trafficSampler is null && _trafficSamplerScope is { } scope)
+            {
+                _trafficSampler = new V2FluxTrafficSampler((down, up, active) =>
+                    scope.Post(() => UpdateTraffic(down, up, active)));
+                _trafficSampler.Start();
+            }
+            return;
+        }
+
+        StopTrafficSampler();
+        if (!IsRealTimeSpeedEnabled)
+        {
+            ResetTrafficDisplay();
+        }
+    }
+
+    private void StopTrafficSampler()
+    {
+        if (_trafficSampler is not null)
+        {
+            _trafficSampler.Dispose();
+            _trafficSampler = null;
+        }
+        _mihomoTrafficActive = false;
+    }
+
+    private void ResetTrafficDisplay()
+    {
+        txtSpeedProxy.Text = "–";
+        txtSpeedDirect.Text = "–";
+        _trafficHistory.Clear();
+        RenderTrafficChart();
     }
 
     private void UpdateTraffic(long down, long up, bool active)
     {
+        if (!IsRealTimeSpeedEnabled)
+        {
+            _mihomoTrafficActive = false;
+            ResetTrafficDisplay();
+            return;
+        }
+
         _mihomoTrafficActive = active;
         if (active)
         {

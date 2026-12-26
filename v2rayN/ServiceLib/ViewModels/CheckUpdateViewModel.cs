@@ -139,6 +139,40 @@ public partial class CheckUpdateViewModel : MyReactiveObject
         await Task.Run(CheckUpdateTask);
     }
 
+    public async Task UpdateFromLocalArchiveAsync(string archivePath)
+    {
+        if (Utils.IsPackagedInstall())
+        {
+            await UpdateView(_v2rayN, ResUI.MsgNotSupport);
+            return;
+        }
+
+        var validation = LocalGuiArchiveUpdate.ValidateArchive(archivePath);
+        if (!validation.IsValid)
+        {
+            var message = validation.ErrorMessage ?? "Не удалось проверить архив обновления.";
+            await UpdateView(_v2rayN, message);
+            NoticeManager.Instance.SendMessageAndEnqueue(message);
+            return;
+        }
+
+        var stagedPath = await LocalGuiArchiveUpdate.StageArchiveAsync(archivePath, Utils.GetTempPath());
+        await UpdateView(_v2rayN, ResUI.MsgDownloadV2rayCoreSuccessfully);
+
+        _lstUpdated =
+        [
+            new CheckUpdateModel
+            {
+                CoreType = _v2rayN,
+                IsGeoFile = false,
+                IsFinished = true,
+                FileName = stagedPath
+            }
+        ];
+
+        await Task.Run(UpdateFinished);
+    }
+
     public async Task CheckSingleItemAsync(CheckUpdateModel item)
     {
         await Task.Run(async () =>

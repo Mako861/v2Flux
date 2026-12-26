@@ -84,17 +84,45 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         EConfigType.Hysteria2, EConfigType.WireGuard, EConfigType.MASQUE
     ];
 
-    private static IntChoiceItem[] CreateFontSizes() =>
-    [
-        new(0, Loc.Get("V2F_S277")),
-        new(12, "12"),
-        new(13, "13"),
-        new(14, "14"),
-        new(15, "15"),
-        new(16, "16"),
-    ];
+    private sealed record FontChoiceItem(string Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private static IntChoiceItem[] CreateFontSizes()
+    {
+        var list = new List<IntChoiceItem> { new(0, Loc.Get("V2F_S277")) };
+        for (var size = 10; size <= 24; size++)
+        {
+            list.Add(new(size, $"{size} px"));
+        }
+        return list.ToArray();
+    }
+
+    private static FontChoiceItem[] CreateFontFamilies()
+    {
+        var list = new List<FontChoiceItem> { new(string.Empty, Loc.Get("V2F_FontAuto")) };
+        try
+        {
+            var names = Avalonia.Media.FontManager.Current.SystemFonts
+                .Select(f => f.Name)
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
+            foreach (var name in names)
+            {
+                list.Add(new(name, name));
+            }
+        }
+        catch
+        {
+            // Headless environments without font enumeration fall back to system default only.
+        }
+        return list.ToArray();
+    }
 
     private IntChoiceItem[] _fontSizes = CreateFontSizes();
+    private FontChoiceItem[] _fontFamilies = CreateFontFamilies();
     private readonly Config _config;
     private readonly SettingsSaveService _settings;
     private readonly Dictionary<Control, Action<Config>> _pendingImmediate = [];
@@ -116,6 +144,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
     public event Action? NavigateUpdatesRequested;
     public event Action? TrafficVisibilityChanged;
     public event Action<int>? FontSizeChanged;
+    public event Action<string>? FontFamilyChanged;
 
     public V2FluxSettingsView() : this(new SettingsSaveService(
         ConfigTextHandler.SaveSettingsAsync, () => StatusBarViewModel.Instance.ReloadRequested.Publish()))
@@ -140,12 +169,14 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
 
         cmbLanguage.ItemsSource = Global.LanguageOptions;
         cmbFontSize.ItemsSource = _fontSizes;
+        cmbFontFamily.ItemsSource = _fontFamilies;
         cmbTunStack.ItemsSource = TunStacks;
         cmbTunMtu.ItemsSource = TunMtus;
         cmbTunIcmp.ItemsSource = TunIcmpModes;
         cmbLogLevel.ItemsSource = LogLevels;
         cmbDefFingerprint.ItemsSource = Global.Fingerprints;
         cmbDefUserAgent.ItemsSource = Global.UserAgent;
+        cmbRootCertProvider.ItemsSource = Global.RootCertProviders;
 
         if (!Utils.IsWindows())
         {
@@ -289,6 +320,11 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             _fontSizes = CreateFontSizes();
             cmbFontSize.ItemsSource = _fontSizes;
             cmbFontSize.SelectedItem = _fontSizes.FirstOrDefault(x => x.Value == size) ?? _fontSizes[0];
+
+            var family = (cmbFontFamily.SelectedItem as FontChoiceItem)?.Value ?? (_config.UiItem.CurrentFontFamily ?? string.Empty);
+            _fontFamilies = CreateFontFamilies();
+            cmbFontFamily.ItemsSource = _fontFamilies;
+            cmbFontFamily.SelectedItem = _fontFamilies.FirstOrDefault(x => string.Equals(x.Value, family, StringComparison.OrdinalIgnoreCase)) ?? _fontFamilies[0];
         }
         finally
         {
@@ -350,6 +386,33 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
                 () =>
                 {
                     FontSizeChanged?.Invoke(fontOpt.Value);
+                    return Task.CompletedTask;
+                });
+        };
+
+        _loaders.Add(() =>
+        {
+            var current = _config.UiItem.CurrentFontFamily ?? string.Empty;
+            cmbFontFamily.SelectedItem = _fontFamilies.FirstOrDefault(x => string.Equals(x.Value, current, StringComparison.OrdinalIgnoreCase))
+                ?? _fontFamilies[0];
+        });
+        cmbFontFamily.SelectionChanged += async (_, _) =>
+        {
+            if (_loadingConfig || cmbFontFamily.SelectedItem is not FontChoiceItem famOpt)
+            {
+                return;
+            }
+            var current = _config.UiItem.CurrentFontFamily ?? string.Empty;
+            if (!_pendingImmediate.ContainsKey(cmbFontFamily) && string.Equals(current, famOpt.Value, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            await SaveImmediateAsync(cmbFontFamily,
+                config => config.UiItem.CurrentFontFamily = famOpt.Value,
+                () => cmbFontFamily.SelectedItem = _fontFamilies.FirstOrDefault(x => string.Equals(x.Value, _config.UiItem.CurrentFontFamily ?? string.Empty, StringComparison.OrdinalIgnoreCase)) ?? _fontFamilies[0],
+                () =>
+                {
+                    FontFamilyChanged?.Invoke(famOpt.Value);
                     return Task.CompletedTask;
                 });
         };
@@ -463,6 +526,41 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
                 i.SniffingEnabled = v;
             }
         });
+
+        var destChecks = new (CheckBox Control, string Protocol)[]
+        {
+            (chkDestHttp, "http"),
+            (chkDestTls, "tls"),
+            (chkDestQuic, "quic"),
+            (chkDestFakeDns, "fakedns"),
+            (chkDestFakeDnsOthers, "fakedns+others")
+        };
+        _coreLoaders.Add(() =>
+        {
+            var current = _config.Inbound?.FirstOrDefault()?.DestOverride ?? [];
+            foreach (var (control, protocol) in destChecks)
+            {
+                control.IsChecked = current.Contains(protocol, StringComparer.OrdinalIgnoreCase);
+            }
+        });
+        void StageDestOverride()
+        {
+            var selected = destChecks
+                .Where(x => x.Control.IsChecked == true)
+                .Select(x => x.Protocol)
+                .ToList();
+            Stage(chkDestHttp, selected, static (c, list) =>
+            {
+                if (c.Inbound?.FirstOrDefault() is { } i)
+                {
+                    i.DestOverride = list.ToList();
+                }
+            });
+        }
+        foreach (var (control, _) in destChecks)
+        {
+            control.IsCheckedChanged += (_, _) => StageDestOverride();
+        }
         BindCoreToggle(togAllowLan, () => _config.Inbound?.FirstOrDefault()?.AllowLANConn == true, static (c, v) =>
         {
             if (c.Inbound?.FirstOrDefault() is { } i)
@@ -477,6 +575,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         BindCoreToggle(togCoreLogEnabled, () => _config.CoreBasicItem?.LogEnabled == true, static (c, v) => (c.CoreBasicItem ??= new()).LogEnabled = v);
         BindCoreCombo<string>(cmbDefFingerprint, () => _config.CoreBasicItem?.DefFingerprint, static (c, v) => (c.CoreBasicItem ??= new()).DefFingerprint = v);
         BindCoreCombo<string>(cmbDefUserAgent, () => _config.CoreBasicItem?.DefUserAgent, static (c, v) => (c.CoreBasicItem ??= new()).DefUserAgent = v);
+        BindCoreCombo<string>(cmbRootCertProvider, () => _config.GuiItem?.RootCertProvider, static (c, v) => (c.GuiItem ??= new()).RootCertProvider = v);
         BindCoreToggle(togEnableFragment, () => _config.CoreBasicItem?.EnableFragment == true, static (c, v) => (c.CoreBasicItem ??= new()).EnableFragment = v);
         BindCoreToggle(togEnableFinalFragment, () => _config.CoreBasicItem?.EnableFinalFragment == true, static (c, v) => (c.CoreBasicItem ??= new()).EnableFinalFragment = v);
         BindCoreToggle(togSboxCacheFile, () => _config.CoreBasicItem?.EnableCacheFile4Sbox == true, static (c, v) => (c.CoreBasicItem ??= new()).EnableCacheFile4Sbox = v);
@@ -801,6 +900,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             {
                 return false;
             }
+            TrafficVisibilityChanged?.Invoke();
             txtStatus.Text = Loc.Get("V2F_Restarting");
             NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_SavedNotice"));
             return true;

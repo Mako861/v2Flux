@@ -7,6 +7,7 @@ public partial class V2FluxFullConfigTemplateWindow : WindowBase<FullConfigTempl
     public V2FluxFullConfigTemplateWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         Loaded += Window_Loaded;
         btnCancel.Click += (_, _) => Close();

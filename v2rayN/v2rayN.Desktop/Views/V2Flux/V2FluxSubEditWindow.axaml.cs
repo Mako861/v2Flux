@@ -7,6 +7,7 @@ public partial class V2FluxSubEditWindow : WindowBase<SubEditViewModel>
     public V2FluxSubEditWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         Loaded += Window_Loaded;
         btnCancel.Click += (s, e) => Close();

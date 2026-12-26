@@ -9,6 +9,7 @@ public partial class V2FluxServerListActionsWindow : Window
     public V2FluxServerListActionsWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
         btnClose.Click += (_, _) => Close();
     }
 
@@ -18,6 +19,7 @@ public partial class V2FluxServerListActionsWindow : Window
         Action? onOpenSubSettings = null)
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         var pvm = mainVm.ProfilesViewModel;
 

@@ -338,7 +338,8 @@ public static class ConfigDbHandler
 
         try
         {
-            File.Copy(fileName, Utils.GetConfigPath(newFileName));
+            // v2Flux: encrypt custom profile files at rest in guiConfigs/.
+            ServiceLib.V2Flux.Security.V2FluxSecretFiles.WriteEncryptedCopy(fileName, Utils.GetConfigPath(newFileName));
             if (blDelete)
             {
                 File.Delete(fileName);
@@ -375,7 +376,8 @@ public static class ConfigDbHandler
 
         try
         {
-            File.Copy(fileName, Utils.GetConfigPath(newFileName));
+            // v2Flux: encrypt custom outbound files at rest in guiConfigs/.
+            ServiceLib.V2Flux.Security.V2FluxSecretFiles.WriteEncryptedCopy(fileName, Utils.GetConfigPath(newFileName));
             if (blDelete)
             {
                 File.Delete(fileName);

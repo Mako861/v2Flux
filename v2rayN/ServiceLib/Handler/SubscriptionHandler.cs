@@ -118,7 +118,7 @@ public class SubscriptionHandler
                         _config.V2FluxItem.SubMetadata ??= [];
                         _config.V2FluxItem.SubMetadata[item.Id] = meta;
                         if (SubscriptionHeaderParser.ResolveAutoUpdateIntervalMinutes(meta) is int headerMinutes
-                            && item.AutoUpdateInterval <= 0)
+                            && SubscriptionHeaderParser.ShouldApplyHeaderAutoUpdateInterval(item, headerMinutes))
                         {
                             await SubscriptionSnapshot.RecordAutoUpdateIntervalIfUnsetAsync(item, headerMinutes);
                             item.AutoUpdateInterval = headerMinutes;

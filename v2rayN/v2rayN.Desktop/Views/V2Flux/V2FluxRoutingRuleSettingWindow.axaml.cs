@@ -10,6 +10,7 @@ public partial class V2FluxRoutingRuleSettingWindow : WindowBase<RoutingRuleSett
     public V2FluxRoutingRuleSettingWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         Loaded += Window_Loaded;
         btnCancel.Click += (s, e) => Close();

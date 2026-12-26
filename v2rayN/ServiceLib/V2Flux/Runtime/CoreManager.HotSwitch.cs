@@ -20,6 +20,7 @@ public partial class CoreManager
         // the actual running snapshot, including its original bridge port.
         var oldBridgePort = V2FluxHost.Plan.RunningBridgePort;
         var oldYaml = V2FluxHost.Plan.GetRunningMihomoYaml();
+        var oldMainConfig = _runningMainConfigContent;
         if (oldBridgePort is not > 0 || string.IsNullOrWhiteSpace(oldYaml))
         {
             _lastLoadHotSwitchFailed = true;
@@ -53,7 +54,7 @@ public partial class CoreManager
 
         _lastLoadHotSwitchFailed = true;
         Logging.SaveLog($"{_tag}: hot-switch failed: {error}; restoring previous pair");
-        var restored = await RestorePreviousPairAsync(launch, oldBridgePort.Value, rules);
+        var restored = await RestorePreviousPairAsync(launch, oldBridgePort.Value, rules, oldMainConfig);
         launch.ReplacingPair = !restored;
         Logging.SaveLog($"{_tag}: {(restored ? "previous pair restored" : "previous pair restore failed")}");
         if (showError)
@@ -72,7 +73,7 @@ public partial class CoreManager
         try
         {
             await InstallCandidateAsync(launch);
-            if (!await CoreStart(launch.Main, token))
+            if (!await CoreStart(launch.Main, token, launch.Files.MainConfigContent))
             {
                 return "новое ядро Xray не запустилось";
             }
@@ -86,7 +87,9 @@ public partial class CoreManager
                 return "Mihomo остановился во время переключения";
             }
 
-            var yaml = await File.ReadAllTextAsync(launch.Files.PreFile, token);
+            var yaml = !string.IsNullOrWhiteSpace(launch.Files.PreConfigContent)
+                ? launch.Files.PreConfigContent
+                : await File.ReadAllTextAsync(launch.Files.PreFile, token);
             launch.Check();
             var reload = await rules.ApplyAsync(yaml);
             launch.Check();
@@ -103,7 +106,7 @@ public partial class CoreManager
         }
     }
 
-    private async Task<bool> RestorePreviousPairAsync(Launch launch, int bridgePort, MihomoConfigSwitch rules)
+    private async Task<bool> RestorePreviousPairAsync(Launch launch, int bridgePort, MihomoConfigSwitch rules, string? oldMainConfig)
     {
         try
         {
@@ -127,7 +130,7 @@ public partial class CoreManager
                 return false;
             }
             launch.Check();
-            if (!await CoreStart(launch.Main, launch.Token))
+            if (!await CoreStart(launch.Main, launch.Token, oldMainConfig))
             {
                 return false;
             }

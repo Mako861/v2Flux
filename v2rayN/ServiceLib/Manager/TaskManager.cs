@@ -21,6 +21,26 @@ public class TaskManager
     {
         Logging.SaveLog("Setup Scheduled Tasks");
 
+        // Run initial auto-update checks shortly after startup so overdue
+        // subscriptions and update badges refresh without waiting a full minute.
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            await UpdateTaskRunSubscription();
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("ScheduledTasks - Startup UpdateTaskRunSubscription", ex);
+        }
+        try
+        {
+            await UpdateTaskRunCheckUpdate();
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("ScheduledTasks - Startup UpdateTaskRunCheckUpdate", ex);
+        }
+
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
         var numOfExecuted = 1;
         while (await timer.WaitForNextTickAsync().ConfigureAwait(false))
@@ -71,7 +91,7 @@ public class TaskManager
             }
 
             //Execute once 24 hour
-            if (numOfExecuted % 1440 == 1)
+            if (numOfExecuted % 1440 == 0)
             {
                 try
                 {

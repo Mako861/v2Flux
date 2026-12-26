@@ -10,10 +10,7 @@
     SizeToContent="Height"
     WindowStartupLocation="CenterOwner"
     x:CompileBindings="True">
-    <Border
-        Margin="18"
-        Classes="v2f-card"
-        Padding="20">
+    <Border Padding="20">
         <StackPanel Spacing="16">
 
             <StackPanel Spacing="4">

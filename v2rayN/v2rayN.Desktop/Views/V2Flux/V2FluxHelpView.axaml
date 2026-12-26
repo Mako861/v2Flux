@@ -106,7 +106,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                             <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="v2Flux" />
                             <Border Classes="v2f-pill" VerticalAlignment="Center">
-                                <TextBlock x:Name="txtVersion" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource V2FluxMutedBrush}" Text="v0.1.7" />
+                                <TextBlock x:Name="txtVersion" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource V2FluxMutedBrush}" Text="v0.1.8" />
                             </Border>
                         </StackPanel>
                         <TextBlock

@@ -8,6 +8,7 @@ public partial class V2FluxAddServer2Window : WindowBase<AddServer2ViewModel>
     public V2FluxAddServer2Window()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         Loaded += Window_Loaded;
         btnCancel.Click += (s, e) => Close();

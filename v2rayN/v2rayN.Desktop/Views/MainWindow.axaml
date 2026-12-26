@@ -63,7 +63,7 @@
                                 FontSize="11"
                                 FontWeight="Medium"
                                 Foreground="{DynamicResource V2FluxMutedBrush}"
-                                Text="v0.1.7" />
+                                Text="v0.1.8" />
                         </Border>
                     </StackPanel>
 

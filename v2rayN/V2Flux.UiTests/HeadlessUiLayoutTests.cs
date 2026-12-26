@@ -327,6 +327,11 @@ public class HeadlessUiLayoutTests
     {
         await HeadlessUiSession.RunAsync(() =>
         {
+            var config = ServiceLib.Handler.Data.ConfigTextHandler.Config;
+            var origSpeed = config.GuiItem.DisplayRealTimeSpeed;
+            var origHide = config.V2FluxItem.HideHomeTraffic;
+            config.GuiItem.DisplayRealTimeSpeed = true;
+            config.V2FluxItem.HideHomeTraffic = false;
             var view = new V2FluxHomeView();
             var host = new Window { Width = 1280, Height = 800, Content = view };
             try
@@ -367,6 +372,8 @@ public class HeadlessUiLayoutTests
             finally
             {
                 host.Close();
+                config.GuiItem.DisplayRealTimeSpeed = origSpeed;
+                config.V2FluxItem.HideHomeTraffic = origHide;
             }
         });
     }

@@ -13,6 +13,7 @@ public partial class HardKillSwitchIntroWindow : Window
     public HardKillSwitchIntroWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
         btnContinue.Click += async (_, _) => await SaveAsync(chkEnableHard.IsChecked == true);
         btnLater.Click += async (_, _) => await SaveAsync(false);
         btnKillSwitchHelp.Click += async (_, _) =>

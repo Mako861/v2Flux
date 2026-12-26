@@ -15,6 +15,7 @@ public partial class V2FluxConfigPreviewWindow : Window
     public V2FluxConfigPreviewWindow()
     {
         InitializeComponent();
+        V2FluxWindowChrome.Apply(this);
         btnCopy.Click += Copy_Click;
     }
 

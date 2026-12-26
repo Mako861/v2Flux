@@ -368,29 +368,64 @@ public static class V2FluxTheme
             ]
         };
 
+        var accentColor = Color.Parse(p.Accent);
+        var successColor = Color.Parse(p.Success);
+        var orbHighlight = Color.FromArgb(p.IsLight ? (byte)0x55 : (byte)0x38, accentColor.R, accentColor.G, accentColor.B);
+        var orbOnHighlight = Color.FromArgb(p.IsLight ? (byte)0x5C : (byte)0x48, successColor.R, successColor.G, successColor.B);
+
         d["V2FluxOrbBgBrush"] = new RadialGradientBrush
         {
-            Center = new RelativePoint(0.5, 0.28, RelativeUnit.Relative),
-            GradientOrigin = new RelativePoint(0.5, 0.28, RelativeUnit.Relative),
-            RadiusX = new RelativeScalar(0.72, RelativeUnit.Relative),
-            RadiusY = new RelativeScalar(0.72, RelativeUnit.Relative),
+            Center = new RelativePoint(0.5, 0.24, RelativeUnit.Relative),
+            GradientOrigin = new RelativePoint(0.5, 0.24, RelativeUnit.Relative),
+            RadiusX = new RelativeScalar(0.76, RelativeUnit.Relative),
+            RadiusY = new RelativeScalar(0.76, RelativeUnit.Relative),
             GradientStops =
             [
-                new GradientStop(Color.Parse(p.OrbInner), 0.0),
+                new GradientStop(orbHighlight, 0.0),
+                new GradientStop(Color.Parse(p.OrbInner), 0.45),
                 new GradientStop(Color.Parse(p.OrbOuter), 1.0),
             ]
         };
 
         d["V2FluxOrbOnBgBrush"] = new RadialGradientBrush
         {
-            Center = new RelativePoint(0.5, 0.26, RelativeUnit.Relative),
-            GradientOrigin = new RelativePoint(0.5, 0.26, RelativeUnit.Relative),
-            RadiusX = new RelativeScalar(0.72, RelativeUnit.Relative),
-            RadiusY = new RelativeScalar(0.72, RelativeUnit.Relative),
+            Center = new RelativePoint(0.5, 0.24, RelativeUnit.Relative),
+            GradientOrigin = new RelativePoint(0.5, 0.24, RelativeUnit.Relative),
+            RadiusX = new RelativeScalar(0.76, RelativeUnit.Relative),
+            RadiusY = new RelativeScalar(0.76, RelativeUnit.Relative),
             GradientStops =
             [
-                new GradientStop(Color.Parse(p.OrbOnInner), 0.0),
+                new GradientStop(orbOnHighlight, 0.0),
+                new GradientStop(Color.Parse(p.OrbOnInner), 0.48),
                 new GradientStop(Color.Parse(p.OrbOnOuter), 1.0),
+            ]
+        };
+
+        d["V2FluxOrbGlowBrush"] = new RadialGradientBrush
+        {
+            Center = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+            GradientOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+            RadiusX = new RelativeScalar(0.5, RelativeUnit.Relative),
+            RadiusY = new RelativeScalar(0.5, RelativeUnit.Relative),
+            GradientStops =
+            [
+                new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x38 : (byte)0x48, accentColor.R, accentColor.G, accentColor.B), 0.0),
+                new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x14 : (byte)0x1C, accentColor.R, accentColor.G, accentColor.B), 0.55),
+                new GradientStop(Colors.Transparent, 1.0),
+            ]
+        };
+
+        d["V2FluxOrbOnGlowBrush"] = new RadialGradientBrush
+        {
+            Center = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+            GradientOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+            RadiusX = new RelativeScalar(0.5, RelativeUnit.Relative),
+            RadiusY = new RelativeScalar(0.5, RelativeUnit.Relative),
+            GradientStops =
+            [
+                new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x48 : (byte)0x64, successColor.R, successColor.G, successColor.B), 0.0),
+                new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x1C : (byte)0x28, successColor.R, successColor.G, successColor.B), 0.55),
+                new GradientStop(Colors.Transparent, 1.0),
             ]
         };
 

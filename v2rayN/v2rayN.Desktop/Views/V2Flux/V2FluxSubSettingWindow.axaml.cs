@@ -12,6 +12,7 @@ public partial class V2FluxSubSettingWindow : WindowBase<SubSettingViewModel>
     public V2FluxSubSettingWindow()
     {
         InitializeComponent();
+        v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         menuClose.Click += MenuClose_Click;
         Loaded += Window_Loaded;

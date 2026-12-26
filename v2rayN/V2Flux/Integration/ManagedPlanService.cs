@@ -109,7 +109,7 @@ internal sealed class ManagedPlanService(PlanStore planStore)
                 return Failure("v2Flux source configuration was not found.");
             }
 
-            var item = XrayPayloadParser.Parse(File.ReadAllText(sourcePath)).FirstOrDefault()
+            var item = XrayPayloadParser.Parse(ServiceLib.V2Flux.Security.V2FluxSecretFiles.ReadAllText(sourcePath)).FirstOrDefault()
                 ?? throw new InvalidOperationException("Xray payload has no configurations.");
             var key = Convert.FromBase64String(state.Plan.ProtectKeyBase64);
             var adapted = XrayConfigAdapter.Adapt(item.Source, new AdapterOptions(

@@ -143,6 +143,8 @@ public partial class V2FluxTrayPopupWindow : Window
                 Hide();
             }
         };
+
+        Loc.Watch(this, RefreshState);
     }
 
     public void ForceClose()
@@ -262,23 +264,59 @@ public partial class V2FluxTrayPopupWindow : Window
         }
     }
 
+    public static PixelPoint ComputePopupPosition(PixelRect bounds, PixelRect workingArea, int popupWidth, int popupHeight, int margin)
+    {
+        var bottomInset = Math.Max(0, bounds.Bottom - workingArea.Bottom);
+        var topInset = Math.Max(0, workingArea.Y - bounds.Y);
+        var leftInset = Math.Max(0, workingArea.X - bounds.X);
+        var rightInset = Math.Max(0, bounds.Right - workingArea.Right);
+
+        var maxInset = Math.Max(Math.Max(bottomInset, topInset), Math.Max(leftInset, rightInset));
+
+        int rawX;
+        int rawY;
+        if (maxInset > 0 && topInset == maxInset)
+        {
+            rawX = workingArea.Right - popupWidth - margin;
+            rawY = workingArea.Y + margin;
+        }
+        else if (maxInset > 0 && leftInset == maxInset)
+        {
+            rawX = workingArea.X + margin;
+            rawY = workingArea.Bottom - popupHeight - margin;
+        }
+        else
+        {
+            // Bottom or right (or auto-hidden) taskbar anchors bottom-right.
+            rawX = workingArea.Right - popupWidth - margin;
+            rawY = workingArea.Bottom - popupHeight - margin;
+        }
+
+        var minX = workingArea.X + margin;
+        var maxX = Math.Max(minX, workingArea.Right - popupWidth - margin);
+        var minY = workingArea.Y + margin;
+        var maxY = Math.Max(minY, workingArea.Bottom - popupHeight - margin);
+
+        return new PixelPoint(Math.Clamp(rawX, minX, maxX), Math.Clamp(rawY, minY, maxY));
+    }
+
     private void PositionNearTray()
     {
-        var screen = Screens.Primary ?? Screens.All.FirstOrDefault();
+        var mainWindow = (_app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        var screen = (mainWindow is not null ? Screens.ScreenFromWindow(mainWindow) : null)
+            ?? Screens.Primary
+            ?? Screens.All.FirstOrDefault();
         if (screen is null)
         {
             return;
         }
 
-        var area = screen.WorkingArea;
         var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
         var w = (int)Math.Ceiling((Bounds.Width > 0 ? Bounds.Width : Width) * scaling);
         var h = (int)Math.Ceiling((Bounds.Height > 0 ? Bounds.Height : 460) * scaling);
         var margin = (int)Math.Ceiling(10 * scaling);
 
-        var x = Math.Max(area.X + margin, area.Right - w - margin);
-        var y = Math.Max(area.Y + margin, area.Bottom - h - margin);
-        Position = new PixelPoint(x, y);
+        Position = ComputePopupPosition(screen.Bounds, screen.WorkingArea, w, h, margin);
     }
 
     private void TogTrayTun_IsCheckedChanged(object? sender, RoutedEventArgs e)

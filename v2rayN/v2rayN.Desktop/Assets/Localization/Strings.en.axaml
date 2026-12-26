@@ -61,6 +61,7 @@
     <sys:String x:Key="V2F_S057">+ Add subscription</sys:String>
     <sys:String x:Key="V2F_S058">No active profile</sys:String>
     <sys:String x:Key="V2F_S059">Test</sys:String>
+    <sys:String x:Key="V2F_CheckPing">Check ping</sys:String>
     <sys:String x:Key="V2F_S060">LEAK PROTECTION</sys:String>
     <sys:String x:Key="V2F_S061">Off. Currently, if the VPN fails, traffic will go through your regular network.</sys:String>
     <sys:String x:Key="V2F_S062">Disarm Kill Switch now</sys:String>
@@ -343,6 +344,13 @@
     <sys:String x:Key="V2F_S339">Application log (guiLogs)</sys:String>
     <sys:String x:Key="V2F_S340">Write UI events to disk.</sys:String>
     <sys:String x:Key="V2F_S341">DEFAULT USER-AGENT</sys:String>
+    <sys:String x:Key="V2F_TlsFingerprint">DEFAULT TLS FINGERPRINT</sys:String>
+    <sys:String x:Key="V2F_SniffingTypes">Sniffing types</sys:String>
+    <sys:String x:Key="V2F_SniffingTypesHint">Protocols used for domain sniffing (DestOverride).</sys:String>
+    <sys:String x:Key="V2F_RootCertProvider">Root certificate provider</sys:String>
+    <sys:String x:Key="V2F_RootCertProviderHint">Root CA bundle source for TLS connections.</sys:String>
+    <sys:String x:Key="V2F_FontFamily">INTERFACE FONT</sys:String>
+    <sys:String x:Key="V2F_FontAuto">Default (system)</sys:String>
     <sys:String x:Key="V2F_S342">FRAGMENT &amp; MUX</sys:String>
     <sys:String x:Key="V2F_S343">Fragment (DPI bypass)</sys:String>
     <sys:String x:Key="V2F_S344">auto</sys:String>
@@ -424,6 +432,10 @@
     <sys:String x:Key="V2F_S420">Check via proxy</sys:String>
     <sys:String x:Key="V2F_S421">Check updates for this component</sys:String>
     <sys:String x:Key="V2F_S422">Pre-release versions include RC and beta builds. &quot;Check&quot; does not install updates.</sys:String>
+    <sys:String x:Key="V2F_UpdateFromArchive">From archive (.zip)…</sys:String>
+    <sys:String x:Key="V2F_UpdateFromArchiveTip">Install a v2Flux test build from a local ZIP archive (same flow as GitHub update)</sys:String>
+    <sys:String x:Key="V2F_PickArchiveTitle">Select v2Flux update ZIP archive</sys:String>
+    <sys:String x:Key="V2F_ConfirmLocalUpdate">Install v2Flux update from archive '{0}'? The app will stop the core, apply the archive, and restart.</sys:String>
     <sys:String x:Key="V2F_RuleInvalid">Fix these errors before saving ({0}). {1}</sys:String>
     <sys:String x:Key="V2F_RuleWriteFailed">Could not save the rules. Try again.</sys:String>
     <sys:String x:Key="V2F_RuleApplyFailed">Saved {0} rules, but could not apply them ({1}).</sys:String>
@@ -576,6 +588,12 @@
     <sys:String x:Key="V2F_ManageProfile">MANAGE PROFILE · {0}</sys:String>
     <sys:String x:Key="V2F_CurrentResult">Current result: {0}</sys:String>
     <sys:String x:Key="V2F_CurrentSpeed">Current speed: {0}</sys:String>
+    <sys:String x:Key="V2F_SpeedCardVal">↓ {0} MB/s</sys:String>
+    <sys:String x:Key="V2F_SpeedCardTip">Download speed from speedtest (MB/s)</sys:String>
+    <sys:String x:Key="V2F_UdpOkChip">UDP ✓</sys:String>
+    <sys:String x:Key="V2F_UdpFailChip">UDP ✕</sys:String>
+    <sys:String x:Key="V2F_UdpOkTip">UDP works ({0} ms)</sys:String>
+    <sys:String x:Key="V2F_UdpFailTip">UDP failed (timeout or blocked)</sys:String>
     <sys:String x:Key="V2F_LastTest">Last test: {0}</sys:String>
     <sys:String x:Key="V2F_Untitled">Untitled</sys:String>
     <sys:String x:Key="V2F_Custom">Custom</sys:String>
