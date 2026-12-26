@@ -6,9 +6,18 @@ internal readonly record struct GuardSwitch(bool On, string Text)
 {
     internal static GuardSwitch Read(IV2FluxGuardHost host)
     {
-        if (host.IsHardKillSwitchArmed) return new(true, V2FluxText.KillSwitchArmed);
-        if (host.GuardCleanupPending) return new(true, V2FluxText.KillSwitchCleanupPending);
-        if (!host.KillSwitchEnabled) return new(false, V2FluxText.KillSwitchOff);
+        if (host.IsHardKillSwitchArmed)
+        {
+            return new(true, V2FluxText.KillSwitchArmed);
+        }
+        if (host.GuardCleanupPending)
+        {
+            return new(true, V2FluxText.KillSwitchCleanupPending);
+        }
+        if (!host.KillSwitchEnabled)
+        {
+            return new(false, V2FluxText.KillSwitchOff);
+        }
         return new(true, V2FluxText.KillSwitchOn);
     }
 }

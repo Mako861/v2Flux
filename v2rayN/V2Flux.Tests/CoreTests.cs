@@ -422,13 +422,19 @@ public class CoreTests
         "proxy", "vless", "hash");
 
     [Test]
-    public async Task GlobalModeOmitsSubscriptionRulesAndUsesXrayFallback()
+    public async Task GlobalModeKeepsSubscriptionDirectRulesAndUsesXrayFallback()
     {
-        var rules = JsonNode.Parse("""[{"type":"field","domain":["domain:direct.example"],"outboundTag":"direct"}]""")!.AsArray();
+        var rules = JsonNode.Parse("""
+            [
+              {"type":"field","domain":["domain:direct.example"],"outboundTag":"direct"},
+              {"type":"field","domain":["domain:proxied.example"],"outboundTag":"proxy"}
+            ]
+            """)!.AsArray();
         var converted = XrayRuleConverter.Convert(rules, "proxy", MihomoConfigGenerator.ProxyName);
         var yaml = MihomoConfigGenerator.Generate(new(AdaptedPlan(), converted,
             [new("DOMAIN", "user.example", "DIRECT")], MihomoMode.Global));
-        await Assert.That(yaml).DoesNotContain("direct.example");
+        await Assert.That(yaml).Contains("DOMAIN-SUFFIX,direct.example,DIRECT");
+        await Assert.That(yaml).DoesNotContain("proxied.example");
         await Assert.That(yaml).DoesNotContain("user.example");
         await Assert.That(yaml).Contains($"MATCH,{MihomoConfigGenerator.ProxyName}");
     }
@@ -931,6 +937,81 @@ public class CoreTests
         foreach (var line in new[] { "DOMAIN,example\n.test,DIRECT", "# comment\u2028next line", "MATCH,DIRECT" })
             await Assert.That(() => MihomoConfigGenerator.Generate(new(Plan(), new ConvertedRules([line], new ConversionReport())))).Throws<ArgumentException>();
         await Assert.That(() => MihomoConfigGenerator.Generate(new(Plan(), ConvertRules("[]"), [new("DOMAIN", "test", "DIRECT", ["no-resolve\t"])]))).Throws<ArgumentException>();
+    }
+
+    [Test]
+    public async Task GlobalModeKeepsSubscriptionDirectRulesBeforeUserGlobalRulesAndMatchProxy()
+    {
+        var converted = new ConvertedRules(
+        [
+            "# comment line",
+            XrayRuleConverter.UserRulesInsertion,
+            "DOMAIN-SUFFIX,ru,DIRECT",
+            "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
+            "DOMAIN-SUFFIX,blocked.test,→ Xray",
+            "DOMAIN-SUFFIX,ads.test,REJECT",
+            "DOMAIN-SUFFIX,other.test,PROXY"
+        ], new ConversionReport());
+        var globalRules = new List<UserRule> { new("DOMAIN", "my-global.test", "DIRECT") };
+        var yaml = MihomoConfigGenerator.Generate(new(Plan(), converted, Mode: MihomoMode.Global, GlobalUserRules: globalRules));
+
+        var sysEnd = yaml.IndexOf("#endregion v2Flux system rules", StringComparison.Ordinal);
+        var subDirectStart = yaml.IndexOf("#region subscription direct rules", StringComparison.Ordinal);
+        var subDirectEnd = yaml.IndexOf("#endregion subscription direct rules", StringComparison.Ordinal);
+        var globalStart = yaml.IndexOf("#region v2Flux global rules", StringComparison.Ordinal);
+        var matchIdx = yaml.IndexOf($"- 'MATCH,{MihomoConfigGenerator.ProxyName}'", StringComparison.Ordinal);
+
+        await Assert.That(sysEnd).IsGreaterThan(-1);
+        await Assert.That(subDirectStart).IsGreaterThan(sysEnd);
+        await Assert.That(subDirectEnd).IsGreaterThan(subDirectStart);
+        await Assert.That(globalStart).IsGreaterThan(subDirectEnd);
+        await Assert.That(matchIdx).IsGreaterThan(globalStart);
+
+        var subDirectSection = yaml[subDirectStart..subDirectEnd];
+        await Assert.That(subDirectSection).Contains("DOMAIN-SUFFIX,ru,DIRECT");
+        await Assert.That(subDirectSection).Contains("IP-CIDR,10.0.0.0/8,DIRECT,no-resolve");
+        await Assert.That(subDirectSection).Contains("DOMAIN-SUFFIX,ads.test,REJECT");
+        await Assert.That(subDirectSection).DoesNotContain("blocked.test");
+        await Assert.That(subDirectSection).DoesNotContain("other.test");
+        await Assert.That(yaml).Contains("DOMAIN,my-global.test,DIRECT");
+    }
+
+    [Test]
+    public async Task GlobalModeIncludesSubscriptionRejectByDefaultAndRespectsDisabledFlag()
+    {
+        await Assert.That(new V2FluxItem().GlobalIncludeSubscriptionReject).IsTrue();
+
+        var converted = new ConvertedRules(
+        [
+            "DOMAIN-SUFFIX,ru,DIRECT",
+            "DOMAIN-SUFFIX,ads.test,REJECT",
+            "IP-CIDR,192.0.2.0/24,REJECT-DROP,no-resolve",
+            "DOMAIN-SUFFIX,blocked.test,→ Xray",
+            "DOMAIN-SUFFIX,other.test,PROXY"
+        ], new ConversionReport());
+        var globalRules = new List<UserRule> { new("DOMAIN", "my-global.test", "DIRECT") };
+
+        var yamlOff = MihomoConfigGenerator.Generate(new(Plan(), converted, Mode: MihomoMode.Global,
+            GlobalUserRules: globalRules, IncludeSubscriptionRejectInGlobal: false));
+        await Assert.That(yamlOff).Contains("DOMAIN-SUFFIX,ru,DIRECT");
+        await Assert.That(yamlOff).DoesNotContain("ads.test");
+        await Assert.That(yamlOff).DoesNotContain("192.0.2.0/24");
+        await Assert.That(yamlOff).DoesNotContain("blocked.test");
+        await Assert.That(yamlOff).DoesNotContain("other.test");
+
+        var yamlDefaultOn = MihomoConfigGenerator.Generate(new(Plan(), converted, Mode: MihomoMode.Global,
+            GlobalUserRules: globalRules));
+        var subStart = yamlDefaultOn.IndexOf("#region subscription direct rules", StringComparison.Ordinal);
+        var subEnd = yamlDefaultOn.IndexOf("#endregion subscription direct rules", StringComparison.Ordinal);
+        var globalStart = yamlDefaultOn.IndexOf("#region v2Flux global rules", StringComparison.Ordinal);
+        await Assert.That(subStart).IsGreaterThan(-1);
+        await Assert.That(globalStart).IsGreaterThan(subEnd);
+        var section = yamlDefaultOn[subStart..subEnd];
+        await Assert.That(section).Contains("DOMAIN-SUFFIX,ru,DIRECT");
+        await Assert.That(section).Contains("DOMAIN-SUFFIX,ads.test,REJECT");
+        await Assert.That(section).Contains("IP-CIDR,192.0.2.0/24,REJECT-DROP,no-resolve");
+        await Assert.That(section).DoesNotContain("blocked.test");
+        await Assert.That(section).DoesNotContain("other.test");
     }
 
     private static AdapterOptions Options(string hash) => new(2080, "bridge-user", "bridge-pass", 2081, Enumerable.Range(1, 16).Select(x => (byte)x).ToArray(), hash);

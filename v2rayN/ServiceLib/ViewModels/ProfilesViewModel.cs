@@ -604,10 +604,15 @@ public partial class ProfilesViewModel : MyReactiveObject
 
     public async Task SetDefaultServer(string? indexId)
     {
-        if (indexId.IsNullOrEmpty()) return;
+        if (indexId.IsNullOrEmpty())
+        {
+            return;
+        }
         var snapshot = ConnectionService.Instance.GetSnapshot();
         if (snapshot.Stage == ConnectionStage.Ready && indexId == snapshot.RunningProfileId)
+        {
             return;
+        }
 
         var activation = Interlocked.Increment(ref _activationRevision);
         var status = StatusBarViewModel.Instance;
@@ -619,18 +624,30 @@ public partial class ProfilesViewModel : MyReactiveObject
             return;
         }
 
-        if (activation != Interlocked.Read(ref _activationRevision)) return;
+        if (activation != Interlocked.Read(ref _activationRevision))
+        {
+            return;
+        }
         if (_config.IndexId != indexId)
         {
-            if (await ConfigTextHandler.SetDefaultServerIndex(indexId) != 0) return;
+            if (await ConfigTextHandler.SetDefaultServerIndex(indexId) != 0)
+            {
+                return;
+            }
             await RefreshServers();
         }
-        if (activation != Interlocked.Read(ref _activationRevision) || _config.IndexId != indexId) return;
+        if (activation != Interlocked.Read(ref _activationRevision) || _config.IndexId != indexId)
+        {
+            return;
+        }
 
         if (ManagedProfilePolicy.IsManagedProfile(item))
         {
             var latest = status.TunIntentRevision;
-            if (latest != tunRevision && !status.EnableTun) return;
+            if (latest != tunRevision && !status.EnableTun)
+            {
+                return;
+            }
             // With a stable ON intent no TUN transition is needed: dispatch the
             // profile reload directly through the normal reload channel.
             if (!status.CanReloadExistingTunnel(latest))
@@ -658,6 +675,17 @@ public partial class ProfilesViewModel : MyReactiveObject
         var url = FmtHandler.GetShareUri(item);
         if (url.IsNullOrEmpty())
         {
+            string? fallbackSubUrl = null;
+            if (!item.Subid.IsNullOrEmpty())
+            {
+                var subs = await ConfigDbQuery.SubItems();
+                fallbackSubUrl = subs?.FirstOrDefault(s => s.Id == item.Subid)?.Url;
+            }
+            url = V2FluxShareHelper.TryBuildShareUri(item, fallbackSubUrl);
+        }
+        if (url.IsNullOrEmpty())
+        {
+            NoticeManager.Instance.SendMessageAndEnqueue("Не удалось сформировать QR-код для этого профиля (нет ссылки или параметров прокси).");
             return;
         }
 

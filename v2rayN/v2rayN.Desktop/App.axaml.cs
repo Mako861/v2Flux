@@ -27,6 +27,7 @@ public partial class App : Application
             if (!Design.IsDesignMode)
             {
                 AppManager.Instance.InitComponents();
+                V2FluxLocalization.Apply(ConfigTextHandler.Config.UiItem.CurrentLanguage);
                 V2FluxTheme.Apply(ConfigTextHandler.Config.UiItem.CurrentTheme);
                 V2FluxHost.Current = new V2FluxHostImpl(ui: new DesktopV2FluxUiHost());
                 _ = V2FluxHost.Guard.RecoverEgressGuardAsync();

@@ -83,7 +83,7 @@
                         Margin="{StaticResource Margin4}"
                         VerticalAlignment="Center"
                         IsVisible="{Binding IsShowSubscription}"
-                        Text="Тип подписки" />
+                        Text="{DynamicResource V2F_SubscriptionType}" />
                     <ComboBox
                         x:Name="cmbSubscriptionMode"
                         Grid.Row="3"

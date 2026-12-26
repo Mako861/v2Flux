@@ -2,7 +2,7 @@
     x:Class="v2rayN.Desktop.Views.V2FluxConfigEditorChoiceWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Редактор конфигураций"
+    Title="{DynamicResource V2F_ConfigEditor}"
     Width="520"
     Background="{DynamicResource V2FluxBgBrush}"
     CanResize="False"
@@ -11,55 +11,55 @@
     <StackPanel Margin="20" Spacing="14">
         <!-- Header -->
         <StackPanel Spacing="3">
-            <TextBlock Classes="v2f-kicker" Text="КОНФИГУРАЦИИ" />
+            <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_ConfigsTitle}" />
             <TextBlock
                 FontSize="19"
                 FontWeight="SemiBold"
                 Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                Text="Конфигурации v2Flux" />
+                Text="{DynamicResource V2F_Configs}" />
             <TextBlock
                 FontSize="12.5"
                 Foreground="{DynamicResource V2FluxMutedBrush}"
-                Text="Правила v2Flux – общий набор для всех профилей. Предпросмотр показывает Mihomo-конфиг с перенесёнными правилами из Xray routing."
+                Text="{DynamicResource V2F_ConfigHint}"
                 TextWrapping="Wrap" />
         </StackPanel>
 
         <!-- Edit Card -->
         <Border Classes="v2f-card" Padding="14">
             <StackPanel Spacing="8">
-                <TextBlock Classes="v2f-kicker" Text="РЕДАКТИРОВАТЬ" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_Edit}" />
                 <Button
                     x:Name="btnStandard"
                     Classes="v2f-action-tile"
-                    Content="Стандартные конфигурации v2RayN (Xray / Sing-box)" />
+                    Content="{DynamicResource V2F_StandardConfigs}" />
                 <Button
                     x:Name="btnUserRules"
                     Classes="v2f-action-tile"
-                    Content="Правила v2Flux (Rules)" />
+                    Content="{DynamicResource V2F_FluxRules}" />
                 <Button
                     x:Name="btnGlobalRules"
                     Classes="v2f-action-tile"
-                    Content="Правила перед Global" />
+                    Content="{DynamicResource V2F_S119}" />
             </StackPanel>
         </Border>
 
         <!-- Loaded Now Card -->
         <Border Classes="v2f-card" Padding="14">
             <StackPanel Spacing="8">
-                <TextBlock Classes="v2f-kicker" Text="ПОКАЗАТЬ ЗАГРУЖЕННОЕ СЕЙЧАС" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_ShowLoaded}" />
                 <TextBlock
                     FontSize="12"
                     Foreground="{DynamicResource V2FluxDimBrush}"
-                    Text="Конфигурации, с которыми реально работают ядра Mihomo и Xray (с учётом последнего hot-reload). Секреты скрыты; для остановленного VPN недоступно."
+                    Text="{DynamicResource V2F_ActiveConfigHint}"
                     TextWrapping="Wrap" />
                 <Button
                     x:Name="btnLoadedMihomo"
                     Classes="v2f-action-tile"
-                    Content="Загруженный конфиг Mihomo (YAML)" />
+                    Content="{DynamicResource V2F_S394}" />
                 <Button
                     x:Name="btnLoadedXray"
                     Classes="v2f-action-tile"
-                    Content="Загруженный конфиг Xray (JSON)" />
+                    Content="{DynamicResource V2F_S395}" />
             </StackPanel>
         </Border>
 
@@ -68,7 +68,7 @@
             MinWidth="110"
             HorizontalAlignment="Right"
             Classes="v2f-btn-ghost"
-            Content="Отмена"
+            Content="{DynamicResource V2F_S044}"
             IsCancel="True" />
     </StackPanel>
 </Window>

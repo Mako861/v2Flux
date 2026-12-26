@@ -29,10 +29,16 @@ internal static class TunActivation
             config.TunModeItem.EnableTun = previous;
             return TunActivationResult.SaveFailed;
         }
-        if (!intent.Current.Desired) return TunActivationResult.Superseded;
+        if (!intent.Current.Desired)
+        {
+            return TunActivationResult.Superseded;
+        }
 
         var result = await requestPrivileges();
-        if (result == TunActivationResult.Restarting) return result;
+        if (result == TunActivationResult.Restarting)
+        {
+            return result;
+        }
         if (result == TunActivationResult.Denied)
         {
             config.TunModeItem.EnableTun = previous;

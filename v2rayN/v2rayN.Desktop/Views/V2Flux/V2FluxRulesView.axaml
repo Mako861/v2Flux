@@ -35,16 +35,16 @@
             <TextBlock
                 x:Name="txtRulesKicker"
                 Classes="v2f-kicker"
-                Text="V2FLUX · МАРШРУТИЗАЦИЯ MIHOMO" />
+                Text="{DynamicResource V2F_S108}" />
             <TextBlock
                 FontSize="23"
                 FontWeight="SemiBold"
                 Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                Text="Редактор правил" />
+                Text="{DynamicResource V2F_S109}" />
             <TextBlock
                 FontSize="13.5"
                 Foreground="{DynamicResource V2FluxMutedBrush}"
-                Text="Добавляйте сайты, программы и папки в два клика. Правила применяются поверх правил подписки." />
+                Text="{DynamicResource V2F_S110}" />
         </StackPanel>
 
         <!-- Engine Switcher Bar -->
@@ -53,7 +53,7 @@
                 <Border Grid.Column="0" Classes="v2f-seg">
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <Button x:Name="btnEngineV2Flux" Classes="v2f-nav-tab active" Padding="12,5" Content="v2Flux (Mihomo)" />
-                        <Button x:Name="btnEngineV2RayN" Classes="v2f-nav-tab" Padding="12,5" Content="v2RayN (классические)" />
+                        <Button x:Name="btnEngineV2RayN" Classes="v2f-nav-tab" Padding="12,5" Content="{DynamicResource V2F_S111}" />
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="2" Classes="v2f-pill" VerticalAlignment="Center">
@@ -62,7 +62,7 @@
                         FontSize="12"
                         FontWeight="SemiBold"
                         Foreground="{DynamicResource V2FluxAccentBrush}"
-                        Text="Активен профиль: v2Flux" />
+                        Text="{DynamicResource V2F_S112}" />
                 </Border>
             </Grid>
         </Border>
@@ -76,16 +76,16 @@
             <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <StackPanel Grid.Column="0" Spacing="3">
-                        <TextBlock Classes="v2f-kicker" Text="КЛАССИЧЕСКИЙ РЕЖИМ V2RAYN" />
+                        <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S113}" />
                         <TextBlock
                             FontSize="16"
                             FontWeight="SemiBold"
                             Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                            Text="Маршрутизация активного профиля v2RayN" />
+                            Text="{DynamicResource V2F_S114}" />
                         <TextBlock
                             FontSize="13"
                             Foreground="{DynamicResource V2FluxMutedBrush}"
-                            Text="Текущий профиль использует наборы правил v2RayN. Переключите набор ниже или откройте редактор правил."
+                            Text="{DynamicResource V2F_S115}"
                             TextWrapping="Wrap" />
                     </StackPanel>
                     <Button
@@ -93,7 +93,7 @@
                         Grid.Column="1"
                         VerticalAlignment="Top"
                         Classes="v2f-btn-ghost"
-                        Content="Показать правила v2Flux" />
+                        Content="{DynamicResource V2F_S116}" />
                 </Grid>
 
                 <WrapPanel ItemSpacing="10" LineSpacing="8" Orientation="Horizontal">
@@ -108,7 +108,7 @@
                         Height="36"
                         Padding="14,0"
                         Classes="v2f-btn-accent"
-                        Content="Открыть редактор маршрутизации v2RayN" />
+                        Content="{DynamicResource V2F_S117}" />
                 </WrapPanel>
             </StackPanel>
         </Border>
@@ -127,11 +127,11 @@
                         <Button
                             x:Name="btnSetRules"
                             Classes="v2f-seg active"
-                            Content="Правила (Rules)" />
+                            Content="{DynamicResource V2F_S118}" />
                         <Button
                             x:Name="btnSetGlobal"
                             Classes="v2f-seg"
-                            Content="Правила перед Global" />
+                            Content="{DynamicResource V2F_S119}" />
                     </StackPanel>
 
                     <WrapPanel
@@ -147,9 +147,9 @@
                             Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
                             BorderBrush="{DynamicResource V2FluxBorderBrush}"
                             BorderThickness="1"
-                            Content="Предпросмотр правок"
+                            Content="{DynamicResource V2F_S120}"
                             Foreground="{DynamicResource V2FluxTextBrush}"
-                            ToolTip.Tip="Сгенерировать Mihomo-конфиг с учётом ещё не сохранённых правок." />
+                            ToolTip.Tip="{DynamicResource V2F_S121}" />
                         <Button
                             x:Name="btnLoadedMihomo"
                             Padding="10,6"
@@ -157,7 +157,7 @@
                             Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
                             BorderBrush="{DynamicResource V2FluxBorderBrush}"
                             BorderThickness="1"
-                            Content="Mihomo – загружено"
+                            Content="{DynamicResource V2F_S122}"
                             Foreground="{DynamicResource V2FluxTextBrush}" />
                         <Button
                             x:Name="btnLoadedXray"
@@ -166,7 +166,7 @@
                             Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
                             BorderBrush="{DynamicResource V2FluxBorderBrush}"
                             BorderThickness="1"
-                            Content="Xray – загружено"
+                            Content="{DynamicResource V2F_S123}"
                             Foreground="{DynamicResource V2FluxTextBrush}" />
                     </WrapPanel>
                 </Grid>
@@ -181,7 +181,7 @@
                         x:Name="btnAdd"
                         Classes="v2f-btn-accent"
                         Padding="12,6"
-                        Content="+ Правило" />
+                        Content="{DynamicResource V2F_S124}" />
                     <Button
                         x:Name="btnPickApp"
                         Padding="12,6"
@@ -190,7 +190,7 @@
                         BorderBrush="{DynamicResource V2FluxBorderBrush}"
                         BorderThickness="1"
                         Foreground="{DynamicResource V2FluxTextBrush}"
-                        Content="Программа (.exe)" />
+                        Content="{DynamicResource V2F_S125}" />
                     <Button
                         x:Name="btnPickFolder"
                         Padding="12,6"
@@ -199,7 +199,7 @@
                         BorderBrush="{DynamicResource V2FluxBorderBrush}"
                         BorderThickness="1"
                         Foreground="{DynamicResource V2FluxTextBrush}"
-                        Content="Папка" />
+                        Content="{DynamicResource V2F_S126}" />
                     <Button
                         x:Name="btnDuplicate"
                         Padding="12,6"
@@ -208,7 +208,7 @@
                         BorderBrush="{DynamicResource V2FluxBorderBrush}"
                         BorderThickness="1"
                         Foreground="{DynamicResource V2FluxTextBrush}"
-                        Content="Дублировать" />
+                        Content="{DynamicResource V2F_S127}" />
                     <Button
                         x:Name="btnToggleRaw"
                         Padding="12,6"
@@ -217,7 +217,7 @@
                         BorderBrush="{DynamicResource V2FluxBorderBrush}"
                         BorderThickness="1"
                         Foreground="{DynamicResource V2FluxTextBrush}"
-                        Content="Raw-редактор" />
+                        Content="{DynamicResource V2F_S128}" />
                     <Button
                         x:Name="btnImportRules"
                         Padding="12,6"
@@ -226,7 +226,7 @@
                         BorderBrush="{DynamicResource V2FluxBorderBrush}"
                         BorderThickness="1"
                         Foreground="{DynamicResource V2FluxTextBrush}"
-                        Content="Импорт…" />
+                        Content="{DynamicResource V2F_S129}" />
                     <Button
                         x:Name="btnExportRules"
                         Padding="12,6"
@@ -235,7 +235,7 @@
                         BorderBrush="{DynamicResource V2FluxBorderBrush}"
                         BorderThickness="1"
                         Foreground="{DynamicResource V2FluxTextBrush}"
-                        Content="Экспорт…" />
+                        Content="{DynamicResource V2F_S130}" />
                 </WrapPanel>
 
                 <!-- Inline Undo strip -->
@@ -259,7 +259,7 @@
                             Padding="10,4"
                             Classes="v2f-btn-accent"
                             FontSize="12.5"
-                            Content="Отменить" />
+                            Content="{DynamicResource V2F_S131}" />
                     </Grid>
                 </Border>
 
@@ -270,7 +270,7 @@
                         Grid.Column="0"
                         Height="34"
                         VerticalContentAlignment="Center"
-                        PlaceholderText="Поиск по типу, значению, политике, флагу или ошибке" />
+                        PlaceholderText="{DynamicResource V2F_S132}" />
                     <StackPanel
                         Grid.Column="1"
                         VerticalAlignment="Center"
@@ -305,7 +305,7 @@
                         HeadersVisibility="Column"
                         SelectionMode="Single">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Width="52" Header="Вкл">
+                            <DataGridTemplateColumn Width="52" Header="{DynamicResource V2F_S133}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <CheckBox
@@ -315,7 +315,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="195" Header="Тип">
+                            <DataGridTemplateColumn Width="195" Header="{DynamicResource V2F_S134}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox
@@ -326,7 +326,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="*" Header="Значение">
+                            <DataGridTemplateColumn Width="*" Header="{DynamicResource V2F_S135}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBox
@@ -336,7 +336,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="125" Header="Политика">
+                            <DataGridTemplateColumn Width="125" Header="{DynamicResource V2F_S096}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox
@@ -347,7 +347,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="110" Header="Флаги">
+                            <DataGridTemplateColumn Width="110" Header="{DynamicResource V2F_S136}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBox
@@ -357,7 +357,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="210" Header="Проверка">
+                            <DataGridTemplateColumn Width="210" Header="{DynamicResource V2F_S137}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock
@@ -369,7 +369,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="106" Header="Действия">
+                            <DataGridTemplateColumn Width="106" Header="{DynamicResource V2F_S138}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel
@@ -380,17 +380,17 @@
                                                 Padding="6,2"
                                                 Click="MoveUpRow_Click"
                                                 Content="↑"
-                                                ToolTip.Tip="Выше" />
+                                                ToolTip.Tip="{DynamicResource V2F_S139}" />
                                             <Button
                                                 Padding="6,2"
                                                 Click="MoveDownRow_Click"
                                                 Content="↓"
-                                                ToolTip.Tip="Ниже" />
+                                                ToolTip.Tip="{DynamicResource V2F_S140}" />
                                             <Button
                                                 Padding="6,2"
                                                 Click="DeleteRow_Click"
                                                 Content="×"
-                                                ToolTip.Tip="Удалить" />
+                                                ToolTip.Tip="{DynamicResource V2F_S141}" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -405,13 +405,13 @@
                                     x:Name="btnApplyRaw"
                                     Padding="12,6"
                                     Classes="v2f-btn-accent"
-                                    Content="Применить к таблице" />
+                                    Content="{DynamicResource V2F_S142}" />
                                 <Button
                                     x:Name="btnFormatRaw"
                                     Padding="12,6"
                                     CornerRadius="9"
-                                    Content="Форматировать"
-                                    ToolTip.Tip="Привести строки к каноническому виду TYPE,VALUE,POLICY[,no-resolve]" />
+                                    Content="{DynamicResource V2F_S143}"
+                                    ToolTip.Tip="{DynamicResource V2F_S144}" />
                             </StackPanel>
                             <StackPanel
                                 Grid.Column="2"
@@ -465,12 +465,12 @@
                                             FontSize="16"
                                             FontWeight="SemiBold"
                                             Foreground="{DynamicResource V2FluxMutedBrush}"
-                                            Text="Правил пока нет" />
+                                            Text="{DynamicResource V2F_S145}" />
                                         <TextBlock
                                             Foreground="{DynamicResource V2FluxDimBrush}"
                                             TextAlignment="Center"
                                             TextWrapping="Wrap"
-                                            Text="Введите строку TYPE,VALUE,POLICY[,no-resolve] или добавьте правило кнопками выше." />
+                                            Text="{DynamicResource V2F_S146}" />
                                     </StackPanel>
                                 </Grid>
 
@@ -518,13 +518,13 @@
                             x:Name="btnReset"
                             Padding="14,8"
                             CornerRadius="9"
-                            Content="Сбросить несохранённые" />
+                            Content="{DynamicResource V2F_S147}" />
                         <Button
                             x:Name="btnSave"
                             Padding="16,8"
                             Classes="v2f-btn-accent"
                             FontWeight="SemiBold"
-                            Content="Сохранить и применить" />
+                            Content="{DynamicResource V2F_S148}" />
                     </StackPanel>
                 </Grid>
             </Grid>

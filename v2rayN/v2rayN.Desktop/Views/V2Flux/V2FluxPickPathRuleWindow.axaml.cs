@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -28,28 +29,12 @@ public partial class V2FluxPickPathRuleWindow : Window
         cmbMatchType.ItemsSource = new[] { PickedPathRuleBuilder.MatchByName, PickedPathRuleBuilder.MatchByPath };
         cmbMatchType.SelectedIndex = 0;
 
-        if (_folderMode)
+        RefreshLabels();
+        Loc.Watch(this, () =>
         {
-            Title = "Добавить правило для папки";
-            txtKicker.Text = "ВЫБОР ПАПКИ";
-            txtTitle.Text = "Добавить правило для папки";
-            txtSubtitle.Text = "Правило применится ко всем процессам, запущенным из выбранной папки и её подпапок.";
-            txtPathLabel.Text = "Путь к папке";
-            txtPath.PlaceholderText = @"C:\Games\Steam";
-            cmbMatchType.IsVisible = false;
-            badgeFolderType.IsVisible = true;
-        }
-        else
-        {
-            Title = "Добавить правило для программы";
-            txtKicker.Text = "ВЫБОР ПРОГРАММЫ";
-            txtTitle.Text = "Добавить правило для программы";
-            txtSubtitle.Text = "Выберите исполняемый файл приложения через системный диалог или вставьте путь вручную.";
-            txtPathLabel.Text = "Путь к программе";
-            txtPath.PlaceholderText = @"C:\Program Files\App\app.exe";
-            cmbMatchType.IsVisible = true;
-            badgeFolderType.IsVisible = false;
-        }
+            RefreshLabels();
+            UpdatePreview();
+        });
 
         txtPath.TextChanged += (_, _) => UpdatePreview();
         cmbPolicy.SelectionChanged += (_, _) => UpdatePreview();
@@ -59,6 +44,32 @@ public partial class V2FluxPickPathRuleWindow : Window
         btnConfirm.Click += BtnConfirm_Click;
 
         UpdatePreview();
+    }
+
+    private void RefreshLabels()
+    {
+        if (_folderMode)
+        {
+            Title = Loc.Get("V2F_AddFolderRule");
+            txtKicker.Text = Loc.Get("V2F_ChooseFolder");
+            txtTitle.Text = Loc.Get("V2F_AddFolderRule");
+            txtSubtitle.Text = Loc.Get("V2F_FolderHint");
+            txtPathLabel.Text = Loc.Get("V2F_FolderPath");
+            txtPath.PlaceholderText = @"C:\Games\Steam";
+            cmbMatchType.IsVisible = false;
+            badgeFolderType.IsVisible = true;
+        }
+        else
+        {
+            Title = Loc.Get("V2F_S092");
+            txtKicker.Text = Loc.Get("V2F_S091");
+            txtTitle.Text = Loc.Get("V2F_S092");
+            txtSubtitle.Text = Loc.Get("V2F_ProgramHint");
+            txtPathLabel.Text = Loc.Get("V2F_S094");
+            txtPath.PlaceholderText = @"C:\Program Files\App\app.exe";
+            cmbMatchType.IsVisible = true;
+            badgeFolderType.IsVisible = false;
+        }
     }
 
     private async void BtnBrowse_Click(object? sender, RoutedEventArgs e)
@@ -73,7 +84,7 @@ public partial class V2FluxPickPathRuleWindow : Window
         {
             var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = "Выберите папку с программами",
+                Title = Loc.Get("V2F_PickFolder"),
                 AllowMultiple = false,
             });
             if (folders.Count > 0)
@@ -87,14 +98,14 @@ public partial class V2FluxPickPathRuleWindow : Window
         var fileTypes = OperatingSystem.IsWindows()
             ? new List<FilePickerFileType>
             {
-                new("Программы (*.exe)") { Patterns = ["*.exe"] },
+                new(Loc.Get("V2F_Programs")) { Patterns = ["*.exe"] },
                 FilePickerFileTypes.All,
             }
             : new List<FilePickerFileType> { FilePickerFileTypes.All };
 
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Выберите программу",
+            Title = Loc.Get("V2F_PickProgram"),
             AllowMultiple = false,
             FileTypeFilter = fileTypes,
         });
@@ -111,7 +122,7 @@ public partial class V2FluxPickPathRuleWindow : Window
         if (string.IsNullOrEmpty(rawPath))
         {
             _currentRule = null;
-            txtPreview.Text = "Укажите путь, чтобы увидеть итоговую строку правила.";
+            txtPreview.Text = Loc.Get("V2F_S099");
             txtValidation.IsVisible = false;
             txtValidation.Text = string.Empty;
             btnConfirm.IsEnabled = false;

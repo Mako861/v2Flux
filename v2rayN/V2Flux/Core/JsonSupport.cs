@@ -37,12 +37,21 @@ internal static class JsonSupport
     public static bool TryGetUniquePropertyIgnoreCase(JsonObject? obj, string name, out JsonNode? value)
     {
         value = null;
-        if (obj is null) return true;
+        if (obj is null)
+        {
+            return true;
+        }
         var found = false;
         foreach (var pair in obj)
         {
-            if (!pair.Key.Equals(name, StringComparison.OrdinalIgnoreCase)) continue;
-            if (found) return false;
+            if (!pair.Key.Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            if (found)
+            {
+                return false;
+            }
             value = pair.Value;
             found = true;
         }

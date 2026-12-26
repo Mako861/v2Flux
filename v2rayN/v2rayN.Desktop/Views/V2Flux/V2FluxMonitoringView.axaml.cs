@@ -9,6 +9,8 @@ public partial class V2FluxMonitoringView : UserControl
     private Control? _logsView;
     private Control? _connectionsView;
     private Control? _proxiesView;
+    private ClashConnectionsViewModel? _connectionsVm;
+    private NotifyCollectionChangedEventHandler? _connChangedHandler;
 
     public event Action? ExportDiagLogRequested;
 
@@ -24,15 +26,23 @@ public partial class V2FluxMonitoringView : UserControl
 
     public void AttachViews(Control logsView, Control connectionsView, Control proxiesView, ClashConnectionsViewModel? connectionsVm)
     {
+        if (_connectionsVm is not null && _connChangedHandler is not null)
+        {
+            _connectionsVm.ConnectionItems.CollectionChanged -= _connChangedHandler;
+            _connChangedHandler = null;
+        }
+
         _logsView = logsView;
         _connectionsView = connectionsView;
         _proxiesView = proxiesView;
+        _connectionsVm = connectionsVm;
 
-        if (connectionsVm is not null)
+        if (_connectionsVm is not null)
         {
-            void UpdateCount() => txtConnCount.Text = connectionsVm.ConnectionItems.Count.ToString();
+            void UpdateCount() => txtConnCount.Text = _connectionsVm.ConnectionItems.Count.ToString();
             UpdateCount();
-            connectionsVm.ConnectionItems.CollectionChanged += (_, _) => Dispatcher.UIThread.Post(UpdateCount);
+            _connChangedHandler = (_, _) => Dispatcher.UIThread.Post(UpdateCount);
+            _connectionsVm.ConnectionItems.CollectionChanged += _connChangedHandler;
         }
 
         SelectTab(0);

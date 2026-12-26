@@ -41,7 +41,7 @@
                         x:Name="txtTrayStatus"
                         FontSize="12"
                         Foreground="{DynamicResource V2FluxMutedBrush}"
-                        Text="○ VPN выключен"
+                        Text="{DynamicResource V2F_S379}"
                         TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <Button
@@ -51,7 +51,7 @@
                     Width="28"
                     Height="28"
                     Content="✕"
-                    ToolTip.Tip="Закрыть" />
+                    ToolTip.Tip="{DynamicResource V2F_S104}" />
             </Grid>
 
             <Border Height="1" Background="{DynamicResource V2FluxBorderBrush}" />
@@ -80,7 +80,7 @@
                     VerticalAlignment="Center"
                     FontSize="13"
                     Foreground="{DynamicResource V2FluxMutedBrush}"
-                    Text="Режим работы" />
+                    Text="{DynamicResource V2F_S380}" />
                 <Border Grid.Column="1" Classes="v2f-seg">
                     <StackPanel Orientation="Horizontal" Spacing="2">
                         <Button
@@ -103,13 +103,13 @@
 
             <!-- Subscription & Configuration Dropdowns -->
             <StackPanel Spacing="8">
-                <TextBlock Classes="v2f-kicker" Text="ПОДПИСКА И КОНФИГУРАЦИЯ" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S381}" />
 
                 <StackPanel Spacing="4">
                     <TextBlock
                         FontSize="11.5"
                         Foreground="{DynamicResource V2FluxDimBrush}"
-                        Text="Подписка" />
+                        Text="{DynamicResource V2F_S382}" />
                     <ComboBox
                         x:Name="cmbTraySub"
                         Height="34"
@@ -121,7 +121,7 @@
                     <TextBlock
                         FontSize="11.5"
                         Foreground="{DynamicResource V2FluxDimBrush}"
-                        Text="Конфигурация" />
+                        Text="{DynamicResource V2F_S383}" />
                     <ComboBox
                         x:Name="cmbTrayServer"
                         Height="34"
@@ -140,26 +140,26 @@
                 HorizontalContentAlignment="Center"
                 FontWeight="SemiBold"
                 IsVisible="False"
-                Content="Снять Kill Switch сейчас" />
+                Content="{DynamicResource V2F_S062}" />
 
             <!-- Actions -->
             <StackPanel Spacing="2">
                 <Button
                     x:Name="btnTrayKs"
                     Classes="v2f-tray-item"
-                    Content="Kill Switch: выключен" />
+                    Content="{DynamicResource V2F_S384}" />
                 <Button
                     x:Name="btnTrayImport"
                     Classes="v2f-tray-item"
-                    Content="Импорт из буфера обмена" />
+                    Content="{DynamicResource V2F_S385}" />
                 <Button
                     x:Name="btnTrayUpdate"
                     Classes="v2f-tray-item"
-                    Content="Обновить все подписки" />
+                    Content="{DynamicResource V2F_S386}" />
                 <Button
                     x:Name="btnTrayDiag"
                     Classes="v2f-tray-item"
-                    Content="Собрать диагностический лог" />
+                    Content="{DynamicResource V2F_S387}" />
             </StackPanel>
 
             <Border Height="1" Background="{DynamicResource V2FluxBorderBrush}" />
@@ -169,11 +169,11 @@
                     x:Name="btnTrayOpen"
                     Classes="v2f-tray-item"
                     FontWeight="SemiBold"
-                    Content="Открыть v2Flux" />
+                    Content="{DynamicResource V2F_S388}" />
                 <Button
                     x:Name="btnTrayExit"
                     Classes="v2f-tray-item-danger"
-                    Content="Выход" />
+                    Content="{DynamicResource V2F_S389}" />
             </StackPanel>
         </StackPanel>
     </Border>

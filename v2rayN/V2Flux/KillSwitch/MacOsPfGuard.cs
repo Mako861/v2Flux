@@ -37,7 +37,10 @@ public sealed class MacOsPfGuard : IEgressGuard
         {
             try { File.Delete(path); } catch { }
         }
-        if (!result.Ok) return result;
+        if (!result.Ok)
+        {
+            return result;
+        }
 
         // A loaded anchor that the main ruleset never evaluates is inert.
         // Verify both that our rules are present and that the stock main
@@ -65,7 +68,10 @@ public sealed class MacOsPfGuard : IEgressGuard
     public async Task<EgressGuardResult> DisarmAsync()
     {
         var result = await RunPfAsync($"-a {Anchor} -F rules");
-        if (!result.Ok) return result;
+        if (!result.Ok)
+        {
+            return result;
+        }
         GuardMarker.Delete();
         _armed = false;
         return result;

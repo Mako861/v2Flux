@@ -18,11 +18,6 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         public void Dispose() => timer.Stop();
     }
 
-    private sealed class ActionDisposable(Action onDispose) : IDisposable
-    {
-        public void Dispose() => onDispose();
-    }
-
     private static Config _config = null!;
     private readonly WindowNotificationManager? _manager;
     private CheckUpdateView? _checkUpdateView;
@@ -41,6 +36,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
     private V2FluxHelpView? _helpView;
 
     private int _activeNavIndex;
+    private bool _promptingLeaveSettings;
 
     public MainWindow()
     {
@@ -92,13 +88,13 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
 
             System.Collections.Specialized.NotifyCollectionChangedEventHandler onTrayCollectionChanged =
                 (_, _) => (Application.Current as App)?.RequestTrayMenuRefresh();
-            ViewModel.ProfilesViewModel.SubItems.CollectionChanged += onTrayCollectionChanged;
-            ViewModel.ProfilesViewModel.ProfileItems.CollectionChanged += onTrayCollectionChanged;
+            var trayProfiles = ViewModel.ProfilesViewModel;
+            trayProfiles.SubItems.CollectionChanged += onTrayCollectionChanged;
+            trayProfiles.ProfileItems.CollectionChanged += onTrayCollectionChanged;
             new ActionDisposable(() =>
             {
-                if (ViewModel is null) return;
-                ViewModel.ProfilesViewModel.SubItems.CollectionChanged -= onTrayCollectionChanged;
-                ViewModel.ProfilesViewModel.ProfileItems.CollectionChanged -= onTrayCollectionChanged;
+                trayProfiles.SubItems.CollectionChanged -= onTrayCollectionChanged;
+                trayProfiles.ProfileItems.CollectionChanged -= onTrayCollectionChanged;
             }).DisposeWith(disposables);
 
             // MainWindowViewModel interactions
@@ -209,252 +205,6 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         }
     }
 
-    private void InitThemeMenu()
-    {
-        var items = new (Button Item, string Key, string BaseLabel)[]
-        {
-            (miThemeOrbitDark, nameof(ETheme.V2Flux), "◐ Flux Orbit (базовая)"),
-            (miThemeOrbitLight, nameof(ETheme.V2FluxLight), "☀ Flux Orbit Светлая"),
-            (miThemeGrayDark, nameof(ETheme.SimpleGrayDark), "▪ Simple Gray (Тёмная)"),
-            (miThemeGrayLight, nameof(ETheme.SimpleGrayLight), "▫ Simple Gray (Светлая)"),
-            (miThemeMidnight, nameof(ETheme.Midnight), "● Midnight (Синяя)"),
-            (miThemeGraphite, nameof(ETheme.Graphite), "◆ Graphite (Графит)"),
-        };
-
-        void UpdateMarks()
-        {
-            var current = ThemeMigration.Normalize(_config.UiItem.CurrentTheme) ?? nameof(ETheme.V2Flux);
-            foreach (var (item, key, baseLabel) in items)
-            {
-                var isActive = string.Equals(current, key, StringComparison.Ordinal);
-                item.Content = isActive ? $"✓ {baseLabel}" : baseLabel;
-                item.Classes.Set("active", isActive);
-            }
-        }
-
-        foreach (var (item, key, _) in items)
-        {
-            item.Click += async (_, _) =>
-            {
-                _config.UiItem.CurrentTheme = key;
-                V2FluxTheme.Apply(key);
-                UpdateMarks();
-                btnThemeMenu.Flyout?.Hide();
-                await ConfigTextHandler.SaveConfig();
-            };
-        }
-
-        var fontItems = new (Button Item, int Size)[]
-        {
-            (miFontSmaller, 13),
-            (miFontDefault, 0),
-            (miFontLarger, 16),
-        };
-
-        void ApplyFontSize(int size)
-        {
-            FontSize = size > 0 ? size : 14.5;
-            foreach (var (item, itemSize) in fontItems)
-            {
-                item.Classes.Set("active", itemSize == size);
-            }
-        }
-
-        foreach (var (item, size) in fontItems)
-        {
-            item.Click += async (_, _) =>
-            {
-                _config.UiItem.CurrentFontSize = size;
-                ApplyFontSize(size);
-                await ConfigTextHandler.SaveConfig();
-            };
-        }
-
-        UpdateMarks();
-        ApplyFontSize(_config.UiItem.CurrentFontSize);
-    }
-
-    private void InitWindowChrome()
-    {
-        btnWinMinimize.Click += (_, _) => WindowState = WindowState.Minimized;
-        btnWinMaximize.Click += (_, _) =>
-            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-        btnWinClose.Click += (_, _) => Close();
-
-        titleBarHost.PointerPressed += (_, e) =>
-        {
-            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            if (e.Source is Control src)
-            {
-                var cur = src as Visual;
-                while (cur is not null && !ReferenceEquals(cur, titleBarHost))
-                {
-                    if (cur is Button or TextBox or ComboBox or MenuItem) return;
-                    cur = cur.GetVisualParent();
-                }
-            }
-            if (e.ClickCount == 2)
-            {
-                WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-            }
-            else
-            {
-                BeginMoveDrag(e);
-            }
-        };
-
-        PropertyChanged += (_, e) =>
-        {
-            if (e.Property == WindowStateProperty)
-            {
-                var isMax = WindowState == WindowState.Maximized;
-                btnWinMaximize.Content = isMax ? "❐" : "☐";
-                btnWinMaximize.SetValue(ToolTip.TipProperty, isMax ? "Восстановить" : "Развернуть");
-                windowChromeBorder.BorderThickness = isMax ? new Thickness(0) : new Thickness(1);
-                windowChromeBorder.Padding = isMax ? OffScreenMargin : new Thickness(0);
-            }
-        };
-    }
-
-    private void InitV2FluxMenu()
-    {
-        miV2FluxDisarmKs.Click += async (_, _) =>
-        {
-            try
-            {
-                var result = await V2FluxHost.Guard.DisarmHardKillSwitchAsync();
-                NoticeManager.Instance.Enqueue(result.Success
-                    ? "Kill Switch снят или не был активен."
-                    : $"Не удалось снять Kill Switch: {result.Msg}");
-            }
-            catch (Exception ex)
-            {
-                NoticeManager.Instance.Enqueue($"Не удалось снять Kill Switch: {ex.Message}");
-            }
-            finally
-            {
-                StatusBarViewModel.Instance.RefreshKillSwitchStatus();
-                StatusBarViewModel.Instance.RefreshHealth();
-            }
-        };
-        miV2FluxDiagLog.Click += MenuV2FluxDiagnosticLog_Click;
-        miV2FluxShowMihomo.Click += async (_, _) => await V2FluxConfigDialogs.ShowLoadedMihomoAsync(this);
-        miV2FluxShowXray.Click += async (_, _) => await V2FluxConfigDialogs.ShowLoadedXrayAsync(this);
-        miV2FluxConfigEditor.Click += MenuFullConfigTemplate_Click;
-        miV2FluxExit.Click += async (_, _) =>
-        {
-            if (V2FluxHost.Guard.IsHardKillSwitchArmed)
-            {
-                NoticeManager.Instance.SendMessageEx("Kill Switch снимается. После закрытия v2Flux трафик пойдёт через сеть пользователя.");
-                await V2FluxHost.Guard.OnAppClosingAsync();
-            }
-            await AppManager.Instance.AppExitAsync(false);
-            AppManager.Instance.Shutdown(true);
-        };
-    }
-
-    private void EnsureChildViews()
-    {
-        if (ViewModel is null)
-        {
-            return;
-        }
-
-        _msgView ??= new V2FluxMsgView { DataContext = ViewModel.MsgViewModel };
-        _clashProxiesView ??= new V2FluxClashProxiesView { DataContext = ViewModel.ClashProxiesViewModel };
-        _clashConnectionsView ??= new ClashConnectionsView { DataContext = ViewModel.ClashConnectionsViewModel };
-        _checkUpdateView ??= new CheckUpdateView { ViewModel = ViewModel.CheckUpdateViewModel };
-
-        if (_monitoringView is null)
-        {
-            _monitoringView = new V2FluxMonitoringView();
-            _monitoringView.AttachViews(_msgView, _clashConnectionsView, _clashProxiesView, ViewModel.ClashConnectionsViewModel);
-            _monitoringView.ExportDiagLogRequested += () => MenuV2FluxDiagnosticLog_Click(null, new RoutedEventArgs());
-        }
-
-        if (_homeView is null)
-        {
-            _homeView = new V2FluxHomeView { DataContext = ViewModel };
-            _homeView.NavigateToRulesRequested += () => SelectNavTab(1);
-            _homeView.NavigateToMonitorRequested += subTab =>
-            {
-                SelectNavTab(2);
-                _monitoringView?.SelectTab(subTab);
-            };
-            _homeView.NavigateToSettingsSubsRequested += () =>
-            {
-                SelectNavTab(3);
-                _settingsView?.SelectCategory(0);
-            };
-            _homeView.OpenSubscriptionWorkflowRequested += () => MenuSubscriptionWorkflow_Click(null, new RoutedEventArgs());
-        }
-
-        if (_helpView is null)
-        {
-            _helpView = new V2FluxHelpView();
-            _helpView.NavigateHomeRequested += () => SelectNavTab(0);
-            _helpView.NavigateRulesRequested += () => SelectNavTab(1);
-            _helpView.NavigateSettingsRequested += cat =>
-            {
-                SelectNavTab(3);
-                _settingsView?.SelectCategory(cat);
-            };
-            _helpView.NavigateUpdatesRequested += () => SelectNavTab(5);
-            _helpView.ExportDiagLogRequested += () => MenuV2FluxDiagnosticLog_Click(null, new RoutedEventArgs());
-            _helpView.RunVpnDiagnosticsRequested += () => MenuV2FluxVpnDiagnostics_Click(null, new RoutedEventArgs());
-        }
-    }
-
-    private void SelectNavTab(int index)
-    {
-        _activeNavIndex = index;
-
-        btnNavHome.Classes.Set("active", index == 0);
-        btnNavRules.Classes.Set("active", index == 1);
-        btnNavMonitoring.Classes.Set("active", index == 2);
-        btnNavSettings.Classes.Set("active", index == 3);
-        btnNavHelp.Classes.Set("active", index == 4);
-        btnNavUpdates.Classes.Set("active", index == 5);
-
-        EnsureChildViews();
-
-        switch (index)
-        {
-            case 1:
-                mainSectionHost.Content = _rulesView ??= new V2FluxRulesView { DataContext = ViewModel };
-                break;
-            case 2:
-                mainSectionHost.Content = _monitoringView;
-                break;
-            case 3:
-                mainSectionHost.Content = _settingsView ??= CreateSettingsView();
-                break;
-            case 4:
-                mainSectionHost.Content = _helpView;
-                break;
-            case 5:
-                AppEvents.HasUpdateNotified.Publish(false);
-                mainSectionHost.Content = _checkUpdateView;
-                break;
-            default:
-                mainSectionHost.Content = _homeView;
-                break;
-        }
-    }
-
-    private V2FluxSettingsView CreateSettingsView()
-    {
-        var view = new V2FluxSettingsView { DataContext = ViewModel };
-        view.OpenBackupAndRestoreRequested += () => MenuBackupAndRestore_Click(null, new RoutedEventArgs());
-        view.OpenSubscriptionWorkflowRequested += () => MenuSubscriptionWorkflow_Click(null, new RoutedEventArgs());
-        view.OpenUwpLoopbackRequested += () => MenuSettingsSetUWP_Click(null, new RoutedEventArgs());
-        view.OpenFullConfigTemplateRequested += () => MenuFullConfigTemplate_Click(null, new RoutedEventArgs());
-        view.NavigateUpdatesRequested += () => SelectNavTab(5);
-        view.RunVpnDiagnosticsRequested += () => MenuV2FluxVpnDiagnostics_Click(null, new RoutedEventArgs());
-        view.TrafficVisibilityChanged += () => _homeView?.ReloadTrafficVisibility();
-        return view;
-    }
-
     #region Event
 
     private void OnProgramStarted(object? state, bool timeout)
@@ -486,7 +236,10 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
 
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
-        if (_blCloseByUser) return;
+        if (_blCloseByUser)
+        {
+            return;
+        }
 
         try
         {
@@ -680,17 +433,4 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
 
     private void MenuV2FluxDiagnosticLog_Click(object? sender, RoutedEventArgs e)
         => _ = StatusBarViewModel.Instance.ExportDiagnosticLogCmd.Execute().Subscribe(_ => { });
-
-    private async void MenuV2FluxVpnDiagnostics_Click(object? sender, RoutedEventArgs e)
-    {
-        try
-        {
-            await VpnDiagnosticsRunner.RunAsync();
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog($"VpnDiagnostics: {ex.GetType().Name}");
-            NoticeManager.Instance.SendMessageEx("Ошибка запуска диагностики VPN.");
-        }
-    }
 }

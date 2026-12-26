@@ -75,29 +75,46 @@ public sealed class ConnectionService(
         bool Current() => generation == Generation && ReferenceEquals(config, _getConfig())
             && config.IndexId == profileId && config.TunModeItem.EnableTun == desired;
 
-        if (!Current()) return new(ConnectionOutcome.Superseded);
+        if (!Current())
+        {
+            return new(ConnectionOutcome.Superseded);
+        }
         // GetDefaultServer also selects a fallback if the selected profile was deleted.
         var profile = await ConfigTextHandler.GetDefaultServer();
         if (profile is not null) profileId = profile.IndexId;
-        if (!Current()) return new(ConnectionOutcome.Superseded);
+        if (!Current())
+        {
+            return new(ConnectionOutcome.Superseded);
+        }
         if (profile is null)
         {
             if (desired) manager.ReportPreparationFailure(generation, "missing-profile");
             return new(ConnectionOutcome.MissingProfile);
         }
         if (TunStartupPolicy.ShouldBlockReload(desired, ManagedProfilePolicy.IsManagedProfile(profile), startup))
+        {
             return new(ConnectionOutcome.TunDisabled);
+        }
         if (startup)
         {
             var privileges = await requestPrivileges();
-            if (!Current()) return new(ConnectionOutcome.Superseded);
+            if (!Current())
+            {
+                return new(ConnectionOutcome.Superseded);
+            }
             if (privileges == TunActivationResult.Denied)
             {
                 manager.ReportPreparationFailure(generation, "privileges-denied");
                 return new(ConnectionOutcome.PrivilegesDenied);
             }
-            if (privileges == TunActivationResult.Restarting) return new(ConnectionOutcome.Restarting);
-            if (privileges != TunActivationResult.Ready) return new(ConnectionOutcome.Superseded);
+            if (privileges == TunActivationResult.Restarting)
+            {
+                return new(ConnectionOutcome.Restarting);
+            }
+            if (privileges != TunActivationResult.Ready)
+            {
+                return new(ConnectionOutcome.Superseded);
+            }
         }
         return await StartAsync(config, profile, generation, desired, notify);
     }
@@ -118,7 +135,10 @@ public sealed class ConnectionService(
                 var allResult = await CoreConfigContextBuilder.BuildAll(config, profileItem);
                 candidate = allResult.PreSocksResult?.Context.Node;
                 if (previousCandidate is not null) _getHost().DiscardCandidate(previousCandidate);
-                if (!IsCurrentRequest() || manager.LoadGeneration != generation) return new(ConnectionOutcome.Superseded);
+                if (!IsCurrentRequest() || manager.LoadGeneration != generation)
+                {
+                    return new(ConnectionOutcome.Superseded);
+                }
                 notify(allResult.CombinedValidatorResult);
                 if (!allResult.Success)
                 {
@@ -130,7 +150,10 @@ public sealed class ConnectionService(
                 var initialGeneration = generation;
                 coreStarted = await Task.Run(async () =>
                 {
-                    if (!IsCurrentRequest()) return false;
+                    if (!IsCurrentRequest())
+                    {
+                        return false;
+                    }
                     var ok = await manager.LoadCore(allResult.MainResult.Context,
                         allResult.PreSocksResult?.Context, allowHotSwitch: true, showHotSwitchError: false,
                         expectedGeneration: initialGeneration, allowPortRetry: allowPortRetry, requestedProfileId: profileItem.IndexId);
@@ -144,7 +167,10 @@ public sealed class ConnectionService(
                             allResult.PreSocksResult?.Context, allowHotSwitch: false, showHotSwitchError: true,
                             expectedGeneration: fallbackExpected, requestedProfileId: profileItem.IndexId);
                         startedGeneration = manager.LastLoadGeneration;
-                        if (startedGeneration <= fallbackExpected) return false;
+                        if (startedGeneration <= fallbackExpected)
+                        {
+                            return false;
+                        }
                     }
                     if (!ok || !IsCurrentRequest() || startedGeneration <= initialGeneration
                         || manager.LoadGeneration != startedGeneration) return false;
@@ -158,7 +184,10 @@ public sealed class ConnectionService(
                 Logging.SaveLog("Reload: candidate bridge port became unavailable; preparing another candidate");
                 generation = startedGeneration;
             }
-            if (!IsCurrentRequest() || Generation != startedGeneration) return new(ConnectionOutcome.Superseded);
+            if (!IsCurrentRequest() || Generation != startedGeneration)
+            {
+                return new(ConnectionOutcome.Superseded);
+            }
             return coreStarted ? new(ConnectionOutcome.Started, profileItem.IndexId, startedGeneration)
                 : new(ConnectionOutcome.StartFailed);
         }
@@ -173,7 +202,10 @@ public sealed class ConnectionService(
         var config = _getConfig();
         config.V2FluxItem ??= new();
         var previous = config.V2FluxItem.RoutingMode;
-        if (string.Equals(previous, mode, StringComparison.OrdinalIgnoreCase)) return new(ConnectionOutcome.Unchanged);
+        if (string.Equals(previous, mode, StringComparison.OrdinalIgnoreCase))
+        {
+            return new(ConnectionOutcome.Unchanged);
+        }
         config.V2FluxItem.RoutingMode = mode;
         if (await _saveConfig() != 0)
         {
@@ -205,7 +237,10 @@ public sealed class ConnectionService(
             if (!restored) message += " Не удалось восстановить сохранённое состояние TUN.";
             return new(ConnectionOutcome.DisarmFailed, Message: message);
         }
-        if (await manager.StopAndConfirmAsync()) return new(ConnectionOutcome.Disconnected);
+        if (await manager.StopAndConfirmAsync())
+        {
+            return new(ConnectionOutcome.Disconnected);
+        }
         config.TunModeItem.EnableTun = previous;
         var saved = await _saveConfig() == 0;
         return new(ConnectionOutcome.StopFailed, Message: saved

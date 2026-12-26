@@ -251,7 +251,10 @@ public partial class StatusBarViewModel : MyReactiveObject
             var change = await V2FluxHost.Guard.SetKillSwitchAsync(target);
             RefreshKillSwitchStatus();
             RefreshHealth();
-            if (!change.Success) return; // GuardCoordinator already reported the failure.
+            if (!change.Success)
+            {
+                return; // GuardCoordinator already reported the failure.
+            }
             if (KillSwitchOn)
             {
                 NoticeManager.Instance.SendMessageEx("Kill Switch активен: при сбое ядер/TUN прямой выход блокируется. Снятие – переключателем на главном экране или в трее.");
@@ -426,7 +429,10 @@ public partial class StatusBarViewModel : MyReactiveObject
 
         bool IsProfileCurrent() => (expectedProfileId is null || item.IndexId == expectedProfileId)
             && connections.CanProbe(item, generation);
-        if (!IsProfileCurrent()) return null;
+        if (!IsProfileCurrent())
+        {
+            return null;
+        }
         var availability = connections.Availability;
         var revision = availability.Begin();
         bool IsLatestProbe() => availability.IsLatest(revision);
@@ -603,7 +609,10 @@ public partial class StatusBarViewModel : MyReactiveObject
             {
                 var mode = selected.Id == V2FluxRoutingGlobalId ? "global" : "rule";
                 var change = (await ConnectionService.Instance.ApplyRoutingAsync(mode)).Outcome;
-                if (change == ConnectionOutcome.Unchanged) return;
+                if (change == ConnectionOutcome.Unchanged)
+                {
+                    return;
+                }
                 if (change == ConnectionOutcome.SaveFailed)
                 {
                     if (ReferenceEquals(SelectedRouting, selected)) await RefreshRoutingsMenu();
@@ -678,7 +687,10 @@ public partial class StatusBarViewModel : MyReactiveObject
 
     private async Task<TunActivationResult> RequestPrivilegesAsync()
     {
-        if (TunActivation.HasPrivileges()) return TunActivationResult.Ready;
+        if (TunActivation.HasPrivileges())
+        {
+            return TunActivationResult.Ready;
+        }
         if (Utils.IsWindows())
         {
             NoticeManager.Instance.SendMessageEx("Для TUN нужны права администратора. Приложение запросит перезапуск с повышенными правами.");

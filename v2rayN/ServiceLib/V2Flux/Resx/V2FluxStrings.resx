@@ -84,4 +84,88 @@
   <data name="TunStartupPrivilegesDenied" xml:space="preserve">
     <value>TUN is enabled in settings, but privileges were not granted. Launch with elevated privileges or disable TUN.</value>
   </data>
+  <data name="RuleErrorDisabled" xml:space="preserve">
+    <value>disabled rule: {0}</value>
+  </data>
+  <data name="RuleErrorType" xml:space="preserve">
+    <value>unknown rule type: {0}</value>
+  </data>
+  <data name="RuleErrorEmpty" xml:space="preserve">
+    <value>empty value</value>
+  </data>
+  <data name="RuleErrorCharacters" xml:space="preserve">
+    <value>the value contains a comma or a control character</value>
+  </data>
+  <data name="RuleErrorLength" xml:space="preserve">
+    <value>the value is too long</value>
+  </data>
+  <data name="RuleErrorPolicy" xml:space="preserve">
+    <value>unknown policy: </value>
+  </data>
+  <data name="RuleErrorFlag" xml:space="preserve">
+    <value>only the no-resolve flag is supported</value>
+  </data>
+  <data name="RuleErrorNoResolve" xml:space="preserve">
+    <value>no-resolve is only supported for IP-CIDR, IP-CIDR6, GEOIP and IP-ASN</value>
+  </data>
+  <data name="RuleErrorNetwork" xml:space="preserve">
+    <value>NETWORK requires tcp or udp</value>
+  </data>
+  <data name="RuleErrorWildcard" xml:space="preserve">
+    <value>DOMAIN-WILDCARD cannot contain spaces</value>
+  </data>
+  <data name="RuleErrorKeyword" xml:space="preserve">
+    <value>invalid keyword</value>
+  </data>
+  <data name="RuleErrorGeo" xml:space="preserve">
+    <value>invalid geo category code</value>
+  </data>
+  <data name="RuleErrorAsn" xml:space="preserve">
+    <value>invalid ASN</value>
+  </data>
+  <data name="RuleErrorFields" xml:space="preserve">
+    <value>expected at least three fields: TYPE,VALUE,POLICY</value>
+  </data>
+  <data name="RuleErrorEmptyType" xml:space="preserve">
+    <value>missing type or value</value>
+  </data>
+  <data name="RuleErrorPath" xml:space="preserve">
+    <value>use PROCESS-PATH or PROCESS-PATH-WILDCARD for paths</value>
+  </data>
+  <data name="RuleErrorRegexSpaces" xml:space="preserve">
+    <value>Mihomo trims spaces at the edges and around commas. Remove the spaces or use \s</value>
+  </data>
+  <data name="RuleErrorRegexSyntax" xml:space="preserve">
+    <value>invalid regex syntax. Check parentheses, quantifiers and escape sequences</value>
+  </data>
+  <data name="RuleErrorCidr" xml:space="preserve">
+    <value>CIDR requires a prefix length, for example 10.0.0.0/8</value>
+  </data>
+  <data name="RuleErrorIPv4" xml:space="preserve">
+    <value>invalid IPv4 address</value>
+  </data>
+  <data name="RuleErrorIPv6" xml:space="preserve">
+    <value>invalid IPv6 address</value>
+  </data>
+  <data name="RuleErrorPrefix" xml:space="preserve">
+    <value>prefix length must be between 0 and {0}</value>
+  </data>
+  <data name="RuleErrorPortRange" xml:space="preserve">
+    <value>expected a port number or range</value>
+  </data>
+  <data name="RuleErrorPort" xml:space="preserve">
+    <value>invalid port</value>
+  </data>
+  <data name="RuleErrorRange" xml:space="preserve">
+    <value>the start of the range exceeds the end</value>
+  </data>
+  <data name="RuleErrorDomain" xml:space="preserve">
+    <value>domains cannot include a scheme, port or spaces</value>
+  </data>
+  <data name="RuleErrorDomainCharacters" xml:space="preserve">
+    <value>invalid characters in the domain</value>
+  </data>
+  <data name="RuleErrorProcess" xml:space="preserve">
+    <value>invalid characters in the process name</value>
+  </data>
 </root>

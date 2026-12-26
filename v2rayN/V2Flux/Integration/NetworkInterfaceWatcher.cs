@@ -51,7 +51,10 @@ internal sealed class NetworkInterfaceWatcher : IDisposable
     {
         lock (_gate)
         {
-            if (!_subscribed) return;
+            if (!_subscribed)
+            {
+                return;
+            }
             _debounceTimer?.Dispose();
             _debounceTimer = new Timer(OnDebounced, null, DebounceDelay, Timeout.InfiniteTimeSpan);
         }

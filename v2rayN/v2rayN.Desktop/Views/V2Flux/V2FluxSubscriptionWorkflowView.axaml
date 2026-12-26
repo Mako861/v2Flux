@@ -23,7 +23,7 @@
 
             <!-- Header -->
             <StackPanel Spacing="3">
-                <TextBlock Classes="v2f-kicker" Text="АВТОМАТИЗАЦИЯ" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S375}" />
                 <TextBlock
                     FontSize="18.5"
                     FontWeight="SemiBold"
@@ -32,13 +32,13 @@
                 <TextBlock
                     FontSize="12.5"
                     Foreground="{DynamicResource V2FluxMutedBrush}"
-                    Text="Выберите подписки и шаги, которые выполнятся последовательно после обновления."
+                    Text="{DynamicResource V2F_S376}"
                     TextWrapping="Wrap" />
             </StackPanel>
 
             <!-- Subscriptions List -->
             <StackPanel Spacing="6">
-                <TextBlock Classes="v2f-kicker" Text="ПОДПИСКИ" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S038}" />
                 <Border
                     Padding="10"
                     Background="{DynamicResource V2FluxPanel2Brush}"
@@ -86,7 +86,7 @@
 
             <!-- Options -->
             <StackPanel x:Name="subscriptionOptions" Spacing="8">
-                <TextBlock Classes="v2f-kicker" Text="ДЕЙСТВИЯ" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S377}" />
 
                 <Border
                     Padding="12,9"

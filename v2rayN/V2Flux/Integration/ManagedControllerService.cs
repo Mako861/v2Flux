@@ -17,8 +17,14 @@ internal sealed class ManagedControllerService(PlanStore planStore)
     private static MihomoMode ResolveRunningMode(Config app, PlanState state)
     {
         var configured = app.V2FluxItem?.RoutingMode?.ToLowerInvariant();
-        if (configured == "global") return MihomoMode.Global;
-        if (configured is "rule" or "rules") return MihomoMode.Rule;
+        if (configured == "global")
+        {
+            return MihomoMode.Global;
+        }
+        if (configured is "rule" or "rules")
+        {
+            return MihomoMode.Rule;
+        }
         return Enum.TryParse<MihomoMode>(state.Mode, ignoreCase: true, out var running) ? running : MihomoMode.Rule;
     }
 
@@ -29,10 +35,16 @@ internal sealed class ManagedControllerService(PlanStore planStore)
     /// </summary>
     public bool IsRunningTunCompatible(CoreConfigContext? preContext)
     {
-        if (preContext is null) return false;
+        if (preContext is null)
+        {
+            return false;
+        }
         lock (planStore.SyncRoot)
         {
-            if (!planStore.TryGetRunning(out var state)) return false;
+            if (!planStore.TryGetRunning(out var state))
+            {
+                return false;
+            }
             var tun = ManagedConfigInputs.BuildTunSettings(preContext.AppConfig?.TunModeItem ?? Config.TunModeItem, preContext.AppConfig?.V2FluxItem ?? Config.V2FluxItem);
             return string.Equals(ManagedConfigInputs.TunFingerprint(tun), state.TunFingerprint, StringComparison.Ordinal);
         }
@@ -42,7 +54,10 @@ internal sealed class ManagedControllerService(PlanStore planStore)
     {
         var state = preNode != null ? planStore.Prepared(preNode)
             : planStore.TryGetRunning(out var running) ? running : null;
-        if (state?.RuleCheck is not { } check || string.IsNullOrEmpty(state.ControllerSecret)) return false;
+        if (state?.RuleCheck is not { } check || string.IsNullOrEmpty(state.ControllerSecret))
+        {
+            return false;
+        }
         try
         {
             return await check.VerifyAsync(state.ControllerPort, state.ControllerSecret, token);
@@ -83,6 +98,7 @@ internal sealed class ManagedControllerService(PlanStore planStore)
             var mode = ResolveRunningMode(app, state);
             var userRules = UserRuleTextParser.Parse(app.V2FluxItem?.UserRulesText, MihomoConfigGenerator.ProxyName);
             var globalRules = UserRuleTextParser.Parse(app.V2FluxItem?.GlobalRulesText, MihomoConfigGenerator.ProxyName);
+            var includeRejectInGlobal = app.V2FluxItem?.GlobalIncludeSubscriptionReject != false;
             var xrayProcessPath = ManagedConfigInputs.ResolveXrayProcessPath();
             try
             {
@@ -96,10 +112,11 @@ internal sealed class ManagedControllerService(PlanStore planStore)
                     state.ControllerPort,
                     xrayProcessPath,
                     state.ControllerSecret,
-                    GlobalUserRules: globalRules);
+                    GlobalUserRules: globalRules,
+                    IncludeSubscriptionRejectInGlobal: includeRejectInGlobal);
                 yaml = MihomoConfigGenerator.Generate(input, out var count);
                 check = MihomoRuleCheck.Create(input, count);
-                semanticHash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules);
+                semanticHash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules, includeRejectInGlobal);
                 appliedMode = mode;
             }
             catch (Exception ex)

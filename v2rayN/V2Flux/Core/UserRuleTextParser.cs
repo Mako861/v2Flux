@@ -79,13 +79,24 @@ internal static class RuleValueUtil
     /// </summary>
     public static bool HasRegexWhitespaceHazard(string body)
     {
-        if (body.Length == 0) return false;
-        if (char.IsWhiteSpace(body[0]) || char.IsWhiteSpace(body[^1])) return true;
+        if (body.Length == 0)
+        {
+            return false;
+        }
+        if (char.IsWhiteSpace(body[0]) || char.IsWhiteSpace(body[^1]))
+        {
+            return true;
+        }
         for (var i = 0; i < body.Length; i++)
         {
-            if (body[i] != ',') continue;
+            if (body[i] != ',')
+            {
+                continue;
+            }
             if ((i > 0 && char.IsWhiteSpace(body[i - 1])) || (i + 1 < body.Length && char.IsWhiteSpace(body[i + 1])))
+            {
                 return true;
+            }
         }
         return false;
     }

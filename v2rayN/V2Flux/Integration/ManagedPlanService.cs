@@ -198,6 +198,7 @@ internal sealed class ManagedPlanService(PlanStore planStore)
             var mode = ResolveMode(preContext);
             var userRules = UserRuleTextParser.Parse(preContext.AppConfig.V2FluxItem?.UserRulesText, MihomoConfigGenerator.ProxyName);
             var globalRules = UserRuleTextParser.Parse(preContext.AppConfig.V2FluxItem?.GlobalRulesText, MihomoConfigGenerator.ProxyName);
+            var includeRejectInGlobal = preContext.AppConfig.V2FluxItem?.GlobalIncludeSubscriptionReject != false;
             // The current Mihomo may still own this port. Never bind it while
             // preparing a candidate; publish the credentials only on start.
             var controllerPort = planStore.TryGetRunning(out var running)
@@ -213,7 +214,8 @@ internal sealed class ManagedPlanService(PlanStore planStore)
                 controllerPort,
                 xrayProcessPath,
                 state.ControllerSecret,
-                GlobalUserRules: globalRules);
+                GlobalUserRules: globalRules,
+                IncludeSubscriptionRejectInGlobal: includeRejectInGlobal);
             var yaml = MihomoConfigGenerator.Generate(input, out var count);
             state.RuleCheck = MihomoRuleCheck.Create(input, count);
             var emittedRuleLines = state.Converted.Lines.Count(line => line.Length > 0 && !line.StartsWith('#'));
@@ -234,7 +236,7 @@ internal sealed class ManagedPlanService(PlanStore planStore)
             state.ControllerPort = controllerPort;
             state.TunFingerprint = ManagedConfigInputs.TunFingerprint(tun);
             state.Mode = mode.ToString();
-            state.ConfigSemanticHash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules);
+            state.ConfigSemanticHash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules, includeRejectInGlobal);
             planStore.MarkPrepared(state);
             return new RetResult(true, "v2Flux Mihomo configuration generated.", yaml);
         }
@@ -273,7 +275,9 @@ internal sealed class ManagedPlanService(PlanStore planStore)
         // In the application, StatePort2 was initialized before loading any cores.
         // Headless callers can use the configured port without probing or binding it.
         if (ConfigTextHandler.Config.Inbound is not null && ConfigTextHandler.Config.TunModeItem is not null)
+        {
             return AppManager.Instance.StatePort2;
+        }
 
         var localPort = config.Inbound?.FirstOrDefault(x => x.Protocol == nameof(EInboundProtocol.socks))?.LocalPort ?? 10808;
         return localPort + (int)EInboundProtocol.api2 + (config.TunModeItem?.EnableTun == true ? 1 : 0);
@@ -284,7 +288,9 @@ internal sealed class ManagedPlanService(PlanStore planStore)
         lock (planStore.SyncRoot)
         {
             if (!planStore.TryPromote(preNode.IndexId, preNode.Port, out var state))
+            {
                 throw new InvalidOperationException("The started Mihomo pre-core does not match the prepared plan.");
+            }
 
             state.LoadedAtUtc = DateTimeOffset.UtcNow;
             state.MihomoReloadedAtUtc = null;
@@ -314,7 +320,10 @@ internal sealed class ManagedPlanService(PlanStore planStore)
     {
         lock (planStore.SyncRoot)
         {
-            if (!planStore.TryGetRunning(out var state)) return;
+            if (!planStore.TryGetRunning(out var state))
+            {
+                return;
+            }
             // The old pair was just restored/reloaded; both configs are current
             // again and the old "hot-reloaded" marker must not linger.
             state.LoadedAtUtc = DateTimeOffset.UtcNow;

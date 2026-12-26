@@ -15,11 +15,22 @@ public static class MihomoConfigGenerator
     internal static string Generate(MihomoGenerationInput input, out int ruleCount)
     {
         var tun = input.Tun ?? new TunSettings();
-        if (tun.DnsMode is not ("fake-ip" or "redir-host")) throw new ArgumentException("Unsupported DNS enhanced mode.");
-        if (tun.TunDnsMode is not (null or "disabled" or "native" or "hijack")) throw new ArgumentException("Unsupported TUN DNS mode.");
-        if (Convert.FromBase64String(input.Plan.ProtectKeyBase64).Length != 16) throw new ArgumentException("AES-128 protect key must contain exactly 16 bytes.");
+        if (tun.DnsMode is not ("fake-ip" or "redir-host"))
+        {
+            throw new ArgumentException("Unsupported DNS enhanced mode.");
+        }
+        if (tun.TunDnsMode is not (null or "disabled" or "native" or "hijack"))
+        {
+            throw new ArgumentException("Unsupported TUN DNS mode.");
+        }
+        if (Convert.FromBase64String(input.Plan.ProtectKeyBase64).Length != 16)
+        {
+            throw new ArgumentException("AES-128 protect key must contain exactly 16 bytes.");
+        }
         if (input.ControllerPort is < 1 or > 65535 || input.ControllerPort == input.Plan.BridgePort || input.ControllerPort == input.Plan.ProtectPort)
+        {
             throw new ArgumentException("Invalid or conflicting controller port.");
+        }
         var builder = new StringBuilder();
         AppendGeneralSettings(builder, input, tun);
         AppendTun(builder, tun);
@@ -161,10 +172,22 @@ public static class MihomoConfigGenerator
         builder.AppendLine("  - 'GEOSITE,private,DIRECT'");
         builder.AppendLine("  - 'GEOIP,private,DIRECT,no-resolve'");
         builder.AppendLine("  #endregion v2Flux system rules");
-        builder.AppendLine("  #region subscription rules");
         var markerSeen = false;
-        if (input.Mode != MihomoMode.Global)
+        if (input.Mode == MihomoMode.Global)
         {
+            var directLines = input.ConvertedRules.Lines
+                .Where(line => IsSubscriptionGlobalAllowedRule(line, input.IncludeSubscriptionRejectInGlobal))
+                .ToList();
+            if (directLines.Count > 0)
+            {
+                builder.AppendLine("  #region subscription direct rules");
+                foreach (var line in directLines) AppendRuleLine(builder, line);
+                builder.AppendLine("  #endregion subscription direct rules");
+            }
+        }
+        else
+        {
+            builder.AppendLine("  #region subscription rules");
             foreach (var line in input.ConvertedRules.Lines)
             {
                 if (line == XrayRuleConverter.UserRulesInsertion)
@@ -174,8 +197,8 @@ public static class MihomoConfigGenerator
                 }
                 else AppendRuleLine(builder, line);
             }
+            builder.AppendLine("  #endregion subscription rules");
         }
-        builder.AppendLine("  #endregion subscription rules");
         var fallback = ProxyName;
         if (input.Mode == MihomoMode.Global)
         {
@@ -190,11 +213,39 @@ public static class MihomoConfigGenerator
         builder.AppendLine($"  - {Quote($"MATCH,{fallback}")}");
     }
 
+    private static bool IsSubscriptionGlobalAllowedRule(string line, bool includeReject)
+    {
+        var trimmed = line.Trim();
+        if (trimmed.Length == 0 || trimmed.StartsWith('#') || trimmed == XrayRuleConverter.UserRulesInsertion)
+        {
+            return false;
+        }
+        var parts = trimmed.Split(',');
+        if (parts.Length < 2)
+        {
+            return false;
+        }
+        var last = parts[^1].Trim();
+        var policy = last.Equals("no-resolve", StringComparison.OrdinalIgnoreCase) && parts.Length >= 3
+            ? parts[^2].Trim()
+            : last;
+        if (policy.Equals("DIRECT", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        return includeReject
+            && (policy.Equals("REJECT", StringComparison.OrdinalIgnoreCase)
+                || policy.Equals("REJECT-DROP", StringComparison.OrdinalIgnoreCase));
+    }
+
     private static void AppendUserRules(StringBuilder builder, IReadOnlyList<UserRule>? rules,
         string regionName = "v2Flux user rules", bool skipEmpty = false)
     {
         var active = rules?.Where(x => x.Enabled).ToList() ?? [];
-        if (skipEmpty && active.Count == 0) return;
+        if (skipEmpty && active.Count == 0)
+        {
+            return;
+        }
         builder.AppendLine($"  # {regionName}: {active.Count} active");
         builder.AppendLine($"  #region {regionName}");
         for (var i = 0; i < active.Count; i++)
@@ -204,9 +255,13 @@ public static class MihomoConfigGenerator
             if (rule.Flags is { Count: > 0 })
             {
                 if (rule.Flags.Any(flag => !string.Equals(flag, "no-resolve", StringComparison.OrdinalIgnoreCase)))
+                {
                     throw new ArgumentException("Only the no-resolve flag is supported for user rules.");
+                }
                 if (!RuleValueUtil.SupportsNoResolve(rule.Type))
+                {
                     throw new ArgumentException("The no-resolve flag is supported only for IP-CIDR, IP-CIDR6, GEOIP and IP-ASN user rules.");
+                }
             }
             var flags = rule.Flags is { Count: > 0 } ? "," + string.Join(',', rule.Flags) : string.Empty;
             var policy = UserRulesDocument.TryNormalizePolicy(rule.Policy, out var normalized) && normalized == "PROXY"
@@ -229,9 +284,13 @@ public static class MihomoConfigGenerator
     private static void ValidateRuleLine(string line)
     {
         if (XrayRuleConverter.HasUnsafeLineCharacters(line))
+        {
             throw new ArgumentException("Mihomo rules must not contain line breaks or control characters.");
+        }
         if (line.Split(',', 2)[0].Trim().Equals("MATCH", StringComparison.OrdinalIgnoreCase))
+        {
             throw new ArgumentException("Only the generated final rule may use MATCH.");
+        }
     }
 
     private static bool IsIp(string value)
@@ -243,7 +302,9 @@ public static class MihomoConfigGenerator
     private static string Quote(string value)
     {
         if (XrayRuleConverter.HasUnsafeLineCharacters(value))
+        {
             throw new ArgumentException("Mihomo YAML values must not contain line breaks or control characters.");
+        }
         return "'" + value.Replace("'", "''") + "'";
     }
     private static string Bool(bool value) => value ? "true" : "false";

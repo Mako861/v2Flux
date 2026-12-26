@@ -12,6 +12,20 @@ internal static class SubscriptionSnapshot
         });
     }
 
+    internal static Task RecordAutoUpdateIntervalIfUnsetAsync(SubItem expected, int minutes)
+    {
+        if (minutes <= 0)
+        {
+            return Task.CompletedTask;
+        }
+        return SQLiteHelper.Instance.RunInTransactionAsync(db =>
+        {
+            var current = db.Find<SubItem>(expected.Id);
+            if (Matches(expected, current) && current!.AutoUpdateInterval <= 0)
+                db.Execute("UPDATE SubItem SET AutoUpdateInterval = ? WHERE Id = ?", minutes, expected.Id);
+        });
+    }
+
     internal static bool Matches(SubItem expected, SubItem? current)
     {
         return current is not null

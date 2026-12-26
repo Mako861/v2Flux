@@ -61,7 +61,10 @@ internal sealed class CoreConfigCandidate : IDisposable
         checkLoad();
         foreach (var validation in validations)
         {
-            if (!validation.Success) return validation.Message ?? ResUI.FailedGenDefaultConfiguration;
+            if (!validation.Success)
+            {
+                return validation.Message ?? ResUI.FailedGenDefaultConfiguration;
+            }
         }
 
         Logging.SaveLog($"{_tag}: startup generate {generatedMs} ms, validate {watch.ElapsedMilliseconds - generatedMs} ms");
@@ -97,7 +100,10 @@ internal sealed class CoreConfigCandidate : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+        {
+            return;
+        }
         _disposed = true;
         try
         {

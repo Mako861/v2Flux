@@ -1,3 +1,4 @@
+using System.Globalization;
 using V2Flux.Core;
 
 namespace V2Flux.Tests;
@@ -197,28 +198,50 @@ public class UserRuleSyntaxTests
     }
 
     [Test]
-    public async Task RegexWithWhitespaceAroundCommaIsRejectedInsteadOfChanged()
+    [Arguments("ru", "пробелы")]
+    [Arguments("en", "spaces")]
+    public async Task RegexWithWhitespaceAroundCommaIsRejectedInsteadOfChanged(string language, string message)
     {
-        foreach (var line in new[] { "DOMAIN-REGEX,^a, b$,DIRECT", "PROCESS-NAME-REGEX,^x ,y$,PROXY" })
+        var original = CultureInfo.CurrentUICulture;
+        try
         {
-            var entry = UserRulesDocument.Parse(line, "→ Xray").Single();
-            await Assert.That(entry.Error!).Contains("пробелы");
-            await Assert.That(UserRuleTextParser.Parse(line, "→ Xray")).IsEmpty();
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+            foreach (var line in new[] { "DOMAIN-REGEX,^a, b$,DIRECT", "PROCESS-NAME-REGEX,^x ,y$,PROXY" })
+            {
+                var entry = UserRulesDocument.Parse(line, "→ Xray").Single();
+                await Assert.That(entry.Error!).Contains(message);
+                await Assert.That(UserRuleTextParser.Parse(line, "→ Xray")).IsEmpty();
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = original;
         }
     }
 
     [Test]
-    public async Task InvalidOffLineIsIdempotentUnderFormatting()
+    [Arguments("ru", "выключенное правило")]
+    [Arguments("en", "disabled rule")]
+    public async Task InvalidOffLineIsIdempotentUnderFormatting(string language, string message)
     {
-        var first = UserRulesDocument.Parse("# off: bad", "→ Xray").Single();
-        await Assert.That(first.Kind).IsEqualTo(UserRuleEntryKind.Invalid);
-        await Assert.That(first.Error!).Contains("выключенное правило");
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+            var first = UserRulesDocument.Parse("# off: bad", "→ Xray").Single();
+            await Assert.That(first.Kind).IsEqualTo(UserRuleEntryKind.Invalid);
+            await Assert.That(first.Error!).Contains(message);
 
-        var text1 = UserRulesDocument.Serialize([first]);
-        var second = UserRulesDocument.Parse(text1, "→ Xray").Single();
-        var text2 = UserRulesDocument.Serialize([second]);
-        await Assert.That(text2).IsEqualTo(text1);
-        await Assert.That(text1.Trim()).IsEqualTo("# off: bad");
+            var text1 = UserRulesDocument.Serialize([first]);
+            var second = UserRulesDocument.Parse(text1, "→ Xray").Single();
+            var text2 = UserRulesDocument.Serialize([second]);
+            await Assert.That(text2).IsEqualTo(text1);
+            await Assert.That(text1.Trim()).IsEqualTo("# off: bad");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = original;
+        }
     }
 
     [Test]

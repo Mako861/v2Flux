@@ -13,7 +13,10 @@ internal sealed class CoreProcessStopper(Func<ProcessService, Task<bool>> stop)
 
     internal async Task<bool> StopAsync(ProcessService? process)
     {
-        if (process is null) return true;
+        if (process is null)
+        {
+            return true;
+        }
         try
         {
             if (await stop(process))

@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Interactivity;
 using ServiceLib.Common;
 using v2rayN.Desktop.Common;
@@ -50,7 +51,7 @@ public partial class V2FluxConfigPreviewWindow : Window
     private async void Copy_Click(object? sender, RoutedEventArgs e)
     {
         await AvaUtils.SetClipboardData(this, txtConfig.Text ?? string.Empty);
-        btnCopy.Content = "Скопировано";
+        btnCopy.Content = Loc.Get("V2F_Copied");
     }
 
     private void Close_Click(object? sender, RoutedEventArgs e) => Close();

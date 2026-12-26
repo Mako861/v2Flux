@@ -22,7 +22,7 @@
 
         <!-- Header -->
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="2">
-            <TextBlock Classes="v2f-kicker" Text="ПОЛЬЗОВАТЕЛЬСКИЙ СЕРВЕР" />
+            <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S001}" />
             <TextBlock
                 x:Name="txtHeaderTitle"
                 FontSize="19"
@@ -113,7 +113,7 @@
                 <!-- Card 2a: Custom Server options -->
                 <Border x:Name="gridCustomServer" Classes="v2f-card" Padding="18">
                     <StackPanel Spacing="12">
-                        <TextBlock Classes="v2f-kicker" Text="ПАРАМЕТРЫ ПОЛЬЗОВАТЕЛЬСКОГО КОНФИГА" />
+                        <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S002}" />
 
                         <Border
                             Padding="12,8"

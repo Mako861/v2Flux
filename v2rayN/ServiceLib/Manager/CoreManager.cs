@@ -86,7 +86,10 @@ public partial class CoreManager
     {
         lock (_lifecycle.RequestLock)
         {
-            if (_lifecycle.ShuttingDown || generation != LoadGeneration || IsTransitioning) return;
+            if (_lifecycle.ShuttingDown || generation != LoadGeneration || IsTransitioning)
+            {
+                return;
+            }
             LastError = error;
         }
         NotifyRuntimeChanged();
@@ -124,7 +127,10 @@ public partial class CoreManager
         Task turn;
         lock (_lifecycle.RequestLock)
         {
-            if (_lifecycle.ShuttingDown) return new RetResult(false, "Application is shutting down.", null);
+            if (_lifecycle.ShuttingDown)
+            {
+                return new RetResult(false, "Application is shutting down.", null);
+            }
             turn = _lifecycle.Gate.WaitAsync();
         }
 
@@ -133,7 +139,10 @@ public partial class CoreManager
         {
             lock (_lifecycle.RequestLock)
             {
-                if (_lifecycle.ShuttingDown) return new RetResult(false, "Application is shutting down.", null);
+                if (_lifecycle.ShuttingDown)
+                {
+                    return new RetResult(false, "Application is shutting down.", null);
+                }
             }
             _applyingRules = true;
             NotifyRuntimeChanged();
@@ -157,7 +166,10 @@ public partial class CoreManager
         bool allowHotSwitch = true, bool showHotSwitchError = true, long? expectedGeneration = null, bool allowPortRetry = false, string? requestedProfileId = null)
     {
         var load = await _lifecycle.BeginLoadAsync(expectedGeneration);
-        if (load is null) return false;
+        if (load is null)
+        {
+            return false;
+        }
 
         NotifyRuntimeChanged();
         _lastLoadHotSwitchFailed = false;
@@ -219,8 +231,14 @@ public partial class CoreManager
         try
         {
             // A reload may have replaced the pair while confirmation was pending.
-            if (!CanMonitorTun(watchdog)) return;
-            if (TunInterfaceProbe.IsUp(V2FluxConstants.TunDeviceName, fresh: true)) return;
+            if (!CanMonitorTun(watchdog))
+            {
+                return;
+            }
+            if (TunInterfaceProbe.IsUp(V2FluxConstants.TunDeviceName, fresh: true))
+            {
+                return;
+            }
 
             var uptime = DateTime.UtcNow - _startedAtUtc;
             Logging.SaveLog($"{_tag}: managed TUN adapter disappeared after {uptime.TotalSeconds:F1}s; stopping the pair");
@@ -294,7 +312,9 @@ public partial class CoreManager
         var configPath = Utils.GetBinConfigPath(fileName);
         // v2Flux: single Xray speedtest config for managed profiles.
         if (V2FluxManagedSpeedtest.TryPrepareSingle(node, testItem, configPath))
+        {
             return await RunProcess(CoreInfoManager.Instance.GetCoreInfo(ECoreType.Xray), fileName, true, false);
+        }
         var (context, _) = await CoreConfigContextBuilder.Build(_config, node);
         var result = await CoreConfigHandler.GenerateClientSpeedtestConfig(_config, context, testItem, configPath);
         if (result.Success != true)
@@ -412,13 +432,19 @@ public partial class CoreManager
         // Bound the debounce for a concurrent stop/reload; the direct route
         // can return as soon as the TUN core dies.
         await Task.Delay(100);
-        if (_lifecycle.ShuttingDown || _exits != subscription) return;
+        if (_lifecycle.ShuttingDown || _exits != subscription)
+        {
+            return;
+        }
 
         await _lifecycle.Gate.WaitAsync();
         var shouldStop = false;
         try
         {
-            if (!IsCurrentExit()) return;
+            if (!IsCurrentExit())
+            {
+                return;
+            }
             shouldStop = true;
             LastError = "core-exit";
             var stableFor = exitedAt - _startedAtUtc;
@@ -431,11 +457,17 @@ public partial class CoreManager
             var managedTunPair = IsManagedCoreRunning && _runningPairUsesTun;
             // Arm (for stable crashes only) before awaiting any UI notification.
             // TUN OFF updates the setting before it can enqueue CoreStop.
-            if (!IsCurrentExit() || TunIsBeingDisabled()) return;
+            if (!IsCurrentExit() || TunIsBeingDisabled())
+            {
+                return;
+            }
             await V2FluxHost.Plan.OnCoreFailedAsync(unstable
                 ? "unstable-start"
                 : managedTunPair ? "unexpected-core-exit" : "unexpected-core-exit-non-managed");
-            if (!IsCurrentExit() || TunIsBeingDisabled()) return;
+            if (!IsCurrentExit() || TunIsBeingDisabled())
+            {
+                return;
+            }
             if (unstable)
             {
                 Logging.SaveLog($"{_tag}: {role} exited {stableFor.TotalSeconds:F1}s after start (pid={process.Id}, exitCode={exitCode?.ToString() ?? "unknown"}); unstable start; recent output:\n{recentOutput}");
@@ -535,7 +567,10 @@ public partial class CoreManager
                 var dir = Path.GetDirectoryName(exe);
                 if (!string.IsNullOrWhiteSpace(dir)) dirs.Add(dir);
             }
-            if (dirs.Count == 0) return;
+            if (dirs.Count == 0)
+            {
+                return;
+            }
             var ownIds = new HashSet<int> { Environment.ProcessId };
             if (_processService is { HasExited: false } p1) ownIds.Add(p1.Id);
             if (_processPreService is { HasExited: false } p2) ownIds.Add(p2.Id);
@@ -543,12 +578,21 @@ public partial class CoreManager
             {
                 try
                 {
-                    if (ownIds.Contains(process.Id)) continue;
+                    if (ownIds.Contains(process.Id))
+                    {
+                        continue;
+                    }
                     var processName = process.ProcessName;
-                    if (!names.Contains(processName, StringComparer.OrdinalIgnoreCase)) continue;
+                    if (!names.Contains(processName, StringComparer.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                     string? path = null;
                     try { path = process.MainModule?.FileName; } catch { }
-                    if (string.IsNullOrEmpty(path)) continue;
+                    if (string.IsNullOrEmpty(path))
+                    {
+                        continue;
+                    }
                     if (!dirs.Any(dir => path.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
                                          || path.StartsWith(dir + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
                     {

@@ -1,0 +1,131 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
+using System.ComponentModel;
+using Avalonia.Media;
+using ServiceLib.V2Flux;
+using v2rayN.Desktop.Common;
+
+namespace v2rayN.Desktop.Views.V2Flux;
+
+public sealed class ServerCardRow : INotifyPropertyChanged
+{
+    public ProfileItemModel Profile { get; }
+    public string? CountryCode { get; }
+    public IImage? FlagImage { get; }
+    public bool HasFlagImage => FlagImage is not null;
+    public string Title { get; }
+    public string Subtitle { get; }
+    public bool HasSubtitle => Subtitle.Length > 0;
+    public bool IsActive => Profile.IsActive;
+    public string PingText { get; private set; } = "–";
+    public bool HasPingDot { get; private set; }
+    public string SpeedText => Profile.SpeedVal ?? string.Empty;
+    public bool HasSpeed => !string.IsNullOrWhiteSpace(Profile.SpeedVal);
+    public IBrush PingDotBrush { get; private set; } = Brushes.Gray;
+    public IBrush PingBgBrush { get; private set; } = Brushes.Transparent;
+    public IBrush PingBorderBrush { get; private set; } = Brushes.Gray;
+    public IBrush PingFgBrush { get; private set; } = Brushes.Gray;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public ServerCardRow(ProfileItemModel profile, bool showSubName, Func<string, IBrush> brushResolver)
+    {
+        Profile = profile;
+        var remark = profile.Remarks ?? string.Empty;
+        CountryCode = V2FluxDisplayHelpers.ExtractCountryCode(remark);
+        FlagImage = V2FluxFlagHelper.GetFlag(CountryCode);
+        var cleanRemark = V2FluxDisplayHelpers.StripLeadingFlag(remark);
+        Title = string.IsNullOrWhiteSpace(cleanRemark) ? (profile.Address ?? Loc.Get("V2F_S150")) : cleanRemark;
+
+        var parts = new List<string>();
+        if (profile.ConfigType != EConfigType.Custom)
+        {
+            parts.Add(profile.ConfigType.ToString());
+        }
+        if (showSubName && !string.IsNullOrWhiteSpace(profile.SubRemarks))
+        {
+            parts.Add(profile.SubRemarks);
+        }
+        Subtitle = string.Join(" · ", parts);
+
+        UpdatePing(brushResolver);
+    }
+
+    public void UpdatePing(Func<string, IBrush> brushResolver)
+    {
+        var delay = Profile.Delay;
+        if (delay > 0)
+        {
+            HasPingDot = true;
+            PingText = Loc.Format("V2F_Latency", delay);
+            if (delay < 120)
+            {
+                PingDotBrush = brushResolver("V2FluxSuccessBrush");
+                PingBgBrush = brushResolver("V2FluxSuccessSoftBrush");
+                PingBorderBrush = brushResolver("V2FluxSuccessBrush");
+                PingFgBrush = brushResolver("V2FluxSuccessBrush");
+            }
+            else if (delay < 300)
+            {
+                PingDotBrush = brushResolver("V2FluxWarningBrush");
+                PingBgBrush = brushResolver("V2FluxWarningSoftBrush");
+                PingBorderBrush = brushResolver("V2FluxWarningBrush");
+                PingFgBrush = brushResolver("V2FluxWarningBrush");
+            }
+            else
+            {
+                PingDotBrush = brushResolver("V2FluxDangerBrush");
+                PingBgBrush = brushResolver("V2FluxDangerBgBrush");
+                PingBorderBrush = brushResolver("V2FluxDangerBrush");
+                PingFgBrush = brushResolver("V2FluxDangerBrush");
+            }
+        }
+        else if (delay < 0)
+        {
+            HasPingDot = false;
+            PingText = Loc.Get("V2F_Timeout");
+            PingDotBrush = brushResolver("V2FluxDangerBrush");
+            PingBgBrush = brushResolver("V2FluxDangerBgBrush");
+            PingBorderBrush = brushResolver("V2FluxDangerBrush");
+            PingFgBrush = brushResolver("V2FluxDangerBrush");
+        }
+        else
+        {
+            var rawVal = Profile.DelayVal?.Trim() ?? string.Empty;
+            PingText = string.IsNullOrWhiteSpace(rawVal) ? "–" : rawVal;
+            if (rawVal.Contains("UDP", StringComparison.OrdinalIgnoreCase))
+            {
+                var failed = rawVal.Contains("fail", StringComparison.OrdinalIgnoreCase)
+                    || rawVal.Contains("error", StringComparison.OrdinalIgnoreCase)
+                    || rawVal.Contains("timeout", StringComparison.OrdinalIgnoreCase)
+                    || rawVal.Contains("-1", StringComparison.Ordinal);
+                HasPingDot = !failed;
+                PingDotBrush = brushResolver(failed ? "V2FluxDangerBrush" : "V2FluxAccentBrush");
+                PingBgBrush = brushResolver(failed ? "V2FluxDangerBgBrush" : "V2FluxAccentSoftBrush");
+                PingBorderBrush = brushResolver(failed ? "V2FluxDangerBrush" : "V2FluxAccentBorderBrush");
+                PingFgBrush = brushResolver(failed ? "V2FluxDangerBrush" : "V2FluxAccentBrush");
+            }
+            else
+            {
+                HasPingDot = false;
+                PingDotBrush = brushResolver("V2FluxMutedBrush");
+                PingBgBrush = brushResolver("V2FluxSurfaceSubtleBrush");
+                PingBorderBrush = brushResolver("V2FluxBorderBrush");
+                PingFgBrush = brushResolver("V2FluxMutedBrush");
+            }
+        }
+
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasPingDot)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PingDotBrush)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PingText)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PingBgBrush)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PingBorderBrush)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PingFgBrush)));
+    }
+
+    public void UpdateSpeed()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SpeedText)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasSpeed)));
+    }
+}
+

@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
 using ServiceLib.Handler.Data;
 using v2rayN.Desktop.Common;
@@ -26,7 +27,7 @@ public partial class V2FluxDocWindow : Window
         _markOnboardingShown = markOnboardingShown;
         // This window is also the first-run intro: its action is "continue",
         // while help pages keep the neutral "close" label.
-        btnClose.Content = markOnboardingShown ? "Продолжить" : "Закрыть";
+        btnClose.Content = markOnboardingShown ? Loc.Get("V2F_Continue") : Loc.Get("V2F_S104");
         RenderBody(body);
     }
 

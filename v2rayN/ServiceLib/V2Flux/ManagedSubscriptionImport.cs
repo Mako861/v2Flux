@@ -63,7 +63,9 @@ internal static class ManagedSubscriptionImport
                 token.ThrowIfCancellationRequested();
                 var dbSub = db.Find<SubItem>(subscription.Id);
                 if (!SubscriptionSnapshot.Matches(subscription, dbSub))
+                {
                     throw new InvalidOperationException("Subscription settings changed during refresh.");
+                }
                 if (dbSub is not null && dbSub.IsV2FluxManaged && dbSub.CustomCoreType is null)
                 {
                     dbSub.CustomCoreType = ECoreType.Xray;
@@ -71,7 +73,9 @@ internal static class ManagedSubscriptionImport
                 }
                 var current = db.Table<ProfileItem>().Where(p => p.Subid == subscription.Id && p.IsSub).ToList();
                 if (!ManagedProfileMatcher.SameSnapshot(previous, current))
+                {
                     throw new InvalidOperationException("Subscription changed during refresh.");
+                }
                 active = previous.FirstOrDefault(p => p.IndexId == ConfigTextHandler.Config.IndexId);
                 var maxSort = profileEx.GetMaxSort();
                 foreach (var profile in replacement)

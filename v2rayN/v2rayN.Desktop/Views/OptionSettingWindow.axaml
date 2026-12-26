@@ -204,7 +204,7 @@
                             Grid.Column="0"
                             Margin="{StaticResource Margin4}"
                             VerticalAlignment="Center"
-                            Text="Вести журнал приложения (guiLogs)" />
+                            Text="{DynamicResource V2F_GuiLogs}" />
                         <ToggleSwitch
                             x:Name="togAppLog"
                             Grid.Row="14"
@@ -1250,7 +1250,7 @@
                             Width="200"
                             Margin="{StaticResource Margin4}"
                             HorizontalAlignment="Left"
-                            ToolTip.Tip="Как Mihomo управляет системным DNS в TUN: Default — поведение по умолчанию; disabled — не менять системный DNS; native — использовать адрес TUN как DNS; hijack — перехватывать DNS (на Windows нужен strict-route, на Linux — auto-route). Режим fake-ip/redir-host задаётся отдельно." />
+                            ToolTip.Tip="{DynamicResource V2F_TunDnsHint}" />
                     </Grid>
                 </ScrollViewer>
             </TabItem>
@@ -1388,42 +1388,38 @@
                             Text="v2Flux" />
                         <TextBlock
                             TextWrapping="Wrap"
-                            Text="v2Flux работает только в режиме TUN. Устаревшая защита TUN из оригинала не используется: TUN поднимает Mihomo, Xray только подключается к серверу." />
+                            Text="{DynamicResource V2F_TunHint}" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock VerticalAlignment="Center" Text="Kill Switch (WFP / nftables / pf)" />
                             <CheckBox x:Name="chkV2FluxKillSwitch" IsChecked="{Binding KillSwitchEnabled, Mode=TwoWay}" />
                         </StackPanel>
-                        <TextBlock TextWrapping="Wrap" Text="Блокирует egress на уровне ОС при сбое ядер или TUN (разрешены loopback, TUN, LAN, DHCP). Когда выключен, при сбое показывается активная ошибка, а трафик идёт DIRECT. Снятие – переключатель Kill Switch в статус-баре, трее или меню v2Flux → «Снять Kill Switch сейчас»." />
+                        <TextBlock TextWrapping="Wrap" Text="{DynamicResource V2F_KillHint}" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock VerticalAlignment="Center" Text="Подтверждать отключение TUN (VPN)" />
+                            <TextBlock VerticalAlignment="Center" Text="{DynamicResource V2F_S239}" />
                             <CheckBox x:Name="chkV2FluxConfirmTunDisable" IsChecked="{Binding ConfirmTunDisable, Mode=TwoWay}" />
                         </StackPanel>
-                        <TextBlock TextWrapping="Wrap" Text="Переключатель «Включить TUN» – основной выключатель VPN: OFF останавливает ядра, и трафик идёт напрямую. При включённой настройке выключение спрашивает подтверждение и не запускает Kill Switch." />
+                        <TextBlock TextWrapping="Wrap" Text="{DynamicResource V2F_ConfirmTunHint}" />
                         <TextBlock TextWrapping="Wrap" Text="{Binding EgressGuardStatus}" />
-                        <TextBlock Text="Сгенерированные конфиги:" />
+                        <TextBlock Text="{DynamicResource V2F_GeneratedConfigs}" />
                         <TextBox IsReadOnly="True" Text="{Binding V2FluxArchivePath}" />
-                        <Button x:Name="btnOpenV2FluxArchive" Content="Открыть папку конфигов" />
+                        <Button x:Name="btnOpenV2FluxArchive" Content="{DynamicResource V2F_OpenConfigFolder}" />
                         <TextBlock
                             Margin="0,8,0,0"
                             FontWeight="SemiBold"
-                            Text="Пользовательские правила" />
+                            Text="{DynamicResource V2F_UserRules}" />
                         <TextBlock
                             TextWrapping="Wrap"
-                            Text="Редактор v2Flux: таблица с поиском и проверкой, включение/выключение, порядок, raw-режим и предпросмотр. Порядок правил = порядок в Mihomo." />
-                        <Button x:Name="btnOpenV2FluxUserRules" Content="Открыть редактор правил" />
+                            Text="{DynamicResource V2F_EditorHint}" />
+                        <Button x:Name="btnOpenV2FluxUserRules" Content="{DynamicResource V2F_S031}" />
                         <TextBlock
                             Margin="0,8,0,0"
                             FontWeight="SemiBold"
-                            Text="Загруженные конфиги (только при запущенном VPN)" />
+                            Text="{DynamicResource V2F_LoadedConfigs}" />
                         <TextBlock
                             TextWrapping="Wrap"
-                            Text="Показывают конфигурации, с которыми реально работают ядра Mihomo и Xray, включая последний hot-reload правил. Секреты в окне просмотра скрыты." />
-                        <Button x:Name="btnShowLoadedMihomo" Content="Показать загруженный конфиг Mihomo" />
-                        <Button x:Name="btnShowLoadedXray" Content="Показать загруженный конфиг Xray" />
-                        <Button
-                            x:Name="btnVpnDiagnostics"
-                            Content="Диагностика VPN (Windows)"
-                            IsVisible="{Binding BlIsWindows}" />
+                            Text="{DynamicResource V2F_LoadedHint}" />
+                        <Button x:Name="btnShowLoadedMihomo" Content="{DynamicResource V2F_ShowLoadedMihomo}" />
+                        <Button x:Name="btnShowLoadedXray" Content="{DynamicResource V2F_ShowLoadedXray}" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

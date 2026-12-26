@@ -168,8 +168,9 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="11" />
-        <Setter Property="Padding" Value="12,7" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="9,6" />
+        <Setter Property="FontSize" Value="12.5" />
         <Setter Property="Foreground" Value="{DynamicResource V2FluxMutedBrush}" />
         <Setter Property="FontWeight" Value="Medium" />
     </Style>
@@ -328,8 +329,8 @@
 
     <!-- Custom Window Chrome Buttons -->
     <Style Selector="Button.v2f-win-btn">
-        <Setter Property="Width" Value="34" />
-        <Setter Property="Height" Value="30" />
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="28" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
@@ -345,8 +346,8 @@
     </Style>
 
     <Style Selector="Button.v2f-win-close">
-        <Setter Property="Width" Value="34" />
-        <Setter Property="Height" Value="30" />
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="28" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
@@ -390,5 +391,64 @@
     <Style Selector="Button.v2f-tray-item-danger:pointerover /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource V2FluxDangerBgBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource V2FluxDangerBrush}" />
+    </Style>
+
+    <!-- Flux Orbit Form Controls (TextBox, ComboBox, ToggleSwitch, CheckBox) -->
+    <Style Selector="TextBox">
+        <Setter Property="Background" Value="{DynamicResource V2FluxInputBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource V2FluxAccentBrush}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource V2FluxAccentSoftBrush}" />
+        <Setter Property="Padding" Value="10,6" />
+    </Style>
+    <Style Selector="TextBox:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+    </Style>
+    <Style Selector="TextBox:focus">
+        <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBorderBrush}" />
+    </Style>
+
+    <Style Selector="ComboBox">
+        <Setter Property="Background" Value="{DynamicResource V2FluxInputBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
+        <Setter Property="Padding" Value="10,6" />
+    </Style>
+    <Style Selector="ComboBox:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+    </Style>
+    <Style Selector="ComboBox:focus">
+        <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBorderBrush}" />
+    </Style>
+    <Style Selector="ComboBox /template/ Border#PopupBorder">
+        <Setter Property="Background" Value="{DynamicResource V2FluxPanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+    </Style>
+    <Style Selector="ComboBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextBrush}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="10,6" />
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover">
+        <Setter Property="Background" Value="{DynamicResource V2FluxSurfaceHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected">
+        <Setter Property="Background" Value="{DynamicResource V2FluxAccentSoftBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
+    </Style>
+
+    <Style Selector="ToggleSwitch">
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextBrush}" />
+    </Style>
+    <Style Selector="CheckBox">
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextBrush}" />
     </Style>
 </Styles>

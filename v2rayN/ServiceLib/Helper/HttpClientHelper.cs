@@ -21,7 +21,9 @@ public class HttpClientHelper
         {
             // v2Flux: never cache credentials across profile switches.
             if (V2FluxHost.Current.CreateRunningProxy() is { } bridge)
+            {
                 return CreateProxySocketsHttpHandler(bridge);
+            }
             var port = AppManager.Instance.GetLocalPort(EInboundProtocol.socks);
             var proxyUri = new Uri($"socks5://{Global.Loopback}:{port}");
             if (_proxyUri != proxyUri)

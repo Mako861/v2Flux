@@ -9,7 +9,10 @@ public static class ConnectionHandler
     /// </summary>
     public static async Task<AvailabilityCheckResult> RunAvailabilityCheck(Func<bool>? isCurrent = null)
     {
-        if (isCurrent?.Invoke() == false) return new(-1, Global.None);
+        if (isCurrent?.Invoke() == false)
+        {
+            return new(-1, Global.None);
+        }
         var time = await GetRealPingTimeInfo(isCurrent);
         var ip = time > 0 && isCurrent?.Invoke() != false ? await GetIPInfo() : Global.None;
 
@@ -40,7 +43,10 @@ public static class ConnectionHandler
         {
             for (var i = 0; i < 2; i++)
             {
-                if (isCurrent?.Invoke() == false) return -1;
+                if (isCurrent?.Invoke() == false)
+                {
+                    return -1;
+                }
                 responseTime = await GetRealPingTime(!CoreManager.Instance.IsManagedCoreRunning);
                 if (responseTime > 0)
                 {

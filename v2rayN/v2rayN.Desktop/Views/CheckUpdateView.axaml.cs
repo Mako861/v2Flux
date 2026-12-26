@@ -1,3 +1,5 @@
+using ServiceLib.Models.Dto;
+
 namespace v2rayN.Desktop.Views;
 
 public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
@@ -14,5 +16,26 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
             this.BindCommand(ViewModel, vm => vm.CheckOnlyCmd, v => v.btnCheckOnly).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.CheckUpdateCmd, v => v.btnCheckUpdate).DisposeWith(disposables);
         });
+    }
+
+    private async void BtnCheckSingle_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null || sender is not Button { Tag: CheckUpdateModel item } btn)
+        {
+            return;
+        }
+        btn.IsEnabled = false;
+        try
+        {
+            await ViewModel.CheckSingleItemAsync(item);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("CheckUpdateView.BtnCheckSingle", ex);
+        }
+        finally
+        {
+            btn.IsEnabled = true;
+        }
     }
 }

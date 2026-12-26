@@ -71,7 +71,10 @@ internal static class ConfigArchiveService
 
     private static void TrySetArchiveMode(string path, UnixFileMode mode)
     {
-        if (OperatingSystem.IsWindows()) return;
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
         try
         {
             File.SetUnixFileMode(path, mode);

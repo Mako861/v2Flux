@@ -15,12 +15,12 @@
         <StackPanel Spacing="14">
             <!-- Header -->
             <StackPanel Spacing="2">
-                <TextBlock Classes="v2f-kicker" Text="ПОДЕЛИТЬСЯ" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S101}" />
                 <TextBlock
                     FontSize="19"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                    Text="QR-код и ссылка" />
+                    Text="{DynamicResource V2F_S102}" />
             </StackPanel>
 
             <!-- QR Card -->
@@ -53,13 +53,13 @@
                     MinWidth="120"
                     Classes="v2f-btn-accent"
                     FontWeight="SemiBold"
-                    Content="Копировать" />
+                    Content="{DynamicResource V2F_S103}" />
                 <Button
                     x:Name="btnClose"
                     Grid.Column="2"
                     MinWidth="100"
                     Classes="v2f-btn-ghost"
-                    Content="Закрыть"
+                    Content="{DynamicResource V2F_S104}"
                     IsCancel="True" />
             </Grid>
         </StackPanel>

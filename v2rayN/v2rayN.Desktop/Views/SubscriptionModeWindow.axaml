@@ -5,7 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vms="clr-namespace:v2rayN.Desktop.ViewModels"
-    Title="Режим подписки"
+    Title="{DynamicResource V2F_S372}"
     Width="520"
     MinWidth="460"
     SizeToContent="Height"
@@ -17,16 +17,16 @@
     <Border Margin="18" Classes="v2f-card" Padding="20">
         <StackPanel Spacing="16">
             <StackPanel Spacing="4">
-                <TextBlock Classes="v2f-kicker" Text="ИМПОРТ ПОДПИСКИ" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_SubscriptionImport}" />
                 <TextBlock
                     FontSize="18.5"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                    Text="Выберите режим подписки" />
+                    Text="{DynamicResource V2F_ChooseMode}" />
                 <TextBlock
                     FontSize="13"
                     Foreground="{DynamicResource V2FluxMutedBrush}"
-                    Text="Импортировать ссылки в управляемом формате v2Flux (TUN-only) или как классическую подписку v2RayN."
+                    Text="{DynamicResource V2F_ImportModeHint}"
                     TextWrapping="Wrap" />
             </StackPanel>
 
@@ -43,11 +43,11 @@
                                 FontSize="14"
                                 FontWeight="SemiBold"
                                 Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                                Text="v2Flux (управляемый режим)" />
+                                Text="{DynamicResource V2F_ManagedMode}" />
                             <TextBlock
                                 FontSize="12.5"
                                 Foreground="{DynamicResource V2FluxMutedBrush}"
-                                Text="Mihomo (TUN + правила) → Xray (соединения), поддержка заголовков подписки."
+                                Text="{DynamicResource V2F_ManagedHint}"
                                 TextWrapping="Wrap" />
                         </StackPanel>
                     </RadioButton>
@@ -65,11 +65,11 @@
                                 FontSize="14"
                                 FontWeight="SemiBold"
                                 Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                                Text="v2RayN (классический)" />
+                                Text="{DynamicResource V2F_S225}" />
                             <TextBlock
                                 FontSize="12.5"
                                 Foreground="{DynamicResource V2FluxMutedBrush}"
-                                Text="Штатный импорт ссылок и наборов правил v2RayN."
+                                Text="{DynamicResource V2F_ClassicHint}"
                                 TextWrapping="Wrap" />
                         </StackPanel>
                     </RadioButton>
@@ -81,14 +81,14 @@
                     x:Name="btnCancel"
                     MinWidth="110"
                     Classes="v2f-btn-ghost"
-                    Content="Отмена"
+                    Content="{DynamicResource V2F_S044}"
                     IsCancel="True" />
                 <Button
                     x:Name="btnOk"
                     MinWidth="120"
                     Classes="v2f-btn-accent"
                     FontWeight="SemiBold"
-                    Content="Продолжить"
+                    Content="{DynamicResource V2F_Continue}"
                     IsDefault="True" />
             </StackPanel>
         </StackPanel>

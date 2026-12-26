@@ -31,11 +31,20 @@ public static class V2FluxManagedSpeedtest
 
         foreach (var node in outbounds)
         {
-            if (node is not JsonObject ob) continue;
+            if (node is not JsonObject ob)
+            {
+                continue;
+            }
             var protocol = ob["protocol"]?.GetValue<string>() ?? string.Empty;
-            if (NonProxyProtocols.Contains(protocol)) continue;
+            if (NonProxyProtocols.Contains(protocol))
+            {
+                continue;
+            }
 
-            if (ob["settings"] is not JsonObject settings) continue;
+            if (ob["settings"] is not JsonObject settings)
+            {
+                continue;
+            }
 
             // Flat settings (Xray 26.12+)
             if (settings["address"] is JsonValue flatAddrNode && flatAddrNode.TryGetValue<string>(out var flatAddrRaw))
@@ -224,7 +233,10 @@ public static class V2FluxManagedSpeedtest
 
             foreach (var node in rawOutbounds)
             {
-                if (node is not JsonObject ob) continue;
+                if (node is not JsonObject ob)
+                {
+                    continue;
+                }
                 var tag = ob["tag"]?.GetValue<string>();
                 if (!string.IsNullOrEmpty(tag))
                 {
@@ -253,7 +265,10 @@ public static class V2FluxManagedSpeedtest
             var obIndex = 0;
             foreach (var node in rawOutbounds)
             {
-                if (node is not JsonObject ob) continue;
+                if (node is not JsonObject ob)
+                {
+                    continue;
+                }
                 var clone = (JsonObject)ob.DeepClone();
                 var protocol = clone["protocol"]?.GetValue<string>() ?? string.Empty;
                 var origTag = clone["tag"]?.GetValue<string>();
@@ -395,7 +410,10 @@ public static class V2FluxManagedSpeedtest
     {
         for (var p = nextPort; p < Global.MaxPort; p++)
         {
-            if (usedPorts.Contains(p)) continue;
+            if (usedPorts.Contains(p))
+            {
+                continue;
+            }
             usedPorts.Add(p);
             nextPort = p + 1;
             return p;
@@ -406,7 +424,10 @@ public static class V2FluxManagedSpeedtest
     private static void FlattenLegacyOutbound(JsonObject outbound)
     {
         var protocol = outbound["protocol"]?.GetValue<string>()?.ToLowerInvariant();
-        if (outbound["settings"] is not JsonObject settings) return;
+        if (outbound["settings"] is not JsonObject settings)
+        {
+            return;
+        }
 
         string? arrayKey = null;
         JsonObject? entry = null;
@@ -427,7 +448,10 @@ public static class V2FluxManagedSpeedtest
             entry = s0;
         }
 
-        if (arrayKey is null || entry is null) return;
+        if (arrayKey is null || entry is null)
+        {
+            return;
+        }
 
         var flat = new JsonObject();
         foreach (var (k, v) in settings)
@@ -456,11 +480,20 @@ public static class V2FluxManagedSpeedtest
 
     private static int TryReadInt(JsonNode? node)
     {
-        if (node is null) return 0;
+        if (node is null)
+        {
+            return 0;
+        }
         if (node is JsonValue val)
         {
-            if (val.TryGetValue<int>(out var intVal)) return intVal;
-            if (val.TryGetValue<string>(out var strVal) && int.TryParse(strVal, out var parsed)) return parsed;
+            if (val.TryGetValue<int>(out var intVal))
+            {
+                return intVal;
+            }
+            if (val.TryGetValue<string>(out var strVal) && int.TryParse(strVal, out var parsed))
+            {
+                return parsed;
+            }
         }
         return 0;
     }

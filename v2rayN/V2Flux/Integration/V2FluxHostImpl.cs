@@ -71,7 +71,10 @@ public sealed class V2FluxHostImpl : IV2FluxHost
         => _planStore.TryGetRunning(out var state) ? state.ControllerPort : null;
     public WebProxy? CreateRunningProxy()
     {
-        if (!_planStore.TryGetRunning(out var state)) return null;
+        if (!_planStore.TryGetRunning(out var state))
+        {
+            return null;
+        }
         var plan = state.Plan;
         return new WebProxy($"socks5://127.0.0.1:{plan.BridgePort}")
         {
@@ -119,7 +122,10 @@ public sealed class V2FluxHostImpl : IV2FluxHost
     {
         // Both a restored tunnel and a deliberate switch to stock mode release the guard.
         await _guard.OnCoreStartedAsync();
-        if (managedPreContext is null || !IsTunOnlyMode) return;
+        if (managedPreContext is null || !IsTunOnlyMode)
+        {
+            return;
+        }
         Config.SystemProxyItem ??= new();
         Config.SystemProxyItem.SysProxyType = ESysProxyType.ForcedClear;
         await SysProxyHandler.UpdateSysProxy(Config, true);

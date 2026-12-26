@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using ServiceLib;
 using ServiceLib.Handler.Data;
 using ServiceLib.Manager;
@@ -42,7 +43,7 @@ public partial class HardKillSwitchIntroWindow : Window
         }
         catch (Exception ex)
         {
-            NoticeManager.Instance.SendMessageEx($"Не удалось сохранить настройку Kill Switch: {ex.GetType().Name}.");
+            NoticeManager.Instance.SendMessageEx(Loc.Format("V2F_KillSaveFailed", ex.GetType().Name));
         }
         finally
         {

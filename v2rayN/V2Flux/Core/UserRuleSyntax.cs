@@ -36,7 +36,10 @@ public static class UserRuleSyntax
         while (start < line.Length && char.IsWhiteSpace(line[start])) start++;
         var trimmedEnd = line.Length;
         while (trimmedEnd > start && char.IsWhiteSpace(line[trimmedEnd - 1])) trimmedEnd--;
-        if (start >= trimmedEnd) return spans;
+        if (start >= trimmedEnd)
+        {
+            return spans;
+        }
 
         var isComment = line[start] == '#'
             || (line[start] == '/' && start + 1 < line.Length && line[start + 1] == '/');
@@ -159,7 +162,10 @@ public static class UserRuleSyntax
         spans.Add(new UserRuleSpan(trimmed[2].Start, trimmed[2].End - trimmed[2].Start, policyKind));
         for (var i = 3; i < trimmed.Count; i++)
         {
-            if (IsBlank(trimmed[i])) continue;
+            if (IsBlank(trimmed[i]))
+            {
+                continue;
+            }
             var flag = line[trimmed[i].Start..trimmed[i].End];
             var kind = string.Equals(flag, "no-resolve", StringComparison.OrdinalIgnoreCase)
                 && RuleValueUtil.SupportsNoResolve(ruleType)

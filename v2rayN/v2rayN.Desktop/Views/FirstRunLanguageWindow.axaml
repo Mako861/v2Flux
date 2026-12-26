@@ -3,7 +3,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:dto="clr-namespace:ServiceLib.Models.Dto;assembly=ServiceLib"
-    Title="v2Flux – первоначальная настройка"
+    Title="{DynamicResource V2F_SetupTitle}"
     Width="760"
     MinWidth="600"
     MinHeight="460"
@@ -19,7 +19,7 @@
             <TextBlock
                 x:Name="txtStep"
                 Classes="v2f-kicker"
-                Text="ШАГ 1 ИЗ 2" />
+                Text="{DynamicResource V2F_SetupStart}" />
             <TextBlock
                 x:Name="txtTitle"
                 FontSize="23"
@@ -59,23 +59,23 @@
             <StackPanel x:Name="setupPage" IsVisible="False" Spacing="14">
                 <Border Classes="v2f-card" Padding="20">
                     <StackPanel Spacing="12">
-                        <TextBlock Classes="v2f-kicker" Text="ПЕРВАЯ ПОДПИСКА" />
+                        <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_SetupSubscription}" />
                         <TextBlock
                             FontSize="16"
                             FontWeight="SemiBold"
                             Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                            Text="Давайте импортируем вашу первую подписку" />
+                            Text="{DynamicResource V2F_SetupImport}" />
                         <TextBlock
                             FontSize="13"
                             Foreground="{DynamicResource V2FluxMutedBrush}"
-                            Text="Вставьте ссылку на подписку (можно пропустить и добавить позже на главном экране). По умолчанию используется режим v2Flux с авто-fallback на v2RayN."
+                            Text="{DynamicResource V2F_SetupHint}"
                             TextWrapping="Wrap" />
 
                         <StackPanel Spacing="6">
                             <TextBlock
                                 FontSize="12.5"
                                 Foreground="{DynamicResource V2FluxMutedBrush}"
-                                Text="Ссылка на подписку" />
+                                Text="{DynamicResource V2F_SetupLink}" />
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <TextBox
                                     x:Name="txtFirstSubUrl"
@@ -89,7 +89,7 @@
                                     Height="36"
                                     Padding="14,0"
                                     Classes="v2f-btn-accent"
-                                    Content="Вставить" />
+                                    Content="{DynamicResource V2F_Paste}" />
                             </Grid>
                         </StackPanel>
 
@@ -97,12 +97,12 @@
                             <TextBlock
                                 FontSize="12.5"
                                 Foreground="{DynamicResource V2FluxMutedBrush}"
-                                Text="Название (необязательно)" />
+                                Text="{DynamicResource V2F_SetupName}" />
                             <TextBox
                                 x:Name="txtFirstSubName"
                                 Height="36"
                                 VerticalContentAlignment="Center"
-                                PlaceholderText="Моя подписка" />
+                                PlaceholderText="{DynamicResource V2F_MySubscription}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -110,11 +110,11 @@
                 <Border Classes="v2f-card" Padding="18,14">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Classes="v2f-kicker" Text="KILL SWITCH (ПО ЖЕЛАНИЮ)" />
+                            <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_SetupKill}" />
                             <TextBlock
                                 FontSize="13"
                                 Foreground="{DynamicResource V2FluxMutedBrush}"
-                                Text="Выключен (по умолчанию): при сбое VPN трафик пойдёт через обычную сеть с предупреждением. Включён: при сбое ядер или TUN прямой выход блокируется до вашего решения (WFP / nftables)."
+                                Text="{DynamicResource V2F_SetupGuard}"
                                 TextWrapping="Wrap" />
                         </StackPanel>
                         <CheckBox
@@ -122,7 +122,7 @@
                             Grid.Column="1"
                             VerticalAlignment="Center"
                             FontSize="13.5"
-                            Content="Включить Kill Switch" />
+                            Content="{DynamicResource V2F_KillEnable}" />
                     </Grid>
                 </Border>
             </StackPanel>
@@ -147,14 +147,14 @@
                 MinWidth="110"
                 Padding="14,8"
                 CornerRadius="9"
-                Content="Назад" />
+                Content="{DynamicResource V2F_Back}" />
             <Button
                 x:Name="btnContinue"
                 MinWidth="150"
                 Padding="16,8"
                 Classes="v2f-btn-accent"
                 FontWeight="SemiBold"
-                Content="Продолжить"
+                Content="{DynamicResource V2F_Continue}"
                 IsDefault="True" />
         </StackPanel>
     </Grid>

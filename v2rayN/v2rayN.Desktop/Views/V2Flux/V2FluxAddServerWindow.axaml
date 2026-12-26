@@ -33,7 +33,7 @@
         <!-- Header -->
         <Grid DockPanel.Dock="Top" Margin="0,0,0,12" ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <StackPanel Grid.Column="0" Spacing="2">
-                <TextBlock Classes="v2f-kicker" Text="СЕРВЕР" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S003}" />
                 <TextBlock
                     x:Name="txtHeaderTitle"
                     FontSize="19"
@@ -77,7 +77,7 @@
                 <!-- Card 1: Basic -->
                 <Border Classes="v2f-card" Padding="18">
                     <StackPanel Spacing="12">
-                        <TextBlock Classes="v2f-kicker" Text="ОСНОВНЫЕ ПАРАМЕТРЫ" />
+                        <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S004}" />
 
                         <Grid ColumnDefinitions="220,*,140" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="10">
                             <TextBlock Grid.Row="0" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbRemarks}" />
@@ -99,7 +99,7 @@
                 <!-- Card 2: Protocol-specific parameters -->
                 <Border Classes="v2f-card" Padding="18">
                     <StackPanel Spacing="10">
-                        <TextBlock Classes="v2f-kicker" Text="ПАРАМЕТРЫ ПРОТОКОЛА" />
+                        <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S005}" />
 
                         <!-- VMess -->
                         <Grid x:Name="gridVMess" ColumnDefinitions="220,*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10" IsVisible="False">
@@ -433,7 +433,7 @@
                 <Border x:Name="gridFinalmask" Classes="v2f-card" Padding="18">
                     <Grid ColumnDefinitions="220,*" ColumnSpacing="12">
                         <TextBlock Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbFinalmask}" />
-                        <Button Grid.Column="1" HorizontalAlignment="Left" Classes="v2f-btn-ghost" Content="Редактировать Finalmask JSON ⋯">
+                        <Button Grid.Column="1" HorizontalAlignment="Left" Classes="v2f-btn-ghost" Content="{DynamicResource V2F_S006}">
                             <Button.Flyout>
                                 <Flyout Placement="BottomEdgeAlignedLeft">
                                     <views:JsonEditor x:Name="txtFinalmask" Width="460" MinHeight="160" HorizontalAlignment="Stretch" />
@@ -446,7 +446,7 @@
                 <!-- Card 5: TLS / Reality -->
                 <Border x:Name="gridTls" Classes="v2f-card" Padding="18">
                     <StackPanel Spacing="12">
-                        <TextBlock Classes="v2f-kicker" Text="БЕЗОПАСНОСТЬ (TLS / REALITY)" />
+                        <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S007}" />
 
                         <Grid ColumnDefinitions="220,*" ColumnSpacing="12">
                             <TextBlock Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbStreamSecurity}" />
@@ -476,7 +476,7 @@
                             <TextBlock Grid.Row="6" Grid.Column="0" Classes="srvLabel" Text="{x:Static resx:ResUI.TbCertPinning}" />
                             <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                 <TextBlock x:Name="labCertPinning" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" />
-                                <Button Classes="v2f-btn-ghost" Content="Сертификат ⋯">
+                                <Button Classes="v2f-btn-ghost" Content="{DynamicResource V2F_S008}">
                                     <Button.Flyout>
                                         <Flyout Placement="BottomEdgeAlignedLeft">
                                             <StackPanel Width="420" Spacing="8" Margin="4">

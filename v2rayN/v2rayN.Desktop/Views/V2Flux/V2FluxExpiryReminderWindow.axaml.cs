@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
 using ServiceLib.V2Flux;
 
@@ -9,7 +10,7 @@ public partial class V2FluxExpiryReminderWindow : Window
     private readonly string? _supportUrl;
 
     // Avalonia XAML loader requires a public parameterless constructor.
-    public V2FluxExpiryReminderWindow() : this(new SubscriptionExpiryNotice("3d", "Скоро истечёт подписка", string.Empty, null, null, null))
+    public V2FluxExpiryReminderWindow() : this(new SubscriptionExpiryNotice("3d", Loc.Get("V2F_S014"), string.Empty, null, null, null))
     {
     }
 

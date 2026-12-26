@@ -131,7 +131,10 @@ public static class V2FluxCodeHighlighting
     private static void ValidateRules(IHighlightingDefinition definition)
     {
         var rules = definition.MainRuleSet?.Rules;
-        if (rules is null) return;
+        if (rules is null)
+        {
+            return;
+        }
         foreach (var rule in rules)
         {
             if (rule.Regex.IsMatch(string.Empty))

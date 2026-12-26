@@ -127,7 +127,10 @@ public static class PhysicalInterfaceDetector
                     && !g.Address.Equals(System.Net.IPAddress.Any));
                 var hasUsableIpv4 = props.UnicastAddresses.Any(u =>
                 {
-                    if (u.Address.AddressFamily != AddressFamily.InterNetwork) return false;
+                    if (u.Address.AddressFamily != AddressFamily.InterNetwork)
+                    {
+                        return false;
+                    }
                     var bytes = u.Address.GetAddressBytes();
                     return bytes[0] != 127 && !(bytes[0] == 169 && bytes[1] == 254);
                 });

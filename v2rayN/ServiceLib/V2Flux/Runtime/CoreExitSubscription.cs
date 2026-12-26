@@ -21,7 +21,10 @@ internal sealed class CoreExitSubscription : IDisposable
 
     internal void Report(ProcessService process)
     {
-        if (process != _main && process != _pre) return;
+        if (process != _main && process != _pre)
+        {
+            return;
+        }
         if (Interlocked.Exchange(ref _reported, 1) == 0) _notify(process, this);
     }
 

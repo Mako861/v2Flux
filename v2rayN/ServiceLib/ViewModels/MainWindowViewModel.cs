@@ -665,7 +665,10 @@ public partial class MainWindowViewModel : MyReactiveObject
 
     public Task Reload(bool isStartup = false)
     {
-        if (DesignMode) return Task.CompletedTask;
+        if (DesignMode)
+        {
+            return Task.CompletedTask;
+        }
         return _reloadCoordinator.RunAsync(isStartup, ReloadOnceAsync, busy => SetReloadEnabled(!busy));
     }
 
@@ -698,7 +701,10 @@ public partial class MainWindowViewModel : MyReactiveObject
         RxSchedulers.MainThreadScheduler.Schedule(async () =>
         {
             await Task.Delay(1000);
-            if (!connections.IsCurrent(profileId, startedGeneration)) return;
+            if (!connections.IsCurrent(profileId, startedGeneration))
+            {
+                return;
+            }
             var result = await StatusBarViewModel.TestServerAvailability(profileId, startedGeneration);
             if (result == null || !connections.IsCurrent(profileId, startedGeneration) || profileId.IsNullOrEmpty())
             {

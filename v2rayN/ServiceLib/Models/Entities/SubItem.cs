@@ -1,45 +1,45 @@
 namespace ServiceLib.Models.Entities;
 
-public class SubItem
+public class SubItem : ServiceLib.V2Flux.ObservableEntityBase
 {
     [PrimaryKey]
-    public string Id { get; set; }
+    public string Id { get => field; set => SetProperty(ref field, value); }
 
-    public string Remarks { get; set; }
+    public string Remarks { get => field; set => SetProperty(ref field, value); }
 
-    public ESubItemType SubItemType { get; set; }
+    public ESubItemType SubItemType { get => field; set => SetProperty(ref field, value); }
 
-    public string Url { get; set; }
+    public string Url { get => field; set => SetProperty(ref field, value); }
 
-    public string MoreUrl { get; set; }
+    public string MoreUrl { get => field; set => SetProperty(ref field, value); }
 
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get => field; set => SetProperty(ref field, value); } = true;
 
-    public string UserAgent { get; set; } = string.Empty;
+    public string UserAgent { get => field; set => SetProperty(ref field, value); } = string.Empty;
 
-    public string? RequestHeaders { get; set; }
+    public string? RequestHeaders { get => field; set => SetProperty(ref field, value); }
 
-    public int Sort { get; set; }
+    public int Sort { get => field; set => SetProperty(ref field, value); }
 
-    public string? Filter { get; set; }
+    public string? Filter { get => field; set => SetProperty(ref field, value); }
 
-    public int AutoUpdateInterval { get; set; }
+    public int AutoUpdateInterval { get => field; set => SetProperty(ref field, value); }
 
-    public long UpdateTime { get; set; }
+    public long UpdateTime { get => field; set => SetProperty(ref field, value); }
 
-    public string? ConvertTarget { get; set; }
+    public string? ConvertTarget { get => field; set => SetProperty(ref field, value); }
 
-    public string? PrevProfile { get; set; }
+    public string? PrevProfile { get => field; set => SetProperty(ref field, value); }
 
-    public string? NextProfile { get; set; }
+    public string? NextProfile { get => field; set => SetProperty(ref field, value); }
 
-    public int? PreSocksPort { get; set; }
+    public int? PreSocksPort { get => field; set => SetProperty(ref field, value); }
 
-    public bool IsV2FluxManaged { get; set; }
+    public bool IsV2FluxManaged { get => field; set => SetProperty(ref field, value); }
 
-    public string? Memo { get; set; }
+    public string? Memo { get => field; set => SetProperty(ref field, value); }
 
-    public ECoreType? CustomCoreType { get; set; }
+    public ECoreType? CustomCoreType { get => field; set => SetProperty(ref field, value); }
 
-    public string? PreResolver { get; set; }
+    public string? PreResolver { get => field; set => SetProperty(ref field, value); }
 }

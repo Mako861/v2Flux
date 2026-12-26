@@ -555,7 +555,10 @@ public static partial class DiagnosticLogService
 
     private static string SanitizeToken(string? value, string fallback, DiagnosticSanitizerCounters counters)
     {
-        if (string.IsNullOrWhiteSpace(value)) return fallback;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return fallback;
+        }
         var clean = DiagnosticSanitizer.Sanitize(value);
         counters.Add(clean);
         if (string.IsNullOrWhiteSpace(clean.Text) || DiagnosticSanitizer.ContainsSensitiveData(clean.Text))

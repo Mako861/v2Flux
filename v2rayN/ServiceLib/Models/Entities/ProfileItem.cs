@@ -1,6 +1,6 @@
 namespace ServiceLib.Models.Entities;
 
-public class ProfileItem
+public class ProfileItem : ServiceLib.V2Flux.ObservableEntityBase
 {
     private ProtocolExtraItem? _protocolExtraCache;
     private TransportExtraItem? _transportExtraCache;
@@ -153,67 +153,67 @@ public class ProfileItem
     #endregion function
 
     [PrimaryKey]
-    public string IndexId { get; set; }
+    public string IndexId { get => field; set => SetProperty(ref field, value); }
 
-    public EConfigType ConfigType { get; set; }
-    public ECoreType? CoreType { get; set; }
-    public int ConfigVersion { get; set; }
-    public string Subid { get; set; }
-    public bool IsSub { get; set; } = true;
-    public int? PreSocksPort { get; set; }
-    public bool IsV2FluxManaged { get; set; }
-    public bool DisplayLog { get; set; } = true;
-    public string Remarks { get; set; }
-    public string Address { get; set; }
-    public int Port { get; set; }
-    public string Password { get; set; }
-    public string Username { get; set; }
-    public string Network { get; set; }
+    public EConfigType ConfigType { get => field; set => SetProperty(ref field, value); }
+    public ECoreType? CoreType { get => field; set => SetProperty(ref field, value); }
+    public int ConfigVersion { get => field; set => SetProperty(ref field, value); }
+    public string Subid { get => field; set => SetProperty(ref field, value); }
+    public bool IsSub { get => field; set => SetProperty(ref field, value); } = true;
+    public int? PreSocksPort { get => field; set => SetProperty(ref field, value); }
+    public bool IsV2FluxManaged { get => field; set => SetProperty(ref field, value); }
+    public bool DisplayLog { get => field; set => SetProperty(ref field, value); } = true;
+    public string Remarks { get => field; set => SetProperty(ref field, value); }
+    public string Address { get => field; set => SetProperty(ref field, value); }
+    public int Port { get => field; set => SetProperty(ref field, value); }
+    public string Password { get => field; set => SetProperty(ref field, value); }
+    public string Username { get => field; set => SetProperty(ref field, value); }
+    public string Network { get => field; set => SetProperty(ref field, value); }
 
     [Obsolete("Use TransportExtra.RawHeaderType/XhttpMode/GrpcMode/KcpHeaderType instead.")]
-    public string HeaderType { get; set; }
+    public string HeaderType { get => field; set => SetProperty(ref field, value); }
 
     [Obsolete("Use TransportExtra.Host/GrpcAuthority instead.")]
-    public string RequestHost { get; set; }
+    public string RequestHost { get => field; set => SetProperty(ref field, value); }
 
     [Obsolete("Use TransportExtra.Path/GrpcServiceName/KcpSeed instead.")]
-    public string Path { get; set; }
+    public string Path { get => field; set => SetProperty(ref field, value); }
 
-    public string StreamSecurity { get; set; }
-    public string AllowInsecure { get; set; }
-    public string Sni { get; set; }
-    public string Alpn { get; set; } = string.Empty;
-    public string Fingerprint { get; set; }
-    public string PublicKey { get; set; }
-    public string ShortId { get; set; }
-    public string SpiderX { get; set; }
-    public string Mldsa65Verify { get; set; }
+    public string StreamSecurity { get => field; set => SetProperty(ref field, value); }
+    public string AllowInsecure { get => field; set => SetProperty(ref field, value); }
+    public string Sni { get => field; set => SetProperty(ref field, value); }
+    public string Alpn { get => field; set => SetProperty(ref field, value); } = string.Empty;
+    public string Fingerprint { get => field; set => SetProperty(ref field, value); }
+    public string PublicKey { get => field; set => SetProperty(ref field, value); }
+    public string ShortId { get => field; set => SetProperty(ref field, value); }
+    public string SpiderX { get => field; set => SetProperty(ref field, value); }
+    public string Mldsa65Verify { get => field; set => SetProperty(ref field, value); }
 
     [Obsolete("Use TransportExtra.XhttpExtra instead.")]
-    public string Extra { get; set; }
+    public string Extra { get => field; set => SetProperty(ref field, value); }
 
-    public bool? MuxEnabled { get; set; }
-    public string Cert { get; set; }
-    public string CertSha { get; set; }
-    public string EchConfigList { get; set; }
-    public string VerifyPeerCertByName { get; set; }
-    public string Finalmask { get; set; }
+    public bool? MuxEnabled { get => field; set => SetProperty(ref field, value); }
+    public string Cert { get => field; set => SetProperty(ref field, value); }
+    public string CertSha { get => field; set => SetProperty(ref field, value); }
+    public string EchConfigList { get => field; set => SetProperty(ref field, value); }
+    public string VerifyPeerCertByName { get => field; set => SetProperty(ref field, value); }
+    public string Finalmask { get => field; set => SetProperty(ref field, value); }
 
-    public string ProtoExtra { get; set; }
-    public string TransportExtra { get; set; }
+    public string ProtoExtra { get => field; set => SetProperty(ref field, value); }
+    public string TransportExtra { get => field; set => SetProperty(ref field, value); }
 
     [Obsolete("Use ProtocolExtraItem.Ports instead.")]
-    public string Ports { get; set; }
+    public string Ports { get => field; set => SetProperty(ref field, value); }
 
     [Obsolete("Use ProtocolExtraItem.AlterId instead.")]
-    public int AlterId { get; set; }
+    public int AlterId { get => field; set => SetProperty(ref field, value); }
 
     [Obsolete("Use ProtocolExtraItem.Flow instead.")]
-    public string Flow { get; set; }
+    public string Flow { get => field; set => SetProperty(ref field, value); }
 
     [Obsolete("Use ProfileItem.Password instead.")]
-    public string Id { get; set; }
+    public string Id { get => field; set => SetProperty(ref field, value); }
 
     [Obsolete("Use ProtocolExtraItem.xxx instead.")]
-    public string Security { get; set; }
+    public string Security { get => field; set => SetProperty(ref field, value); }
 }

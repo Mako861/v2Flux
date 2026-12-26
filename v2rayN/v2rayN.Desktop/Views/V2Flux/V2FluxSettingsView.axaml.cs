@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Globalization;
@@ -10,20 +11,23 @@ namespace v2rayN.Desktop.Views.V2Flux;
 public sealed class SettingsSubRow
 {
     public SubItem Sub { get; }
-    public string Title => string.IsNullOrWhiteSpace(Sub.Remarks) ? "Без названия" : Sub.Remarks;
+    public string Title => string.IsNullOrWhiteSpace(Sub.Remarks) ? Loc.Get("V2F_Untitled") : Sub.Remarks;
     public string ModeLabel => ManagedProfilePolicy.IsManagedSubscription(Sub)
         ? "v2Flux"
         : string.IsNullOrWhiteSpace(Sub.UserAgent) || Sub.UserAgent.StartsWith("v2rayN", StringComparison.OrdinalIgnoreCase)
             ? "v2RayN"
-            : "Свой";
+            : Loc.Get("V2F_Custom");
     public string Subtitle
     {
         get
         {
             var url = string.IsNullOrWhiteSpace(Sub.Url) ? "—" : Sub.Url;
-            var ua = string.IsNullOrWhiteSpace(Sub.UserAgent) ? "авто" : Sub.UserAgent;
-            var hours = Sub.AutoUpdateInterval > 0 ? $" · автообновление каждые {Sub.AutoUpdateInterval} ч" : string.Empty;
-            return $"{url}{hours} · UA: {ua}";
+            var ua = string.IsNullOrWhiteSpace(Sub.UserAgent) ? Loc.Get("V2F_S344") : Sub.UserAgent;
+            var minutes = Sub.AutoUpdateInterval;
+            var intervalText = minutes > 0
+                ? (minutes >= 60 ? Loc.Format("V2F_AutoHours", Math.Max(1, minutes / 60)) : Loc.Format("V2F_AutoMinutes", minutes))
+                : string.Empty;
+            return $"{url}{intervalText} · UA: {ua}";
         }
     }
 
@@ -32,26 +36,37 @@ public sealed class SettingsSubRow
 
 public sealed class CoreTypeRow
 {
+    private string _selectedCore;
+    private readonly Action<string>? _onChanged;
+
     public EConfigType ConfigType { get; }
     public string Label => ConfigType.ToString();
     public string[] Options { get; }
-    public string SelectedCore { get; set; }
+    public string SelectedCore
+    {
+        get => _selectedCore;
+        set
+        {
+            if (_selectedCore == value)
+            {
+                return;
+            }
+            _selectedCore = value;
+            _onChanged?.Invoke(value);
+        }
+    }
 
-    public CoreTypeRow(EConfigType configType, string selectedCore, string[] options)
+    public CoreTypeRow(EConfigType configType, string selectedCore, string[] options, Action<string>? onChanged = null)
     {
         ConfigType = configType;
-        SelectedCore = selectedCore;
+        _selectedCore = selectedCore;
         Options = options;
+        _onChanged = onChanged;
     }
 }
 
 public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewModel>
 {
-    private sealed class ActionDisposable(Action onDispose) : IDisposable
-    {
-        public void Dispose() => onDispose();
-    }
-
     private sealed record IntChoiceItem(int Value, string Label)
     {
         public override string ToString() => Label;
@@ -69,9 +84,9 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         EConfigType.Hysteria2, EConfigType.WireGuard, EConfigType.MASQUE
     ];
 
-    private static readonly IntChoiceItem[] FontSizes =
+    private static IntChoiceItem[] CreateFontSizes() =>
     [
-        new(0, "По умолчанию"),
+        new(0, Loc.Get("V2F_S277")),
         new(12, "12"),
         new(13, "13"),
         new(14, "14"),
@@ -79,35 +94,52 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         new(16, "16"),
     ];
 
+    private IntChoiceItem[] _fontSizes = CreateFontSizes();
     private readonly Config _config;
+    private readonly SettingsSaveService _settings;
+    private readonly Dictionary<Control, Action<Config>> _pendingImmediate = [];
+    private bool _savingCore;
+    private readonly List<Action> _loaders = [];
+    private readonly List<Action> _coreLoaders = [];
     private readonly ObservableCollection<SettingsSubRow> _subRows = [];
     private readonly ObservableCollection<CoreTypeRow> _coreTypeRows = [];
     private string _selectedDefaultSubMode = "v2flux";
     private bool _syncingKs;
+    private bool _loadingConfig;
+
+    public bool HasPendingCoreChanges { get; private set; }
 
     public event Action? OpenBackupAndRestoreRequested;
     public event Action? OpenSubscriptionWorkflowRequested;
     public event Action? OpenUwpLoopbackRequested;
     public event Action? OpenFullConfigTemplateRequested;
     public event Action? NavigateUpdatesRequested;
-    public event Action? RunVpnDiagnosticsRequested;
     public event Action? TrafficVisibilityChanged;
+    public event Action<int>? FontSizeChanged;
 
-    public V2FluxSettingsView()
+    public V2FluxSettingsView() : this(new SettingsSaveService(
+        ConfigTextHandler.SaveSettingsAsync, () => StatusBarViewModel.Instance.ReloadRequested.Publish()))
     {
+    }
+
+    internal V2FluxSettingsView(SettingsSaveService settings)
+    {
+        _settings = settings;
         InitializeComponent();
 
         _config = ConfigTextHandler.Config;
         _config.V2FluxItem ??= new();
         _config.TunModeItem ??= new();
         _config.SpeedTestItem ??= new();
+        _config.CoreBasicItem ??= new();
+        _config.Mux4RayItem ??= new();
 
         themeHost.Content = new ThemeSettingView();
         lstSettingsSubs.ItemsSource = _subRows;
         lstCoreTypes.ItemsSource = _coreTypeRows;
 
         cmbLanguage.ItemsSource = Global.LanguageOptions;
-        cmbFontSize.ItemsSource = FontSizes;
+        cmbFontSize.ItemsSource = _fontSizes;
         cmbTunStack.ItemsSource = TunStacks;
         cmbTunMtu.ItemsSource = TunMtus;
         cmbTunIcmp.ItemsSource = TunIcmpModes;
@@ -115,8 +147,6 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         cmbDefFingerprint.ItemsSource = Global.Fingerprints;
         cmbDefUserAgent.ItemsSource = Global.UserAgent;
 
-        // VPN Diagnostics is currently hidden until reworked.
-        rowVpnDiag.IsVisible = false;
         if (!Utils.IsWindows())
         {
             rowHotkeys.IsVisible = false;
@@ -134,9 +164,9 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         btnTabSpeed.Click += (_, _) => SelectCategory(7);
         btnTabCores.Click += (_, _) => SelectCategory(8);
 
-        btnModeV2Flux.Click += (_, _) => SetDefaultSubMode("v2flux");
-        btnModeV2RayN.Click += (_, _) => SetDefaultSubMode("v2rayn");
-        btnModeAsk.Click += (_, _) => SetDefaultSubMode("ask");
+        btnModeV2Flux.Click += async (_, _) => await SetDefaultSubModeAsync("v2flux");
+        btnModeV2RayN.Click += async (_, _) => await SetDefaultSubModeAsync("v2rayn");
+        btnModeAsk.Click += async (_, _) => await SetDefaultSubModeAsync("ask");
 
         btnAddSubInline.Click += async (_, _) => await AddOrEditSubAsync(null);
         btnBackupAndRestore.Click += (_, _) => OpenBackupAndRestoreRequested?.Invoke();
@@ -144,7 +174,6 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         btnUwpLoopback.Click += (_, _) => OpenUwpLoopbackRequested?.Invoke();
         btnFullTemplate.Click += (_, _) => OpenFullConfigTemplateRequested?.Invoke();
         btnSysUpdates.Click += (_, _) => NavigateUpdatesRequested?.Invoke();
-        btnRunVpnDiag.Click += (_, _) => RunVpnDiagnosticsRequested?.Invoke();
         btnCopyProxyCmd.Click += (_, _) => _ = StatusBarViewModel.Instance.CopyProxyCmdToClipboardCmd.Execute().Subscribe(_ => { });
         btnOpenArchive.Click += (_, _) =>
         {
@@ -169,21 +198,40 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             await V2FluxHost.Guard.DisarmHardKillSwitchAsync();
             StatusBarViewModel.Instance.RefreshHealth();
         };
-        btnSaveSettings.Click += async (_, _) => await SaveSettingsAsync();
+        btnDiscardCoreChanges.Click += (_, _) =>
+        {
+            _settings.Discard();
+            LoadFromConfig(coreOnly: true);
+            SetCoreDirty(false);
+            txtStatus.Text = Loc.Get("V2F_Discarded");
+        };
+        btnSaveSettings.Click += async (_, _) => await SaveCoreSettingsAsync();
 
         togKillSwitchSettings.IsCheckedChanged += (_, _) =>
         {
-            if (_syncingKs) return;
+            if (_syncingKs)
+            {
+                return;
+            }
             var target = togKillSwitchSettings.IsChecked == true;
-            if (target == StatusBarViewModel.Instance.KillSwitchOn) return;
+            if (target == StatusBarViewModel.Instance.KillSwitchOn)
+            {
+                return;
+            }
             _ = StatusBarViewModel.Instance.ToggleKillSwitchCmd.Execute().Subscribe(_ => { });
         };
 
+        Loc.Watch(this, RefreshLanguage);
+        RegisterSettings();
         LoadFromConfig();
+        SetCoreDirty(false);
 
         this.WhenActivated(disposables =>
         {
-            if (ViewModel is null) return;
+            if (ViewModel is null)
+            {
+                return;
+            }
 
             this.BindCommand(ViewModel, vm => vm.SubSettingCmd, v => v.btnOpenSubs).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.SubUpdateCmd, v => v.btnSubUpdAllDirect).DisposeWith(disposables);
@@ -202,11 +250,11 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             this.BindCommand(ViewModel, vm => vm.ReloadCmd, v => v.btnReloadService).DisposeWith(disposables);
 
             NotifyCollectionChangedEventHandler subChanged = (_, _) => RefreshSubRows();
-            ViewModel.ProfilesViewModel.SubItems.CollectionChanged += subChanged;
+            var subscriptions = ViewModel.ProfilesViewModel.SubItems;
+            subscriptions.CollectionChanged += subChanged;
             new ActionDisposable(() =>
             {
-                if (ViewModel is not null)
-                    ViewModel.ProfilesViewModel.SubItems.CollectionChanged -= subChanged;
+                subscriptions.CollectionChanged -= subChanged;
             }).DisposeWith(disposables);
             RefreshSubRows();
 
@@ -218,14 +266,325 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
                     try { togKillSwitchSettings.IsChecked = on; }
                     finally { _syncingKs = false; }
                     txtKsSummary.Text = on
-                        ? "Включён. При сбое ядер или TUN прямой выход трафика блокируется."
-                        : "Выключен. Сейчас при сбое в работе VPN трафик пойдёт через обычную сеть.";
+                        ? Loc.Get("V2F_KillOnHint")
+                        : Loc.Get("V2F_S061");
                 })
                 .DisposeWith(disposables);
 
-            LoadFromConfig();
+            if (!HasPendingCoreChanges)
+            {
+                LoadFromConfig();
+            }
         });
     }
+
+    #region Declarative Settings Registry (single source of truth)
+
+    private void RefreshLanguage()
+    {
+        _loadingConfig = true;
+        try
+        {
+            var size = (cmbFontSize.SelectedItem as IntChoiceItem)?.Value ?? _config.UiItem.CurrentFontSize;
+            _fontSizes = CreateFontSizes();
+            cmbFontSize.ItemsSource = _fontSizes;
+            cmbFontSize.SelectedItem = _fontSizes.FirstOrDefault(x => x.Value == size) ?? _fontSizes[0];
+        }
+        finally
+        {
+            _loadingConfig = false;
+        }
+        txtKsSummary.Text = Loc.Get(togKillSwitchSettings.IsChecked == true ? "V2F_KillOnHint" : "V2F_S061");
+        SetCoreDirty(HasPendingCoreChanges);
+        RefreshSubRows();
+    }
+
+    private void RegisterSettings()
+    {
+        // Language & Font (immediate)
+        _loaders.Add(() =>
+            cmbLanguage.SelectedItem = Global.LanguageOptions.FirstOrDefault(x => x.Value == _config.UiItem.CurrentLanguage)
+                ?? Global.LanguageOptions.FirstOrDefault());
+        cmbLanguage.SelectionChanged += async (_, _) =>
+        {
+            if (_loadingConfig || cmbLanguage.SelectedItem is not LanguageOption langOpt)
+            {
+                return;
+            }
+            if (!_pendingImmediate.ContainsKey(cmbLanguage) &&
+                string.Equals(_config.UiItem.CurrentLanguage, langOpt.Value, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            await SaveImmediateAsync(cmbLanguage,
+                config => config.UiItem.CurrentLanguage = langOpt.Value,
+                () => cmbLanguage.SelectedItem = Global.LanguageOptions.FirstOrDefault(x => x.Value == _config.UiItem.CurrentLanguage),
+                () =>
+                {
+                    if (!string.IsNullOrWhiteSpace(langOpt.Value))
+                    {
+                        Thread.CurrentThread.CurrentUICulture = new CultureInfo(langOpt.Value);
+                        V2FluxLocalization.Apply(langOpt.Value);
+                        (Application.Current as App)?.RefreshTrayMenu();
+                    }
+                    return Task.CompletedTask;
+                });
+        };
+
+        _loaders.Add(() =>
+            cmbFontSize.SelectedItem = _fontSizes.FirstOrDefault(x => x.Value == _config.UiItem.CurrentFontSize)
+                ?? _fontSizes[0]);
+        cmbFontSize.SelectionChanged += async (_, _) =>
+        {
+            if (_loadingConfig || cmbFontSize.SelectedItem is not IntChoiceItem fontOpt)
+            {
+                return;
+            }
+            if (!_pendingImmediate.ContainsKey(cmbFontSize) && _config.UiItem.CurrentFontSize == fontOpt.Value)
+            {
+                return;
+            }
+            await SaveImmediateAsync(cmbFontSize,
+                config => config.UiItem.CurrentFontSize = fontOpt.Value,
+                () => cmbFontSize.SelectedItem = _fontSizes.FirstOrDefault(x => x.Value == _config.UiItem.CurrentFontSize),
+                () =>
+                {
+                    FontSizeChanged?.Invoke(fontOpt.Value);
+                    return Task.CompletedTask;
+                });
+        };
+
+        // Default subscription mode (immediate)
+        _loaders.Add(() =>
+        {
+            var mode = string.IsNullOrWhiteSpace(_config.V2FluxItem.DefaultSubscriptionMode)
+                ? "v2flux"
+                : _config.V2FluxItem.DefaultSubscriptionMode.ToLowerInvariant();
+            SetDefaultSubMode(mode is ("v2flux" or "v2rayn" or "ask") ? mode : "v2flux");
+        });
+
+        // Immediate toggles
+        BindImmediateToggle(togDoubleClick, () => _config.UiItem.DoubleClick2Activate, static (c, v) => c.UiItem.DoubleClick2Activate = v);
+        BindImmediateToggle(togAutoRun, () => _config.GuiItem.AutoRun, static (c, v) => c.GuiItem.AutoRun = v, () => AutoStartupHandler.UpdateTask(_config));
+        BindImmediateToggle(togHide2Tray, () => _config.UiItem.Hide2TrayWhenClose, static (c, v) => c.UiItem.Hide2TrayWhenClose = v);
+        BindImmediateToggle(togShowTrafficCard, () => !_config.V2FluxItem.HideHomeTraffic, static (c, v) => c.V2FluxItem.HideHomeTraffic = !v, () =>
+        {
+            TrafficVisibilityChanged?.Invoke();
+            return Task.CompletedTask;
+        });
+        BindImmediateToggle(togAutoHideStartup, () => _config.UiItem.AutoHideStartup, static (c, v) => c.UiItem.AutoHideStartup = v);
+        BindImmediateToggle(togKeepOlderDedupl, () => _config.GuiItem.KeepOlderDedupl, static (c, v) => c.GuiItem.KeepOlderDedupl = v);
+        BindImmediateToggle(togEnableDragDropSort, () => _config.UiItem.EnableDragDropSort, static (c, v) => c.UiItem.EnableDragDropSort = v);
+        BindImmediateToggle(togConfirmTunDisable, () => _config.V2FluxItem.ConfirmTunDisable, static (c, v) => c.V2FluxItem.ConfirmTunDisable = v);
+        BindImmediateToggle(togGuiLogEnabled, () => _config.GuiItem.EnableLog, static (c, v) => c.GuiItem.EnableLog = v);
+
+        // Immediate text inputs (saved on LostFocus)
+        BindImmediateNumber(txtGeoAutoUpdateInterval, () => _config.RoutingBasicItem.AutoUpdateInterval,
+            static (c, v) => c.RoutingBasicItem.AutoUpdateInterval = v, minimum: 0);
+        BindImmediateText(txtSubConvertUrl, () => _config.GuiItem.SubConvertUrl,
+            static (c, v) => c.GuiItem.SubConvertUrl = v, allowEmpty: true);
+        BindImmediateNumber(txtSpeedTimeout, () => _config.SpeedTestItem.SpeedTestTimeout,
+            static (c, v) => c.SpeedTestItem.SpeedTestTimeout = v);
+        BindImmediateText(txtSpeedPingUrl, () => _config.SpeedTestItem.SpeedPingTestUrl,
+            static (c, v) => c.SpeedTestItem.SpeedPingTestUrl = v);
+        BindImmediateText(txtSpeedTestUrl, () => _config.SpeedTestItem.SpeedTestUrl,
+            static (c, v) => c.SpeedTestItem.SpeedTestUrl = v);
+        BindImmediateNumber(txtMixedConcurrency, () => _config.SpeedTestItem.MixedConcurrencyCount,
+            static (c, v) => c.SpeedTestItem.MixedConcurrencyCount = v);
+        BindImmediateText(txtUdpTestTarget, () => _config.SpeedTestItem.UdpTestTarget,
+            static (c, v) => c.SpeedTestItem.UdpTestTarget = v);
+        BindImmediateText(txtIpApiUrl, () => _config.SpeedTestItem.IPAPIUrl,
+            static (c, v) => c.SpeedTestItem.IPAPIUrl = v, allowEmpty: true);
+
+        // Batched core-restart settings (applied together on SaveCoreSettingsAsync)
+        BindCoreToggle(togGlobalIncludeReject, () => _config.V2FluxItem.GlobalIncludeSubscriptionReject, static (c, v) => c.V2FluxItem.GlobalIncludeSubscriptionReject = v);
+        BindCoreToggle(togEnableStatistics, () => _config.GuiItem.EnableStatistics, static (c, v) => c.GuiItem.EnableStatistics = v);
+        BindCoreToggle(togDisplayRealTimeSpeed, () => _config.GuiItem.DisplayRealTimeSpeed, static (c, v) => c.GuiItem.DisplayRealTimeSpeed = v);
+        BindCoreToggle(togDirectDns, () => _config.V2FluxItem.DirectDnsForDirectRules, static (c, v) => c.V2FluxItem.DirectDnsForDirectRules = v);
+        BindCoreToggle(togDirectXrayEgress, () => _config.V2FluxItem.DirectXrayEgress, static (c, v) => c.V2FluxItem.DirectXrayEgress = v);
+        BindCoreToggle(togXrayRouteOnly, () => _config.TunModeItem.XrayRouteOnly, static (c, v) => c.TunModeItem.XrayRouteOnly = v);
+        BindCoreToggle(togAutoRoute, () => _config.TunModeItem.AutoRoute, static (c, v) => c.TunModeItem.AutoRoute = v);
+        BindCoreToggle(togStrictRoute, () => _config.TunModeItem.StrictRoute, static (c, v) => c.TunModeItem.StrictRoute = v);
+        BindCoreToggle(togEnableIpv6, () => _config.TunModeItem.EnableIPv6Address, static (c, v) => c.TunModeItem.EnableIPv6Address = v);
+        BindCoreToggle(togEnableLegacyProtect, () => _config.TunModeItem.EnableLegacyProtect, static (c, v) => c.TunModeItem.EnableLegacyProtect = v);
+
+        BindCoreCombo<string>(cmbTunStack,
+            () => { var s = string.IsNullOrWhiteSpace(_config.TunModeItem.Stack) ? "system" : _config.TunModeItem.Stack.ToLowerInvariant(); return TunStacks.Contains(s) ? s : "system"; },
+            static (c, v) => c.TunModeItem.Stack = v);
+        BindCoreCombo<int>(cmbTunMtu,
+            () => TunMtus.Contains(_config.TunModeItem.Mtu) ? _config.TunModeItem.Mtu : 1500,
+            static (c, v) => c.TunModeItem.Mtu = v);
+        BindCoreCombo<string>(cmbTunIcmp,
+            () => { var s = _config.TunModeItem.IcmpRouting ?? "reply"; return TunIcmpModes.Contains(s) ? s : "reply"; },
+            static (c, v) => c.TunModeItem.IcmpRouting = v);
+
+        BindCoreText(txtTunIpv4, () => _config.TunModeItem.IPv4Address ?? string.Empty, static (c, v) =>
+        {
+            if (!string.IsNullOrWhiteSpace(v))
+            {
+                c.TunModeItem.IPv4Address = v;
+            }
+        });
+        BindCoreText(txtTunIpv6, () => _config.TunModeItem.IPv6Address ?? string.Empty, static (c, v) =>
+        {
+            if (!string.IsNullOrWhiteSpace(v))
+            {
+                c.TunModeItem.IPv6Address = v;
+            }
+        });
+
+        // pageCore (Inbound + CoreBasicItem + Mux4RayItem)
+        BindCoreText(txtLocalPort, () => (_config.Inbound?.FirstOrDefault()?.LocalPort ?? 10808).ToString(), static (c, v) =>
+        {
+            var inbound = c.Inbound?.FirstOrDefault();
+            if (inbound is not null && int.TryParse(v, out var lp) && lp is > 0 and < 65536)
+            {
+                inbound.LocalPort = lp;
+            }
+        });
+        BindCoreToggle(togSecondLocalPort, () => _config.Inbound?.FirstOrDefault()?.SecondLocalPortEnabled == true, static (c, v) =>
+        {
+            if (c.Inbound?.FirstOrDefault() is { } i)
+            {
+                i.SecondLocalPortEnabled = v;
+            }
+        });
+        BindCoreToggle(togUdpEnabled, () => _config.Inbound?.FirstOrDefault()?.UdpEnabled == true, static (c, v) =>
+        {
+            if (c.Inbound?.FirstOrDefault() is { } i)
+            {
+                i.UdpEnabled = v;
+            }
+        });
+        BindCoreToggle(togSniffingEnabled, () => _config.Inbound?.FirstOrDefault()?.SniffingEnabled == true, static (c, v) =>
+        {
+            if (c.Inbound?.FirstOrDefault() is { } i)
+            {
+                i.SniffingEnabled = v;
+            }
+        });
+        BindCoreToggle(togAllowLan, () => _config.Inbound?.FirstOrDefault()?.AllowLANConn == true, static (c, v) =>
+        {
+            if (c.Inbound?.FirstOrDefault() is { } i)
+            {
+                i.AllowLANConn = v;
+            }
+        });
+
+        BindCoreCombo<string>(cmbLogLevel,
+            () => { var s = _config.CoreBasicItem?.Loglevel ?? "warning"; return LogLevels.Contains(s) ? s : "warning"; },
+            static (c, v) => (c.CoreBasicItem ??= new()).Loglevel = v);
+        BindCoreToggle(togCoreLogEnabled, () => _config.CoreBasicItem?.LogEnabled == true, static (c, v) => (c.CoreBasicItem ??= new()).LogEnabled = v);
+        BindCoreCombo<string>(cmbDefFingerprint, () => _config.CoreBasicItem?.DefFingerprint, static (c, v) => (c.CoreBasicItem ??= new()).DefFingerprint = v);
+        BindCoreCombo<string>(cmbDefUserAgent, () => _config.CoreBasicItem?.DefUserAgent, static (c, v) => (c.CoreBasicItem ??= new()).DefUserAgent = v);
+        BindCoreToggle(togEnableFragment, () => _config.CoreBasicItem?.EnableFragment == true, static (c, v) => (c.CoreBasicItem ??= new()).EnableFragment = v);
+        BindCoreToggle(togEnableFinalFragment, () => _config.CoreBasicItem?.EnableFinalFragment == true, static (c, v) => (c.CoreBasicItem ??= new()).EnableFinalFragment = v);
+        BindCoreToggle(togSboxCacheFile, () => _config.CoreBasicItem?.EnableCacheFile4Sbox == true, static (c, v) => (c.CoreBasicItem ??= new()).EnableCacheFile4Sbox = v);
+        BindCoreText(txtMuxConcurrency, () => _config.Mux4RayItem?.Concurrency?.ToString() ?? string.Empty, static (c, v) =>
+        {
+            if (int.TryParse(v, out var n) && n >= 0)
+            {
+                (c.Mux4RayItem ??= new()).Concurrency = n;
+            }
+        });
+        BindCoreText(txtMuxXudpConcurrency, () => _config.Mux4RayItem?.XudpConcurrency?.ToString() ?? string.Empty, static (c, v) =>
+        {
+            if (int.TryParse(v, out var n) && n >= 0)
+            {
+                (c.Mux4RayItem ??= new()).XudpConcurrency = n;
+            }
+        });
+        BindCoreText(txtSendThrough, () => _config.CoreBasicItem?.SendThrough ?? string.Empty, static (c, v) => (c.CoreBasicItem ??= new()).SendThrough = v);
+    }
+
+    private void BindImmediateToggle(ToggleSwitch control, Func<bool> get, Action<Config, bool> set,
+        Func<Task>? afterSave = null)
+    {
+        void Load() => control.IsChecked = get();
+        _loaders.Add(Load);
+        control.IsCheckedChanged += async (_, _) =>
+        {
+            var target = control.IsChecked == true;
+            if (!_loadingConfig && (get() != target || _pendingImmediate.ContainsKey(control)))
+            {
+                await SaveImmediateAsync(control, c => set(c, target), Load, afterSave);
+            }
+        };
+    }
+
+    private void BindImmediateNumber(TextBox control, Func<int> get, Action<Config, int> set, int minimum = 1)
+    {
+        BindImmediateText(control, () => get().ToString(), (c, value) => set(c, int.Parse(value)),
+            validate: value => int.TryParse(value, out var number) && number >= minimum);
+    }
+
+    private void BindImmediateText(TextBox control, Func<string?> get, Action<Config, string> set,
+        bool allowEmpty = false, Func<string, bool>? validate = null)
+    {
+        void Load() => control.Text = get() ?? string.Empty;
+        _loaders.Add(Load);
+        control.LostFocus += async (_, _) =>
+        {
+            var raw = control.Text?.Trim() ?? string.Empty;
+            if (_loadingConfig || (!_pendingImmediate.ContainsKey(control) && raw == (get() ?? string.Empty)))
+            {
+                return;
+            }
+            if ((!allowEmpty && raw.Length == 0) || validate?.Invoke(raw) == false)
+            {
+                Load();
+                return;
+            }
+            await SaveImmediateAsync(control, c => set(c, raw), () =>
+            {
+                if (control.Text?.Trim() == raw)
+                {
+                    Load();
+                }
+            });
+        };
+    }
+
+    private void BindCoreToggle(ToggleSwitch control, Func<bool> get, Action<Config, bool> set)
+    {
+        _coreLoaders.Add(() => control.IsChecked = get());
+        control.IsCheckedChanged += (_, _) => Stage(control, control.IsChecked == true, set);
+    }
+
+    private void BindCoreText(TextBox control, Func<string> get, Action<Config, string> set)
+    {
+        _coreLoaders.Add(() => control.Text = get());
+        control.PropertyChanged += (_, args) =>
+        {
+            if (args.Property == TextBox.TextProperty)
+            {
+                Stage(control, control.Text?.Trim() ?? string.Empty, set);
+            }
+        };
+    }
+
+    private void BindCoreCombo<T>(ComboBox control, Func<T?> get, Action<Config, T> set)
+    {
+        _coreLoaders.Add(() => control.SelectedItem = get());
+        control.SelectionChanged += (_, _) =>
+        {
+            if (control.SelectedItem is T value)
+            {
+                Stage(control, value, set);
+            }
+        };
+    }
+
+    private void Stage<T>(Control control, T value, Action<Config, T> set)
+    {
+        if (!_loadingConfig)
+        {
+            _settings.Stage(control.Name!, value, set);
+            SetCoreDirty(true);
+        }
+    }
+
+    #endregion
 
     public void SelectCategory(int index)
     {
@@ -247,6 +606,75 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         btnModeAsk.Classes.Set("active", mode == "ask");
     }
 
+    private async Task SetDefaultSubModeAsync(string mode)
+    {
+        if (_selectedDefaultSubMode == mode)
+        {
+            return;
+        }
+        SetDefaultSubMode(mode);
+        await SaveImmediateAsync(btnModeV2Flux, c => c.V2FluxItem.DefaultSubscriptionMode = mode,
+            () => SetDefaultSubMode(_config.V2FluxItem.DefaultSubscriptionMode ?? "v2flux"));
+    }
+
+    private void SetCoreDirty(bool dirty)
+    {
+        HasPendingCoreChanges = dirty;
+        btnSaveSettings.Classes.Set("v2f-btn-accent", dirty);
+        btnSaveSettings.Classes.Set("v2f-btn-ghost", !dirty);
+        btnSaveSettings.IsEnabled = dirty && !_savingCore;
+        btnSaveSettings.Content = dirty
+            ? Loc.Get("V2F_ApplyRestart")
+            : Loc.Get("V2F_S209");
+        btnDiscardCoreChanges.IsVisible = dirty;
+        if (dirty)
+        {
+            txtStatus.Text = Loc.Get("V2F_PendingCore");
+        }
+    }
+
+    private async Task SaveImmediateAsync(Control source, Action<Config> edit, Action restore, Func<Task>? afterSave = null)
+    {
+        _pendingImmediate[source] = edit;
+        try
+        {
+            var saved = await _settings.SaveImmediateAsync(edit, afterSave);
+            if (!ReferenceEquals(_pendingImmediate.GetValueOrDefault(source), edit))
+            {
+                return;
+            }
+            if (!saved)
+            {
+                _loadingConfig = true;
+                try
+                {
+                    restore();
+                }
+                finally
+                {
+                    _loadingConfig = false;
+                }
+                txtStatus.Text = Loc.Get("V2F_SaveError");
+                return;
+            }
+            if (!HasPendingCoreChanges)
+            {
+                txtStatus.Text = Loc.Get("V2F_Applied");
+            }
+        }
+        catch (Exception ex)
+        {
+            txtStatus.Text = Loc.Format("V2F_Error", ex.GetType().Name);
+        }
+        finally
+        {
+            if (ReferenceEquals(_pendingImmediate.GetValueOrDefault(source), edit))
+            {
+                _pendingImmediate.Remove(source);
+            }
+        }
+    }
+
     private void RefreshSubRows()
     {
         _subRows.Clear();
@@ -258,7 +686,10 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
 
         foreach (var sub in ViewModel.ProfilesViewModel.SubItems)
         {
-            if (string.IsNullOrEmpty(sub.Id)) continue;
+            if (string.IsNullOrEmpty(sub.Id))
+            {
+                continue;
+            }
             _subRows.Add(new SettingsSubRow(sub));
         }
         txtNoSubs.IsVisible = _subRows.Count == 0;
@@ -274,7 +705,10 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
 
     private async Task AddOrEditSubAsync(SubItem? existing)
     {
-        if (ViewModel is null) return;
+        if (ViewModel is null)
+        {
+            return;
+        }
 
         var item = existing ?? new SubItem
         {
@@ -295,288 +729,92 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         }
     }
 
-    private void LoadFromConfig()
+    private void LoadFromConfig(bool coreOnly = false)
     {
-        cmbLanguage.SelectedItem = Global.LanguageOptions.FirstOrDefault(x => x.Value == _config.UiItem.CurrentLanguage)
-            ?? Global.LanguageOptions.FirstOrDefault();
-        cmbFontSize.SelectedItem = FontSizes.FirstOrDefault(x => x.Value == _config.UiItem.CurrentFontSize)
-            ?? FontSizes[0];
-
-        var mode = string.IsNullOrWhiteSpace(_config.V2FluxItem.DefaultSubscriptionMode)
-            ? "v2flux"
-            : _config.V2FluxItem.DefaultSubscriptionMode.ToLowerInvariant();
-        if (mode is not ("v2flux" or "v2rayn" or "ask")) mode = "v2flux";
-        SetDefaultSubMode(mode);
-
-        var stack = string.IsNullOrWhiteSpace(_config.TunModeItem.Stack)
-            ? "system"
-            : _config.TunModeItem.Stack.ToLowerInvariant();
-        cmbTunStack.SelectedItem = TunStacks.Contains(stack) ? stack : "system";
-
-        togDoubleClick.IsChecked = _config.UiItem.DoubleClick2Activate;
-        togAutoRun.IsChecked = _config.GuiItem.AutoRun;
-        togHide2Tray.IsChecked = _config.UiItem.Hide2TrayWhenClose;
-        togShowTrafficCard.IsChecked = !_config.V2FluxItem.HideHomeTraffic;
-        togEnableStatistics.IsChecked = _config.GuiItem.EnableStatistics;
-        togDisplayRealTimeSpeed.IsChecked = _config.GuiItem.DisplayRealTimeSpeed;
-        togAutoHideStartup.IsChecked = _config.UiItem.AutoHideStartup;
-        togKeepOlderDedupl.IsChecked = _config.GuiItem.KeepOlderDedupl;
-        togEnableDragDropSort.IsChecked = _config.UiItem.EnableDragDropSort;
-        txtGeoAutoUpdateInterval.Text = _config.RoutingBasicItem.AutoUpdateInterval.ToString();
-        txtSubConvertUrl.Text = _config.GuiItem.SubConvertUrl ?? string.Empty;
-
-        togDirectDns.IsChecked = _config.V2FluxItem.DirectDnsForDirectRules;
-        togDirectXrayEgress.IsChecked = _config.V2FluxItem.DirectXrayEgress;
-        togXrayRouteOnly.IsChecked = _config.TunModeItem.XrayRouteOnly;
-        togAutoRoute.IsChecked = _config.TunModeItem.AutoRoute;
-        togStrictRoute.IsChecked = _config.TunModeItem.StrictRoute;
-        togEnableIpv6.IsChecked = _config.TunModeItem.EnableIPv6Address;
-        togEnableLegacyProtect.IsChecked = _config.TunModeItem.EnableLegacyProtect;
-        cmbTunMtu.SelectedItem = TunMtus.Contains(_config.TunModeItem.Mtu) ? _config.TunModeItem.Mtu : 1500;
-        var icmp = _config.TunModeItem.IcmpRouting ?? "reply";
-        cmbTunIcmp.SelectedItem = TunIcmpModes.Contains(icmp) ? icmp : "reply";
-        txtTunIpv4.Text = _config.TunModeItem.IPv4Address ?? string.Empty;
-        txtTunIpv6.Text = _config.TunModeItem.IPv6Address ?? string.Empty;
-        togConfirmTunDisable.IsChecked = _config.V2FluxItem.ConfirmTunDisable;
-
-        txtSpeedTimeout.Text = _config.SpeedTestItem.SpeedTestTimeout.ToString();
-        txtSpeedPingUrl.Text = _config.SpeedTestItem.SpeedPingTestUrl ?? string.Empty;
-        txtSpeedTestUrl.Text = _config.SpeedTestItem.SpeedTestUrl ?? string.Empty;
-        txtMixedConcurrency.Text = _config.SpeedTestItem.MixedConcurrencyCount.ToString();
-        txtUdpTestTarget.Text = _config.SpeedTestItem.UdpTestTarget ?? string.Empty;
-        txtIpApiUrl.Text = _config.SpeedTestItem.IPAPIUrl ?? string.Empty;
-
-        // pageCore
-        var inbound = _config.Inbound?.FirstOrDefault();
-        if (inbound is not null)
-        {
-            txtLocalPort.Text = inbound.LocalPort.ToString();
-            togSecondLocalPort.IsChecked = inbound.SecondLocalPortEnabled;
-            togUdpEnabled.IsChecked = inbound.UdpEnabled;
-            togSniffingEnabled.IsChecked = inbound.SniffingEnabled;
-            togAllowLan.IsChecked = inbound.AllowLANConn;
-        }
-        var logLvl = _config.CoreBasicItem?.Loglevel ?? "warning";
-        cmbLogLevel.SelectedItem = LogLevels.Contains(logLvl) ? logLvl : "warning";
-        togCoreLogEnabled.IsChecked = _config.CoreBasicItem?.LogEnabled == true;
-        togGuiLogEnabled.IsChecked = _config.GuiItem.EnableLog;
-        cmbDefFingerprint.SelectedItem = _config.CoreBasicItem?.DefFingerprint;
-        cmbDefUserAgent.SelectedItem = _config.CoreBasicItem?.DefUserAgent;
-        togEnableFragment.IsChecked = _config.CoreBasicItem?.EnableFragment == true;
-        togEnableFinalFragment.IsChecked = _config.CoreBasicItem?.EnableFinalFragment == true;
-        togSboxCacheFile.IsChecked = _config.CoreBasicItem?.EnableCacheFile4Sbox == true;
-        txtMuxConcurrency.Text = _config.Mux4RayItem?.Concurrency?.ToString() ?? string.Empty;
-        txtMuxXudpConcurrency.Text = _config.Mux4RayItem?.XudpConcurrency?.ToString() ?? string.Empty;
-        txtSendThrough.Text = _config.CoreBasicItem?.SendThrough ?? string.Empty;
-
-        // pageCores
-        _config.CoreTypeItem ??= [];
-        _coreTypeRows.Clear();
-        foreach (var cfgType in ConfigurableConfigTypes)
-        {
-            var entry = _config.CoreTypeItem.FirstOrDefault(x => x.ConfigType == cfgType);
-            var cur = entry?.CoreType.ToString() ?? nameof(ECoreType.Xray);
-            if (!CoreOptions.Contains(cur)) cur = nameof(ECoreType.Xray);
-            _coreTypeRows.Add(new CoreTypeRow(cfgType, cur, CoreOptions));
-        }
-    }
-
-    private async Task SaveSettingsAsync()
-    {
-        btnSaveSettings.IsEnabled = false;
-        txtStatus.Text = string.Empty;
+        _loadingConfig = true;
         try
         {
-            var oldLang = _config.UiItem.CurrentLanguage;
-            var oldAutoRun = _config.GuiItem.AutoRun;
-            var oldHideTraffic = _config.V2FluxItem.HideHomeTraffic;
-            var oldStats = _config.GuiItem.EnableStatistics;
-            var oldRtSpeed = _config.GuiItem.DisplayRealTimeSpeed;
-            var oldStack = _config.TunModeItem.Stack;
-            var oldMtu = _config.TunModeItem.Mtu;
-            var oldIcmp = _config.TunModeItem.IcmpRouting;
-            var oldLegacyProtect = _config.TunModeItem.EnableLegacyProtect;
-            var oldIpv4Addr = _config.TunModeItem.IPv4Address;
-            var oldIpv6Addr = _config.TunModeItem.IPv6Address;
-            var oldDirectDns = _config.V2FluxItem.DirectDnsForDirectRules;
-            var oldDirectEgress = _config.V2FluxItem.DirectXrayEgress;
-            var oldRouteOnly = _config.TunModeItem.XrayRouteOnly;
-            var oldAutoRoute = _config.TunModeItem.AutoRoute;
-            var oldStrictRoute = _config.TunModeItem.StrictRoute;
-            var oldIpv6 = _config.TunModeItem.EnableIPv6Address;
-
-            if (cmbLanguage.SelectedItem is LanguageOption langOpt) _config.UiItem.CurrentLanguage = langOpt.Value;
-            if (cmbFontSize.SelectedItem is IntChoiceItem fontOpt) _config.UiItem.CurrentFontSize = fontOpt.Value;
-            _config.V2FluxItem.DefaultSubscriptionMode = _selectedDefaultSubMode;
-            if (cmbTunStack.SelectedItem is string stackOpt) _config.TunModeItem.Stack = stackOpt;
-            if (cmbTunMtu.SelectedItem is int mtuOpt) _config.TunModeItem.Mtu = mtuOpt;
-            if (cmbTunIcmp.SelectedItem is string icmpOpt) _config.TunModeItem.IcmpRouting = icmpOpt;
-
-            _config.UiItem.DoubleClick2Activate = togDoubleClick.IsChecked == true;
-            _config.GuiItem.AutoRun = togAutoRun.IsChecked == true;
-            _config.UiItem.Hide2TrayWhenClose = togHide2Tray.IsChecked == true;
-            _config.V2FluxItem.HideHomeTraffic = togShowTrafficCard.IsChecked != true;
-            _config.GuiItem.EnableStatistics = togEnableStatistics.IsChecked == true;
-            _config.GuiItem.DisplayRealTimeSpeed = togDisplayRealTimeSpeed.IsChecked == true;
-            _config.UiItem.AutoHideStartup = togAutoHideStartup.IsChecked == true;
-            _config.GuiItem.KeepOlderDedupl = togKeepOlderDedupl.IsChecked == true;
-            _config.UiItem.EnableDragDropSort = togEnableDragDropSort.IsChecked == true;
-            if (int.TryParse(txtGeoAutoUpdateInterval.Text?.Trim(), out var geoInterval) && geoInterval >= 0)
+            if (!coreOnly)
             {
-                _config.RoutingBasicItem.AutoUpdateInterval = geoInterval;
-            }
-            _config.GuiItem.SubConvertUrl = txtSubConvertUrl.Text?.Trim() ?? string.Empty;
-
-            _config.V2FluxItem.DirectDnsForDirectRules = togDirectDns.IsChecked == true;
-            _config.V2FluxItem.DirectXrayEgress = togDirectXrayEgress.IsChecked == true;
-            _config.TunModeItem.XrayRouteOnly = togXrayRouteOnly.IsChecked == true;
-            _config.TunModeItem.AutoRoute = togAutoRoute.IsChecked == true;
-            _config.TunModeItem.StrictRoute = togStrictRoute.IsChecked == true;
-            _config.TunModeItem.EnableIPv6Address = togEnableIpv6.IsChecked == true;
-            _config.TunModeItem.EnableLegacyProtect = togEnableLegacyProtect.IsChecked == true;
-            if (!string.IsNullOrWhiteSpace(txtTunIpv4.Text)) _config.TunModeItem.IPv4Address = txtTunIpv4.Text.Trim();
-            if (!string.IsNullOrWhiteSpace(txtTunIpv6.Text)) _config.TunModeItem.IPv6Address = txtTunIpv6.Text.Trim();
-            _config.V2FluxItem.ConfirmTunDisable = togConfirmTunDisable.IsChecked == true;
-
-            if (int.TryParse(txtSpeedTimeout.Text?.Trim(), out var timeout) && timeout > 0)
-            {
-                _config.SpeedTestItem.SpeedTestTimeout = timeout;
-            }
-            if (!string.IsNullOrWhiteSpace(txtSpeedPingUrl.Text))
-            {
-                _config.SpeedTestItem.SpeedPingTestUrl = txtSpeedPingUrl.Text.Trim();
-            }
-            if (!string.IsNullOrWhiteSpace(txtSpeedTestUrl.Text))
-            {
-                _config.SpeedTestItem.SpeedTestUrl = txtSpeedTestUrl.Text.Trim();
-            }
-            if (int.TryParse(txtMixedConcurrency.Text?.Trim(), out var mixedCount) && mixedCount > 0)
-            {
-                _config.SpeedTestItem.MixedConcurrencyCount = mixedCount;
-            }
-            if (!string.IsNullOrWhiteSpace(txtUdpTestTarget.Text))
-            {
-                _config.SpeedTestItem.UdpTestTarget = txtUdpTestTarget.Text.Trim();
-            }
-            _config.SpeedTestItem.IPAPIUrl = txtIpApiUrl.Text?.Trim() ?? string.Empty;
-
-            // pageCore
-            var coreChanged = false;
-            var inbound = _config.Inbound?.FirstOrDefault();
-            if (inbound is not null)
-            {
-                if (int.TryParse(txtLocalPort.Text?.Trim(), out var lp) && lp is > 0 and < 65536 && inbound.LocalPort != lp)
+                foreach (var load in _loaders)
                 {
-                    inbound.LocalPort = lp;
-                    coreChanged = true;
+                    load();
                 }
-                coreChanged |= inbound.SecondLocalPortEnabled != (togSecondLocalPort.IsChecked == true);
-                inbound.SecondLocalPortEnabled = togSecondLocalPort.IsChecked == true;
-                coreChanged |= inbound.UdpEnabled != (togUdpEnabled.IsChecked == true);
-                inbound.UdpEnabled = togUdpEnabled.IsChecked == true;
-                coreChanged |= inbound.SniffingEnabled != (togSniffingEnabled.IsChecked == true);
-                inbound.SniffingEnabled = togSniffingEnabled.IsChecked == true;
-                coreChanged |= inbound.AllowLANConn != (togAllowLan.IsChecked == true);
-                inbound.AllowLANConn = togAllowLan.IsChecked == true;
             }
-            _config.CoreBasicItem ??= new();
-            if (cmbLogLevel.SelectedItem is string ll && _config.CoreBasicItem.Loglevel != ll)
+            foreach (var load in _coreLoaders)
             {
-                _config.CoreBasicItem.Loglevel = ll;
-                coreChanged = true;
+                load();
             }
-            coreChanged |= _config.CoreBasicItem.LogEnabled != (togCoreLogEnabled.IsChecked == true);
-            _config.CoreBasicItem.LogEnabled = togCoreLogEnabled.IsChecked == true;
-            _config.GuiItem.EnableLog = togGuiLogEnabled.IsChecked == true;
-            if (cmbDefFingerprint.SelectedItem is string fp) _config.CoreBasicItem.DefFingerprint = fp;
-            if (cmbDefUserAgent.SelectedItem is string ua) _config.CoreBasicItem.DefUserAgent = ua;
-            coreChanged |= _config.CoreBasicItem.EnableFragment != (togEnableFragment.IsChecked == true);
-            _config.CoreBasicItem.EnableFragment = togEnableFragment.IsChecked == true;
-            coreChanged |= _config.CoreBasicItem.EnableFinalFragment != (togEnableFinalFragment.IsChecked == true);
-            _config.CoreBasicItem.EnableFinalFragment = togEnableFinalFragment.IsChecked == true;
-            coreChanged |= _config.CoreBasicItem.EnableCacheFile4Sbox != (togSboxCacheFile.IsChecked == true);
-            _config.CoreBasicItem.EnableCacheFile4Sbox = togSboxCacheFile.IsChecked == true;
-            _config.CoreBasicItem.SendThrough = txtSendThrough.Text?.Trim() ?? string.Empty;
-            _config.Mux4RayItem ??= new();
-            if (int.TryParse(txtMuxConcurrency.Text?.Trim(), out var muxC) && muxC >= 0) _config.Mux4RayItem.Concurrency = muxC;
-            if (int.TryParse(txtMuxXudpConcurrency.Text?.Trim(), out var xudpC) && xudpC >= 0) _config.Mux4RayItem.XudpConcurrency = xudpC;
 
             // pageCores
-            _config.CoreTypeItem ??= [];
-            foreach (var row in _coreTypeRows)
+            _coreTypeRows.Clear();
+            foreach (var cfgType in ConfigurableConfigTypes)
             {
-                if (!Enum.TryParse<ECoreType>(row.SelectedCore, out var parsedCore)) continue;
-                var existing = _config.CoreTypeItem.FirstOrDefault(x => x.ConfigType == row.ConfigType);
-                if (existing is null)
+                var entry = _config.CoreTypeItem?.FirstOrDefault(x => x.ConfigType == cfgType);
+                var cur = entry?.CoreType.ToString() ?? nameof(ECoreType.Xray);
+                if (!CoreOptions.Contains(cur)) cur = nameof(ECoreType.Xray);
+                _coreTypeRows.Add(new CoreTypeRow(cfgType, cur, CoreOptions, selected =>
                 {
-                    _config.CoreTypeItem.Add(new CoreTypeItem { ConfigType = row.ConfigType, CoreType = parsedCore });
-                    coreChanged = true;
-                }
-                else if (existing.CoreType != parsedCore)
-                {
-                    existing.CoreType = parsedCore;
-                    coreChanged = true;
-                }
+                    if (!_loadingConfig && Enum.TryParse<ECoreType>(selected, out var core))
+                    {
+                        _settings.StageCoreType(cfgType, core);
+                        SetCoreDirty(true);
+                    }
+                }));
             }
-
-            if (await ConfigTextHandler.SaveConfig() != 0)
-            {
-                txtStatus.Text = "Ошибка сохранения.";
-                return;
-            }
-
-            if (oldAutoRun != _config.GuiItem.AutoRun)
-            {
-                await AutoStartupHandler.UpdateTask(_config);
-            }
-
-            if (oldHideTraffic != _config.V2FluxItem.HideHomeTraffic)
-            {
-                TrafficVisibilityChanged?.Invoke();
-            }
-
-            if (!string.Equals(oldLang, _config.UiItem.CurrentLanguage, StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(_config.UiItem.CurrentLanguage))
-            {
-                Thread.CurrentThread.CurrentUICulture = new CultureInfo(_config.UiItem.CurrentLanguage);
-                (Application.Current as App)?.RefreshTrayMenu();
-            }
-
-            var reloadNeeded = coreChanged
-                || oldStats != _config.GuiItem.EnableStatistics
-                || oldRtSpeed != _config.GuiItem.DisplayRealTimeSpeed
-                || !string.Equals(oldStack, _config.TunModeItem.Stack, StringComparison.OrdinalIgnoreCase)
-                || oldMtu != _config.TunModeItem.Mtu
-                || !string.Equals(oldIcmp, _config.TunModeItem.IcmpRouting, StringComparison.OrdinalIgnoreCase)
-                || oldLegacyProtect != _config.TunModeItem.EnableLegacyProtect
-                || !string.Equals(oldIpv4Addr, _config.TunModeItem.IPv4Address, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(oldIpv6Addr, _config.TunModeItem.IPv6Address, StringComparison.OrdinalIgnoreCase)
-                || oldDirectDns != _config.V2FluxItem.DirectDnsForDirectRules
-                || oldDirectEgress != _config.V2FluxItem.DirectXrayEgress
-                || oldRouteOnly != _config.TunModeItem.XrayRouteOnly
-                || oldAutoRoute != _config.TunModeItem.AutoRoute
-                || oldStrictRoute != _config.TunModeItem.StrictRoute
-                || oldIpv6 != _config.TunModeItem.EnableIPv6Address;
-
-            if (reloadNeeded)
-            {
-                txtStatus.Text = "Сохранено · перезапуск ядер…";
-                NoticeManager.Instance.SendMessageEx("Настройки сохранены. Перезапускаем ядра…");
-                StatusBarViewModel.Instance.ReloadRequested.Publish();
-            }
-            else
-            {
-                txtStatus.Text = "Сохранено";
-                NoticeManager.Instance.SendMessageEx("Настройки сохранены.");
-            }
-        }
-        catch (Exception ex)
-        {
-            txtStatus.Text = $"Ошибка: {ex.GetType().Name}";
         }
         finally
         {
-            btnSaveSettings.IsEnabled = true;
+            _loadingConfig = false;
+        }
+    }
+
+    internal async Task<bool> TryLeaveAsync(Func<Task<bool>> confirm)
+    {
+        if (_savingCore)
+        {
+            return false;
+        }
+        return !HasPendingCoreChanges || (await confirm() && await SaveCoreSettingsAsync());
+    }
+
+    public async Task<bool> SaveCoreSettingsAsync()
+    {
+        if (_savingCore || !HasPendingCoreChanges)
+        {
+            return !_savingCore;
+        }
+        _savingCore = true;
+        btnSaveSettings.IsEnabled = false;
+        btnDiscardCoreChanges.IsEnabled = false;
+        txtStatus.Text = string.Empty;
+        try
+        {
+            if (!await _settings.SaveCoreAsync())
+            {
+                txtStatus.Text = Loc.Get("V2F_WriteError");
+                return false;
+            }
+
+            SetCoreDirty(_settings.HasChanges);
+            if (HasPendingCoreChanges)
+            {
+                return false;
+            }
+            txtStatus.Text = Loc.Get("V2F_Restarting");
+            NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_SavedNotice"));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            txtStatus.Text = Loc.Format("V2F_Error", ex.GetType().Name);
+            return false;
+        }
+        finally
+        {
+            _savingCore = false;
+            btnDiscardCoreChanges.IsEnabled = true;
+            btnSaveSettings.IsEnabled = HasPendingCoreChanges;
         }
     }
 }

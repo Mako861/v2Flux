@@ -14,12 +14,18 @@ public static class XrayConfigAdapter
         var outbounds = config["outbounds"] as JsonArray ?? throw new InvalidOperationException("Xray config has no outbounds.");
         var main = outbounds.FirstOrDefault() as JsonObject ?? throw new InvalidOperationException("Xray config has no main outbound.");
         var mainTag = JsonSupport.StrictString(main["tag"]);
-        if (mainTag is null && main["tag"] is not null) throw new InvalidOperationException("Main outbound tag must be a string.");
+        if (mainTag is null && main["tag"] is not null)
+        {
+            throw new InvalidOperationException("Main outbound tag must be a string.");
+        }
         if (string.IsNullOrWhiteSpace(mainTag)) main["tag"] = mainTag = "proxy";
         var protocols = ReadOutboundProtocols(outbounds);
         NormalizeLegacyOutbounds(outbounds, report);
         var mainProtocol = JsonSupport.StrictString(main["protocol"]);
-        if (string.IsNullOrWhiteSpace(mainProtocol)) throw new InvalidOperationException("Main outbound has no protocol.");
+        if (string.IsNullOrWhiteSpace(mainProtocol))
+        {
+            throw new InvalidOperationException("Main outbound has no protocol.");
+        }
         if (mainProtocol.Equals("freedom", StringComparison.OrdinalIgnoreCase)
             || mainProtocol.Equals("blackhole", StringComparison.OrdinalIgnoreCase)
             || mainProtocol.Equals("dns", StringComparison.OrdinalIgnoreCase))
@@ -29,16 +35,25 @@ public static class XrayConfigAdapter
         }
 
         if (main.Any(pair => pair.Key.Equals("proxySettings", StringComparison.OrdinalIgnoreCase)))
+        {
             throw new InvalidOperationException("Main outbound has legacy proxySettings; adaptation refused to avoid protect bypass.");
+        }
 
         // The remaining outbounds stay in the config (e.g. for observatory).
         foreach (var outbound in outbounds.Cast<JsonObject>())
         {
-            if (!outbound.TryGetPropertyValue("streamSettings", out var settings)) continue;
+            if (!outbound.TryGetPropertyValue("streamSettings", out var settings))
+            {
+                continue;
+            }
             if (settings is not JsonObject)
+            {
                 throw new InvalidOperationException("Invalid outbound streamSettings: expected an object; refuse to avoid protect bypass.");
+            }
             if (HasTransportDownlink(settings))
+            {
                 throw new InvalidOperationException("unsupported transport downlink; refuse to avoid protect bypass");
+            }
         }
 
         var stream = main["streamSettings"] as JsonObject ?? new JsonObject();
@@ -114,14 +129,28 @@ public static class XrayConfigAdapter
         var protocols = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var node in outbounds)
         {
-            if (node is not JsonObject outbound) throw new InvalidOperationException("Xray outbound must be an object.");
+            if (node is not JsonObject outbound)
+            {
+                throw new InvalidOperationException("Xray outbound must be an object.");
+            }
             RequireCanonicalKeys(outbound, "tag", "protocol", "streamSettings");
             if (outbound["tag"] is { } tagNode && JsonSupport.StrictString(tagNode) is null)
+            {
                 throw new InvalidOperationException("Xray outbound tag must be a string.");
+            }
             var tag = JsonSupport.StrictString(outbound["tag"]);
-            if (string.IsNullOrEmpty(tag)) continue;
-            if (tag == "v2fl-protect") throw new InvalidOperationException("Reserved protect outbound tag.");
-            if (!tags.Add(tag)) throw new InvalidOperationException("Duplicate Xray outbound tag.");
+            if (string.IsNullOrEmpty(tag))
+            {
+                continue;
+            }
+            if (tag == "v2fl-protect")
+            {
+                throw new InvalidOperationException("Reserved protect outbound tag.");
+            }
+            if (!tags.Add(tag))
+            {
+                throw new InvalidOperationException("Duplicate Xray outbound tag.");
+            }
             if (JsonSupport.StrictString(outbound["protocol"]) is { } protocol && !string.IsNullOrWhiteSpace(protocol))
                 protocols.Add(tag, protocol);
         }
@@ -137,7 +166,9 @@ public static class XrayConfigAdapter
             foreach (var name in names)
             {
                 if (key != name && key.Equals(name, StringComparison.OrdinalIgnoreCase))
+                {
                     throw new InvalidOperationException($"Xray outbound config must use canonical '{name}' property spelling.");
+                }
             }
         }
     }
@@ -179,9 +210,15 @@ public static class XrayConfigAdapter
     {
         foreach (var node in outbounds)
         {
-            if (node is not JsonObject outbound) continue;
+            if (node is not JsonObject outbound)
+            {
+                continue;
+            }
             var protocol = JsonSupport.StrictString(outbound["protocol"])?.ToLowerInvariant();
-            if (outbound["settings"] is not JsonObject settings) continue;
+            if (outbound["settings"] is not JsonObject settings)
+            {
+                continue;
+            }
 
             if (protocol is "vless" or "vmess"
                 && settings["vnext"] is JsonArray vnext
@@ -244,9 +281,21 @@ public static class XrayConfigAdapter
 
     private static void Validate(AdapterOptions options)
     {
-        if (options.BridgePort is < 1 or > 65535 || options.ProtectPort is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(options), "Ports must be valid.");
-        if (string.IsNullOrWhiteSpace(options.BridgeUser) || string.IsNullOrWhiteSpace(options.BridgePass)) throw new ArgumentException("Bridge credentials are required.");
-        if (options.BridgePort == options.ProtectPort) throw new ArgumentException("Bridge and protect ports must differ.");
-        if (options.ProtectKey.Length != 16) throw new ArgumentException("AES-128 protect key must contain exactly 16 bytes.");
+        if (options.BridgePort is < 1 or > 65535 || options.ProtectPort is < 1 or > 65535)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "Ports must be valid.");
+        }
+        if (string.IsNullOrWhiteSpace(options.BridgeUser) || string.IsNullOrWhiteSpace(options.BridgePass))
+        {
+            throw new ArgumentException("Bridge credentials are required.");
+        }
+        if (options.BridgePort == options.ProtectPort)
+        {
+            throw new ArgumentException("Bridge and protect ports must differ.");
+        }
+        if (options.ProtectKey.Length != 16)
+        {
+            throw new ArgumentException("AES-128 protect key must contain exactly 16 bytes.");
+        }
     }
 }

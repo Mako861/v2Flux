@@ -29,7 +29,10 @@ internal static class GuardMarker
     {
         try
         {
-            if (File.Exists(MarkerPath)) return true;
+            if (File.Exists(MarkerPath))
+            {
+                return true;
+            }
             var dir = System.IO.Path.GetDirectoryName(MarkerPath);
             return !string.IsNullOrEmpty(dir) && Directory.Exists(dir)
                 && Directory.EnumerateFiles(dir, "*-killswitch.armed").Any();

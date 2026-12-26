@@ -14,31 +14,31 @@
         <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Classes="v2f-kicker" Text="ДИАГНОСТИКА СЕТИ И ЯДЕР" />
+                    <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S087}" />
                     <TextBlock
                         FontSize="23"
                         FontWeight="SemiBold"
                         Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                        Text="Мониторинг" />
+                        Text="{DynamicResource V2F_S088}" />
                     <TextBlock
                         FontSize="13.5"
                         Foreground="{DynamicResource V2FluxMutedBrush}"
-                        Text="Активные соединения, выбор прокси-узлов и поток логов в одном разделе." />
+                        Text="{DynamicResource V2F_S089}" />
                 </StackPanel>
                 <Button
                     x:Name="btnExportDiag"
                     Grid.Column="1"
                     VerticalAlignment="Center"
                     Classes="v2f-btn-accent"
-                    Content="Диагностический лог" />
+                    Content="{DynamicResource V2F_S037}" />
             </Grid>
 
             <Border Classes="v2f-seg" HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal" Spacing="4">
-                    <Button x:Name="btnTabLogs" Classes="v2f-nav-tab active" Content="Поток логов" />
+                    <Button x:Name="btnTabLogs" Classes="v2f-nav-tab active" Content="{DynamicResource V2F_S084}" />
                     <Button x:Name="btnTabConnections" Classes="v2f-nav-tab">
                         <StackPanel Orientation="Horizontal" Spacing="7">
-                            <TextBlock Text="Активные соединения" />
+                            <TextBlock Text="{DynamicResource V2F_S085}" />
                             <Border Classes="v2f-pill" Padding="7,1">
                                 <TextBlock
                                     x:Name="txtConnCount"
@@ -49,7 +49,7 @@
                             </Border>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="btnTabProxies" Classes="v2f-nav-tab" Content="Прокси Mihomo" />
+                    <Button x:Name="btnTabProxies" Classes="v2f-nav-tab" Content="{DynamicResource V2F_S086}" />
                 </StackPanel>
             </Border>
         </StackPanel>

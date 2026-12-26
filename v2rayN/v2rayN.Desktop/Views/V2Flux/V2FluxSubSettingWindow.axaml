@@ -28,12 +28,12 @@
             <!-- Header + Toolbar -->
             <Grid DockPanel.Dock="Top" Margin="0,0,0,12" ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock Classes="v2f-kicker" Text="ПОДПИСКИ" />
+                    <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S038}" />
                     <TextBlock
                         FontSize="19"
                         FontWeight="SemiBold"
                         Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                        Text="Управление подписками" />
+                        Text="{DynamicResource V2F_S235}" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">

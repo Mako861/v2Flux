@@ -10,10 +10,16 @@ internal sealed record LocalReadiness(bool Bridge, bool Controller)
         bool hasBridge = false, hasController = false;
         foreach (var endpoint in listeners)
         {
-            if (!endpoint.Address.Equals(IPAddress.Loopback) && !endpoint.Address.Equals(IPAddress.Any)) continue;
+            if (!endpoint.Address.Equals(IPAddress.Loopback) && !endpoint.Address.Equals(IPAddress.Any))
+            {
+                continue;
+            }
             hasBridge |= endpoint.Port == bridge;
             hasController |= endpoint.Port == controller;
-            if (hasBridge && hasController) break;
+            if (hasBridge && hasController)
+            {
+                break;
+            }
         }
         return new(hasBridge, hasController);
     }
@@ -34,7 +40,10 @@ internal sealed class TunWatchdog : IDisposable
 
     internal bool PortCheckDue(bool tunChanged)
     {
-        if (!tunChanged && Interlocked.Decrement(ref _ticksUntilCheck) > 0) return false;
+        if (!tunChanged && Interlocked.Decrement(ref _ticksUntilCheck) > 0)
+        {
+            return false;
+        }
         Interlocked.Exchange(ref _ticksUntilCheck, PortCheckTicks);
         return true;
     }
@@ -59,7 +68,10 @@ internal sealed class TunWatchdog : IDisposable
             if (Ports.Bridge || Ports.Controller) Logging.SaveLog(nameof(TunWatchdog), ex);
             current = new(false, false);
         }
-        if (current == Ports) return false;
+        if (current == Ports)
+        {
+            return false;
+        }
         Volatile.Write(ref _ports, current);
         return true;
     }
@@ -80,7 +92,10 @@ internal sealed class TunWatchdog : IDisposable
                 _tunPresent = present;
                 var portsChanged = PortCheckDue(tunChanged) && RefreshPorts();
                 if ((portsChanged || tunChanged) && enabled()) changed();
-                if (DateTime.UtcNow - startedAtUtc < StartupGrace || !Observe(present)) continue;
+                if (DateTime.UtcNow - startedAtUtc < StartupGrace || !Observe(present))
+                {
+                    continue;
+                }
 
                 // Wait outside the lifecycle gate. A concurrent stop or reload can
                 // dispose this timer immediately. The owner rechecks under the gate.
@@ -97,7 +112,10 @@ internal sealed class TunWatchdog : IDisposable
     internal bool Observe(bool present)
     {
         _misses = present ? 0 : _misses + 1;
-        if (_misses < MissLimit) return false;
+        if (_misses < MissLimit)
+        {
+            return false;
+        }
         _misses = 0;
         return true;
     }

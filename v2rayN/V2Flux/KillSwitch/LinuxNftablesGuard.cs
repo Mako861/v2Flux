@@ -36,7 +36,10 @@ public sealed class LinuxNftablesGuard : IEgressGuard
         {
             // Deleting an absent table returns ENOENT on older nft versions.
             // Confirm absence separately; permission/command failures are not success.
-            if (!result.Message.Contains("No such file or directory", StringComparison.Ordinal)) return result;
+            if (!result.Message.Contains("No such file or directory", StringComparison.Ordinal))
+            {
+                return result;
+            }
             var query = $"list table inet {Table}";
             var probe = await RunNftAsync(query, null);
             if (probe.Ok || !probe.Message.Contains("No such file or directory", StringComparison.Ordinal)

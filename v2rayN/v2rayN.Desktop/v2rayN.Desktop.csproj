@@ -57,6 +57,7 @@
 	</ItemGroup>
     
     <ItemGroup>
+        <InternalsVisibleTo Include="V2Flux.UiTests" />
         <TrimmerRootDescriptor Include="TrimmerRoots.xml" />
     </ItemGroup>
 </Project>

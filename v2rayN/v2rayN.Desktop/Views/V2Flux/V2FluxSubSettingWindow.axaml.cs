@@ -111,7 +111,10 @@ public partial class V2FluxSubSettingWindow : WindowBase<SubSettingViewModel>
         public bool Execute(DataGridRowDropEventArgs args)
         {
             ArgumentNullException.ThrowIfNull(args);
-            if (!_reorderHandler.Execute(args)) return false;
+            if (!_reorderHandler.Execute(args))
+            {
+                return false;
+            }
             _ = viewModel.SaveSortAsync();
             return true;
         }

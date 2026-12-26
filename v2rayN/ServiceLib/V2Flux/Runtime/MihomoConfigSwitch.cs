@@ -14,7 +14,10 @@ internal sealed class MihomoConfigSwitch(string previousYaml, Func<string, Task<
 
     internal async Task<bool> RestoreAsync()
     {
-        if (!_sent) return true;
+        if (!_sent)
+        {
+            return true;
+        }
         var result = await reload(previousYaml);
         if (!result.Success)
         {

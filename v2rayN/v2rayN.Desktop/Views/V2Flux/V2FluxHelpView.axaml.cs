@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
 using ServiceLib.V2Flux;
 
@@ -10,7 +11,6 @@ public partial class V2FluxHelpView : UserControl
     public event Action<int>? NavigateSettingsRequested;
     public event Action? NavigateUpdatesRequested;
     public event Action? ExportDiagLogRequested;
-    public event Action? RunVpnDiagnosticsRequested;
 
     public V2FluxHelpView()
     {
@@ -18,12 +18,11 @@ public partial class V2FluxHelpView : UserControl
 
         var arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
         txtVersion.Text = Utils.GetDisplayVersion();
-        txtAboutMeta.Text = $"Модификация клиента v2RayN {V2FluxConstants.CoreVersion} ({V2FluxConstants.CoreRevision[..8]}, {arch}, GPL-3.0). Схема работы: Mihomo (TUN + правила) → Xray (соединения).";
+        void RefreshAbout() => txtAboutMeta.Text = Loc.Format("V2F_About", V2FluxConstants.CoreVersion, V2FluxConstants.CoreRevision[..8], arch);
+        RefreshAbout();
+        Loc.Watch(this, RefreshAbout);
 
-        // VPN Diagnostics is currently hidden until reworked.
-        btnVpnDiag.IsVisible = false;
-
-        btnHelpGoHome.Click += (_, _) => NavigateSettingsRequested?.Invoke(0);
+        btnHelpGoHome.Click += (_, _) => NavigateHomeRequested?.Invoke();
         btnHelpGoSettingsKs.Click += (_, _) => NavigateSettingsRequested?.Invoke(1);
         btnHelpGoRules.Click += (_, _) => NavigateRulesRequested?.Invoke();
         btnHelpGoSettingsSubs.Click += (_, _) => NavigateSettingsRequested?.Invoke(0);
@@ -31,13 +30,15 @@ public partial class V2FluxHelpView : UserControl
         btnGithubUpstream.Click += (_, _) => ProcUtils.ProcessStart(V2FluxConstants.UpstreamRepositoryUrl);
         btnCheckUpdates.Click += (_, _) => NavigateUpdatesRequested?.Invoke();
         btnDiagLog.Click += (_, _) => ExportDiagLogRequested?.Invoke();
-        btnVpnDiag.Click += (_, _) => RunVpnDiagnosticsRequested?.Invoke();
 
         var coreInfo = CoreInfoManager.Instance.GetCoreInfo();
         foreach (var it in coreInfo.Where(t => t.CoreType is not ECoreType.v2fly and not ECoreType.hysteria))
         {
             var url = it.Url?.Replace(@"/releases", "");
-            if (string.IsNullOrWhiteSpace(url)) continue;
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                continue;
+            }
             var label = string.Format(ResUI.menuWebsiteItem, it.CoreType.ToString().Replace("_", " ")).UpperFirstChar();
             var btn = new Button
             {

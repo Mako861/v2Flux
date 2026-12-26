@@ -43,13 +43,22 @@ internal static class CoreReadiness
     {
         token.ThrowIfCancellationRequested();
         var list = ports.Where(p => p > 0).Distinct().ToArray();
-        if (list.Length == 0) return true;
+        if (list.Length == 0)
+        {
+            return true;
+        }
         var watch = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
             token.ThrowIfCancellationRequested();
-            if (list.All(IsPortFree)) return true;
-            if (watch.Elapsed >= timeout) return false;
+            if (list.All(IsPortFree))
+            {
+                return true;
+            }
+            if (watch.Elapsed >= timeout)
+            {
+                return false;
+            }
             await Task.Delay(100, token);
         }
     }
@@ -69,8 +78,14 @@ internal static class CoreReadiness
         {
             ports.Add(V2FluxHost.Plan.ClashControllerPort ?? AppManager.Instance.StatePort2);
         }
-        if (ports.Count == 0) return true;
-        if (await WaitForPortsFreeAsync(ports, TimeSpan.FromSeconds(5), token)) return true;
+        if (ports.Count == 0)
+        {
+            return true;
+        }
+        if (await WaitForPortsFreeAsync(ports, TimeSpan.FromSeconds(5), token))
+        {
+            return true;
+        }
         var busy = ports.Where(p => !IsPortFree(p)).ToArray();
         Logging.SaveLog($"{_tag}: start aborted, ports still busy after stop: {string.Join(",", busy)}");
         return false;
@@ -161,7 +176,10 @@ internal static class CoreReadiness
     /// </summary>
     internal static async Task<bool> ProbeControllerHttpAsync(int port, string? secret, TimeSpan timeout, CancellationToken token)
     {
-        if (port <= 0) return false;
+        if (port <= 0)
+        {
+            return false;
+        }
         using var handler = new HttpClientHandler { UseProxy = false };
         using var client = new HttpClient(handler) { Timeout = timeout };
         using var request = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/version");

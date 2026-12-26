@@ -74,7 +74,10 @@ internal sealed class TunTransitionCoordinator
     /// <summary>Request ON/OFF for explicit profile activation, unless a newer switch intent superseded it.</summary>
     internal async Task<bool> SetDesiredAsync(bool desired, long expectedRevision)
     {
-        if (!_intent.TryRequest(desired, expectedRevision)) return false;
+        if (!_intent.TryRequest(desired, expectedRevision))
+        {
+            return false;
+        }
         if (desired) _reloadPending = true;
         _setTunUi(desired);
         await RunTransitionLoopAsync();
@@ -193,7 +196,10 @@ internal sealed class TunTransitionCoordinator
         {
             return TunActivationResult.Superseded;
         }
-        if (_hasPrivileges()) return TunActivationResult.Ready;
+        if (_hasPrivileges())
+        {
+            return TunActivationResult.Ready;
+        }
         _preflightRunning = true;
         try
         {

@@ -2,7 +2,7 @@
     x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxServerListActionsWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Подписки и массовые действия"
+    Title="{DynamicResource V2F_S043}"
     Width="640"
     MinWidth="540"
     Background="{DynamicResource V2FluxBgBrush}"
@@ -17,46 +17,46 @@
             <StackPanel Spacing="4">
                 <TextBlock
                     Classes="v2f-kicker"
-                    Text="ОПЕРАЦИИ СО СПИСКОМ ПРОФИЛЕЙ" />
+                    Text="{DynamicResource V2F_S177}" />
                 <TextBlock
                     FontSize="18.5"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                    Text="Подписки и массовые действия" />
+                    Text="{DynamicResource V2F_S043}" />
             </StackPanel>
 
             <!-- Group 1: Subscription Updates -->
             <StackPanel Spacing="8">
-                <TextBlock Classes="v2f-kicker" Text="ОБНОВЛЕНИЕ ПОДПИСОК" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S178}" />
                 <UniformGrid Columns="2" ColumnSpacing="10" RowSpacing="10">
                     <Button x:Name="btnUpdCurDirect" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Текущую без прокси" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Прямое обновление выбранной группы" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S179}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S180}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnUpdCurProxy" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Текущую через прокси" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Использовать активный туннель VPN" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S181}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S182}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnUpdAllDirect" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Все подписки без прокси" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Последовательное обновление всех групп" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S183}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S184}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnUpdAllProxy" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Все подписки через прокси" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Через активное подключение" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S185}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S186}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnWorkflow" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Сценарий обновления" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Автотест, чистка и сортировка" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S187}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S188}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                 </UniformGrid>
@@ -64,54 +64,54 @@
 
             <!-- Group 2: Sorting & Maintenance -->
             <StackPanel Spacing="8">
-                <TextBlock Classes="v2f-kicker" Text="СОРТИРОВКА И ОБСЛУЖИВАНИЕ" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S189}" />
                 <UniformGrid Columns="2" ColumnSpacing="10" RowSpacing="10">
                     <Button x:Name="btnSortPing" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Сортировать по пингу" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Самые быстрые узлы вверх списка" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S190}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S191}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnMixedTest" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Смешанный тест" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Пинг и скорость выбранных серверов" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S192}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S193}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnRemoveDup" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Удалить дубликаты" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Убрать повторяющиеся конфигурации" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S194}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S195}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnRemoveInvalid" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Удалить нерабочие" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Убрать серверы без ответа" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S196}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S197}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnRemoveInsecure" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Удалить небезопасные" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Убрать конфиги без проверки TLS" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S198}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S199}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnGroupAll" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Группа политик (Все)" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Создать группу из всех серверов" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S200}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S201}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnGroupRegion" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Группа по регионам" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Разбить серверы по регионам" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S202}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S203}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnSubSettings" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Настройки подписок" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Режим по умолчанию и список подписок" TextWrapping="Wrap" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S204}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S205}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
                 </UniformGrid>
@@ -123,7 +123,7 @@
                 HorizontalAlignment="Right"
                 MinWidth="110"
                 Classes="v2f-btn-ghost"
-                Content="Закрыть" />
+                Content="{DynamicResource V2F_S104}" />
         </StackPanel>
     </Border>
 </Window>

@@ -26,7 +26,7 @@
                 Width="340"
                 Margin="{StaticResource MarginLr8}"
                 VerticalContentAlignment="Center"
-                PlaceholderText="Поиск по хосту, правилу/цепочке и процессу" />
+                PlaceholderText="{DynamicResource V2F_ConnectionSearch}" />
 
             <Button
                 x:Name="btnConnectionCloseAll"
@@ -92,7 +92,7 @@
                     Grid.Column="0"
                     Margin="0,0,8,2"
                     VerticalAlignment="Top"
-                    Text="Правило:" />
+                    Text="{DynamicResource V2F_RuleLabel}" />
                 <SelectableTextBlock
                     Grid.Row="0"
                     Grid.Column="1"
@@ -105,7 +105,7 @@
                     Grid.Column="0"
                     Margin="0,0,8,2"
                     VerticalAlignment="Top"
-                    Text="Цепочка:" />
+                    Text="{DynamicResource V2F_ChainLabel}" />
                 <SelectableTextBlock
                     Grid.Row="1"
                     Grid.Column="1"
@@ -117,7 +117,7 @@
                     Grid.Column="0"
                     Margin="0,0,8,2"
                     VerticalAlignment="Top"
-                    Text="Процесс:" />
+                    Text="{DynamicResource V2F_ProcessLabel}" />
                 <SelectableTextBlock
                     Grid.Row="2"
                     Grid.Column="1"
@@ -140,8 +140,9 @@
                     HorizontalAlignment="Right"
                     Orientation="Horizontal"
                     Spacing="8">
-                    <Button x:Name="btnCloseProcessConnections" Content="Закрыть соединения процесса" />
-                    <Button x:Name="btnCopySelectedRule" Content="Копировать правило" />
+                    <Button x:Name="btnCloseProcessConnections" Content="{DynamicResource V2F_CloseProcessConnections}" />
+                    <Button x:Name="btnKillProcess" Classes="v2f-btn-danger" Content="{DynamicResource V2F_StopProcess}" />
+                    <Button x:Name="btnCopySelectedRule" Content="{DynamicResource V2F_CopyRule}" />
                 </StackPanel>
             </Grid>
             </ScrollViewer>
@@ -158,10 +159,11 @@
             ItemsSource="{Binding ConnectionItems}">
             <DataGrid.ContextMenu>
                 <ContextMenu>
-                    <MenuItem x:Name="menuCopyRule" Header="Копировать правило" />
+                    <MenuItem x:Name="menuCopyRule" Header="{DynamicResource V2F_CopyRule}" />
                     <Separator />
                     <MenuItem x:Name="menuConnectionClose" Header="{x:Static resx:ResUI.menuConnectionClose}" />
-                    <MenuItem x:Name="menuConnectionCloseProcess" Header="Закрыть все соединения этого процесса" />
+                    <MenuItem x:Name="menuConnectionCloseProcess" Header="{DynamicResource V2F_CloseAllForProcess}" />
+                    <MenuItem x:Name="menuKillProcess" Header="{DynamicResource V2F_StopSystemProcess}" />
                     <MenuItem x:Name="menuConnectionCloseAll" Header="{x:Static resx:ResUI.menuConnectionCloseAll}" />
                 </ContextMenu>
             </DataGrid.ContextMenu>
@@ -174,7 +176,7 @@
                 <DataGridTemplateColumn
                     Width="480"
                     MinWidth="280"
-                    Header="Правило"
+                    Header="{DynamicResource V2F_RuleColumn}"
                     SortMemberPath="Rule"
                     Tag="Rule">
                     <DataGridTemplateColumn.CellTemplate>
@@ -227,12 +229,12 @@
                 <DataGridTextColumn
                     Width="140"
                     Binding="{Binding Source}"
-                    Header="Источник"
+                    Header="{DynamicResource V2F_Source}"
                     Tag="Source" />
                 <DataGridTextColumn
                     Width="170"
                     Binding="{Binding Destination}"
-                    Header="Назначение"
+                    Header="{DynamicResource V2F_Destination}"
                     Tag="Destination" />
                 <DataGridTextColumn
                     Width="70"

@@ -17,7 +17,10 @@ public sealed class TunIntent(bool initial)
     {
         lock (_gate)
         {
-            if (expectedRevision is { } revision && revision != _current.Revision) return false;
+            if (expectedRevision is { } revision && revision != _current.Revision)
+            {
+                return false;
+            }
             if (_current.Desired != desired) _current = new(_current.Revision + 1, desired);
             return true;
         }
@@ -34,7 +37,10 @@ public sealed class TunIntent(bool initial)
     {
         lock (_gate)
         {
-            if (_current != request) return false;
+            if (_current != request)
+            {
+                return false;
+            }
             _current = new(request.Revision, persisted);
             return true;
         }

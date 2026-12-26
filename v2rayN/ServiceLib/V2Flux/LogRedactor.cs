@@ -25,7 +25,10 @@ public static class LogRedactor
 
     public static string Redact(string? text, bool preserveTypeNames = false)
     {
-        if (string.IsNullOrEmpty(text)) return string.Empty;
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
         try
         {
             if (text.Contains('\n') || text.Contains('\r'))
@@ -47,10 +50,15 @@ public static class LogRedactor
 
     private static string RedactLine(string line, bool preserveTypeNames)
     {
-        if (line.Length == 0) return string.Empty;
+        if (line.Length == 0)
+        {
+            return string.Empty;
+        }
         // Never retain an arbitrary raw configuration line supplied by a core or exception.
         if (Configuration.IsMatch(line))
+        {
             return "<configuration redacted>";
+        }
         var value = Url.Replace(line, "<url>");
         value = UserPath.Replace(value, "<user-path>");
         value = Assignments.Replace(value, "${key}<redacted>");
@@ -74,7 +82,10 @@ public static class LogRedactor
             return IPAddress.TryParse(innerZone < 0 ? inner : inner[..innerZone], out var bracketedIpv6)
                 && bracketedIpv6.AddressFamily == AddressFamily.InterNetworkV6;
         }
-        if (!token.Contains('.') && !token.Contains(':')) return false;
+        if (!token.Contains('.') && !token.Contains(':'))
+        {
+            return false;
+        }
         if (token.Contains(':'))
         {
             var separator = token.LastIndexOf(':');

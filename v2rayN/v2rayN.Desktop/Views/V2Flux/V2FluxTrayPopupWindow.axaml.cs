@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -18,11 +19,18 @@ public partial class V2FluxTrayPopupWindow : Window
         public override string ToString() => Label;
     }
 
-    private readonly Application _app;
-    private readonly EventHandler _onAddFromClipboard;
-    private readonly EventHandler _onExit;
+    private readonly Application _app = null!;
+    private readonly EventHandler _onAddFromClipboard = null!;
+    private readonly EventHandler _onExit = null!;
     private bool _updatingUi;
+    private bool _switchingServer;
     private bool _allowClose;
+
+    // Avalonia XAML loader requires a public parameterless constructor.
+    public V2FluxTrayPopupWindow()
+    {
+        InitializeComponent();
+    }
 
     public V2FluxTrayPopupWindow(Application app, EventHandler onAddFromClipboard, EventHandler onExit)
     {
@@ -54,12 +62,12 @@ public partial class V2FluxTrayPopupWindow : Window
             {
                 var result = await V2FluxHost.Guard.DisarmHardKillSwitchAsync();
                 NoticeManager.Instance.Enqueue(result.Success
-                    ? "Kill Switch снят или не был активен."
-                    : $"Не удалось снять Kill Switch: {result.Msg}");
+                    ? Loc.Get("V2F_KillOff")
+                    : Loc.Format("V2F_KillOffFailed", result.Msg));
             }
             catch (Exception ex)
             {
-                NoticeManager.Instance.Enqueue($"Не удалось снять Kill Switch: {ex.Message}");
+                NoticeManager.Instance.Enqueue(Loc.Format("V2F_KillOffFailed", ex.Message));
             }
             finally
             {
@@ -157,7 +165,6 @@ public partial class V2FluxTrayPopupWindow : Window
     public void RefreshState()
     {
         var status = StatusBarViewModel.Instance;
-        var isRu = Thread.CurrentThread.CurrentUICulture.TwoLetterISOLanguageName == "ru";
         var mainVm = (_app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is MainWindow mw
             ? mw.ViewModel
             : null;
@@ -171,7 +178,7 @@ public partial class V2FluxTrayPopupWindow : Window
             var isArmed = V2FluxHost.Guard.IsHardKillSwitchArmed;
             if (isArmed)
             {
-                txtTrayStatus.Text = isRu ? "⛔ Заблокировано Kill Switch" : "⛔ Blocked by Kill Switch";
+                txtTrayStatus.Text = Loc.Get("V2F_TrayBlocked");
             }
             else if (status.EnableTun)
             {
@@ -180,12 +187,12 @@ public partial class V2FluxTrayPopupWindow : Window
                     ? V2FluxDisplayHelpers.StripLeadingFlag(active.Remarks)
                     : V2FluxDisplayHelpers.StripLeadingFlag(status.RunningServerDisplay);
                 txtTrayStatus.Text = string.IsNullOrWhiteSpace(activeName) || activeName == "-"
-                    ? (isRu ? "● VPN включён" : "● VPN ON")
-                    : (isRu ? $"● VPN включён · {activeName}" : $"● VPN ON · {activeName}");
+                    ? (Loc.Get("V2F_TrayOn"))
+                    : (Loc.Format("V2F_TrayProfile", activeName));
             }
             else
             {
-                txtTrayStatus.Text = isRu ? "○ VPN выключен" : "○ VPN OFF";
+                txtTrayStatus.Text = Loc.Get("V2F_S379");
             }
 
             togTrayTun.IsChecked = status.EnableTun;
@@ -195,8 +202,8 @@ public partial class V2FluxTrayPopupWindow : Window
 
             btnTrayDisarmKs.IsVisible = isArmed;
             btnTrayKs.Content = status.KillSwitchOn
-                ? (isRu ? "Kill Switch: включён" : "Kill Switch: ON")
-                : (isRu ? "Kill Switch: выключен" : "Kill Switch: OFF");
+                ? (Loc.Get("V2F_TrayKill"))
+                : (Loc.Get("V2F_S384"));
 
             // Subscriptions ComboBox
             var subChoices = new List<SubChoice>();
@@ -207,7 +214,7 @@ public partial class V2FluxTrayPopupWindow : Window
                 foreach (var sub in pvm.SubItems)
                 {
                     var label = string.IsNullOrEmpty(sub.Id)
-                        ? (isRu ? "Все подписки" : "All subscriptions")
+                        ? (Loc.Get("V2F_S066"))
                         : (string.IsNullOrWhiteSpace(sub.Remarks) ? sub.Id : sub.Remarks);
                     var choice = new SubChoice(sub.Id ?? string.Empty, label, sub);
                     subChoices.Add(choice);
@@ -235,8 +242,8 @@ public partial class V2FluxTrayPopupWindow : Window
                 foreach (var profile in list)
                 {
                     var name = V2FluxDisplayHelpers.StripLeadingFlag(profile.Remarks);
-                    if (string.IsNullOrWhiteSpace(name)) name = profile.Address ?? "Профиль";
-                    if (profile.Delay > 0) name = $"{name} ({profile.Delay} мс)";
+                    if (string.IsNullOrWhiteSpace(name)) name = profile.Address ?? Loc.Get("V2F_S150");
+                    if (profile.Delay > 0) name = Loc.Format("V2F_TrayDelay", name, profile.Delay);
                     var choice = new ServerChoice(profile.IndexId, name);
                     srvChoices.Add(choice);
                     if (profile.IsActive)
@@ -258,7 +265,10 @@ public partial class V2FluxTrayPopupWindow : Window
     private void PositionNearTray()
     {
         var screen = Screens.Primary ?? Screens.All.FirstOrDefault();
-        if (screen is null) return;
+        if (screen is null)
+        {
+            return;
+        }
 
         var area = screen.WorkingArea;
         var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
@@ -273,7 +283,10 @@ public partial class V2FluxTrayPopupWindow : Window
 
     private void TogTrayTun_IsCheckedChanged(object? sender, RoutedEventArgs e)
     {
-        if (_updatingUi) return;
+        if (_updatingUi)
+        {
+            return;
+        }
         var target = togTrayTun.IsChecked == true;
         var status = StatusBarViewModel.Instance;
         if (status.EnableTun != target)
@@ -285,7 +298,10 @@ public partial class V2FluxTrayPopupWindow : Window
 
     private void CmbTraySub_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_updatingUi || cmbTraySub.SelectedItem is not SubChoice choice || choice.Model is null) return;
+        if (_updatingUi || cmbTraySub.SelectedItem is not SubChoice choice || choice.Model is null)
+        {
+            return;
+        }
         var mainVm = (_app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is MainWindow mw
             ? mw.ViewModel
             : null;
@@ -298,14 +314,30 @@ public partial class V2FluxTrayPopupWindow : Window
 
     private async void CmbTrayServer_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_updatingUi || cmbTrayServer.SelectedItem is not ServerChoice choice) return;
+        if (_updatingUi || _switchingServer || cmbTrayServer.SelectedItem is not ServerChoice choice)
+        {
+            return;
+        }
         var mainVm = (_app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is MainWindow mw
             ? mw.ViewModel
             : null;
-        if (mainVm?.ProfilesViewModel is not null)
+        if (mainVm?.ProfilesViewModel is null)
+        {
+            return;
+        }
+        _switchingServer = true;
+        try
         {
             await mainVm.ProfilesViewModel.SetDefaultServer(choice.IndexId);
             RefreshState();
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("V2FluxTrayPopupWindow.SwitchServer", ex);
+        }
+        finally
+        {
+            _switchingServer = false;
         }
     }
 }

@@ -1,3 +1,5 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
+using ServiceLib.V2Flux;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
@@ -6,6 +8,7 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
 {
     private static Config _config;
     private static readonly string _tag = "ClashConnectionsView";
+    private bool _killingProcess;
 
     public ClashConnectionsView()
     {
@@ -16,6 +19,8 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
         btnAutofitColumnWidth.Click += BtnAutofitColumnWidth_Click;
         btnCopySelectedRule.Click += CopyRule_Click;
         menuCopyRule.Click += CopyRule_Click;
+        btnKillProcess.Click += KillProcess_Click;
+        menuKillProcess.Click += KillProcess_Click;
 
         this.WhenActivated(disposables =>
         {
@@ -64,8 +69,57 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
     private async void CopyRule_Click(object? sender, RoutedEventArgs e)
     {
         var rule = ViewModel?.SelectedSource?.Rule;
-        if (string.IsNullOrWhiteSpace(rule)) return;
+        if (string.IsNullOrWhiteSpace(rule))
+        {
+            return;
+        }
         await AvaUtils.SetClipboardData(this, rule);
+    }
+
+    private async void KillProcess_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_killingProcess || ViewModel?.SelectedSource is not { } selected)
+        {
+            return;
+        }
+        var rawProcess = !string.IsNullOrWhiteSpace(selected.Process) ? selected.Process : selected.ProcessPath;
+        var name = V2FluxProcessKiller.NormalizeProcessName(rawProcess);
+        if (string.IsNullOrEmpty(name))
+        {
+            NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_NoProcess"));
+            return;
+        }
+        if (V2FluxProcessKiller.IsProtectedProcessName(name))
+        {
+            NoticeManager.Instance.SendMessageEx(Loc.Format("V2F_ProtectedProcess", name));
+            return;
+        }
+
+        _killingProcess = true;
+        try
+        {
+            var confirm = await UI.ShowYesNo(
+                Loc.Format("V2F_ConfirmStop", name));
+            if (confirm != ButtonResult.Yes)
+            {
+                return;
+            }
+            var result = V2FluxProcessKiller.TryKillByName(name);
+            NoticeManager.Instance.SendMessageEx(result.Message);
+            if (result.Success)
+            {
+                _ = ViewModel.ConnectionCloseProcessCmd.Execute().Subscribe(_ => { });
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog($"{_tag}.KillProcess", ex);
+            NoticeManager.Instance.SendMessageEx(Loc.Format("V2F_StopFailed", name));
+        }
+        finally
+        {
+            _killingProcess = false;
+        }
     }
 
     private void btnClose_Click(object? sender, RoutedEventArgs e)

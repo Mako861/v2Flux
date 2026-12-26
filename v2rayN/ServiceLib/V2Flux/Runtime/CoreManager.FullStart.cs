@@ -57,11 +57,17 @@ public partial class CoreManager
             var starts = await Task.WhenAll(CoreStart(mainContext, token), CoreStartPreService(preContext, token));
             launch.Check();
             Logging.SaveLog($"{_tag}: parallel core start {parallelWatch.ElapsedMilliseconds} ms (main={starts[0]}, pre={starts[1]})");
-            if (!starts[0] || !starts[1]) return false;
+            if (!starts[0] || !starts[1])
+            {
+                return false;
+            }
         }
         else
         {
-            if (!await CoreStart(mainContext, token)) return false;
+            if (!await CoreStart(mainContext, token))
+            {
+                return false;
+            }
         }
         launch.Check();
         var bridgeReady = await CoreReadiness.WaitForProxyPort(preContext, managed, token);
@@ -71,7 +77,10 @@ public partial class CoreManager
             await UpdateFunc(true, ResUI.FailedToRunCore);
             return false;
         }
-        if (!parallelStart && !await CoreStartPreService(preContext, token)) return false;
+        if (!parallelStart && !await CoreStartPreService(preContext, token))
+        {
+            return false;
+        }
         launch.Check();
         Logging.SaveLog($"{_tag}: cores started and bridge ready at {launch.Watch.ElapsedMilliseconds} ms");
 
@@ -81,9 +90,15 @@ public partial class CoreManager
             return false;
         }
 
-        if (!managed) return true;
+        if (!managed)
+        {
+            return true;
+        }
         var error = await CheckManagedPairAsync(launch);
-        if (error is null) return true;
+        if (error is null)
+        {
+            return true;
+        }
         // Stop partial cores before showing a blocking error dialog; otherwise
         // Mihomo can finish creating TUN while the dialog is open and vanish
         // only after the user clicks OK.
@@ -107,19 +122,31 @@ public partial class CoreManager
             var exitedCore = preExited ? _processPreService : mainExited ? _processService : null;
             if (exitedCore is not null)
                 Logging.SaveLog($"{_tag}: core exited while waiting for TUN (pid={exitedCore.Id}, exitCode={exitedCore.ExitCode?.ToString() ?? "unknown"}); recent output:\n{exitedCore.GetRecentOutput()}");
-            if (preExited) return "Mihomo завершился при создании TUN. Проверьте права, Wintun и порты.";
-            if (mainExited) return "Xray завершился во время запуска TUN. Проверьте профиль и лог приложения.";
+            if (preExited)
+            {
+                return "Mihomo завершился при создании TUN. Проверьте права, Wintun и порты.";
+            }
+            if (mainExited)
+            {
+                return "Xray завершился во время запуска TUN. Проверьте профиль и лог приложения.";
+            }
             return "TUN-интерфейс не появился за отведённое время. Проверьте права администратора/root, Wintun и порты.";
         }
 
         var controllerPort = V2FluxHost.Plan.ClashControllerPort ?? AppManager.Instance.StatePort2;
         if (!await CoreReadiness.WaitForProxyPort(null, managed: true, token, portOverride: controllerPort))
+        {
             return "Mihomo не открыл локальный controller.";
+        }
         launch.Check();
         if (_processService is not { HasExited: false } || _processPreService is not { HasExited: false })
+        {
             return ResUI.FailedToRunCore;
+        }
         if (!await V2FluxHost.Plan.VerifyRulesAsync(restoring ? null : launch.Pre!.Node, token))
+        {
             return "Mihomo не подтвердил таблицу правил выбранного профиля.";
+        }
         launch.Check();
         Logging.SaveLog($"{_tag}: managed TUN adapter ready at {launch.Watch.ElapsedMilliseconds} ms (probe {tunWatch.ElapsedMilliseconds} ms)");
         return null;

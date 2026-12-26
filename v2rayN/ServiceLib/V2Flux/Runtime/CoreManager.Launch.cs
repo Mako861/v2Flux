@@ -21,7 +21,10 @@ public partial class CoreManager
         internal void Check()
         {
             Token.ThrowIfCancellationRequested();
-            if (TunDisabled) throw new OperationCanceledException();
+            if (TunDisabled)
+            {
+                throw new OperationCanceledException();
+            }
         }
 
         public void Dispose() => Files.Dispose();
@@ -30,7 +33,10 @@ public partial class CoreManager
     private async Task<bool> CanSkipReloadAsync(ProfileItem candidate, CancellationToken token)
     {
         var host = V2FluxHost.Plan;
-        if (!host.IsCandidateRedundant(candidate)) return false;
+        if (!host.IsCandidateRedundant(candidate))
+        {
+            return false;
+        }
         var ready = IsTunInterfacePresent && host.RunningBridgePort is int port && port > 0
             && await CoreReadiness.WaitForProxyPort(null, managed: true, token, port)
             && await host.VerifyRulesAsync(null, token) && IsCorePairAlive;
@@ -76,7 +82,10 @@ public partial class CoreManager
             var ready = hotSwitch
                 ? await SwitchProfileAsync(launch, showHotSwitchError, allowPortRetry)
                 : await StartFullPairAsync(launch);
-            if (!ready) return false;
+            if (!ready)
+            {
+                return false;
+            }
 
             await PublishLaunchAsync(launch, profileId, hotSwitch);
             return true;
@@ -134,7 +143,10 @@ public partial class CoreManager
         try
         {
             await host.AfterCoreStartedAsync(managedPre);
-            if (launch.Token.IsCancellationRequested) return;
+            if (launch.Token.IsCancellationRequested)
+            {
+                return;
+            }
             if (hotSwitch)
                 await UpdateFunc(false, "Конфигурация Xray переключена. Mihomo и TUN продолжают работать.");
             await UpdateFunc(true, launch.Main.Node.GetSummary());

@@ -2,7 +2,7 @@
     x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxPickPathRuleWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Добавить правило"
+    Title="{DynamicResource V2F_S090}"
     Width="640"
     MinWidth="560"
     Background="{DynamicResource V2FluxBgBrush}"
@@ -20,18 +20,18 @@
                 <TextBlock
                     x:Name="txtKicker"
                     Classes="v2f-kicker"
-                    Text="ВЫБОР ПРОГРАММЫ" />
+                    Text="{DynamicResource V2F_S091}" />
                 <TextBlock
                     x:Name="txtTitle"
                     FontSize="18.5"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                    Text="Добавить правило для программы" />
+                    Text="{DynamicResource V2F_S092}" />
                 <TextBlock
                     x:Name="txtSubtitle"
                     FontSize="13"
                     Foreground="{DynamicResource V2FluxMutedBrush}"
-                    Text="Выберите файл приложения через системный диалог или вставьте путь вручную."
+                    Text="{DynamicResource V2F_S093}"
                     TextWrapping="Wrap" />
             </StackPanel>
 
@@ -42,7 +42,7 @@
                     FontSize="12.5"
                     FontWeight="Medium"
                     Foreground="{DynamicResource V2FluxMutedBrush}"
-                    Text="Путь к программе" />
+                    Text="{DynamicResource V2F_S094}" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBox
                         x:Name="txtPath"
@@ -56,7 +56,7 @@
                         Height="36"
                         Padding="14,0"
                         Classes="v2f-btn-accent"
-                        Content="Обзор…" />
+                        Content="{DynamicResource V2F_S095}" />
                 </Grid>
             </StackPanel>
 
@@ -67,7 +67,7 @@
                         FontSize="12.5"
                         FontWeight="Medium"
                         Foreground="{DynamicResource V2FluxMutedBrush}"
-                        Text="Политика" />
+                        Text="{DynamicResource V2F_S096}" />
                     <ComboBox
                         x:Name="cmbPolicy"
                         Height="36"
@@ -79,7 +79,7 @@
                         FontSize="12.5"
                         FontWeight="Medium"
                         Foreground="{DynamicResource V2FluxMutedBrush}"
-                        Text="Тип совпадения" />
+                        Text="{DynamicResource V2F_S097}" />
                     <ComboBox
                         x:Name="cmbMatchType"
                         Height="36"
@@ -107,13 +107,13 @@
                 <StackPanel Spacing="6">
                     <TextBlock
                         Classes="v2f-kicker"
-                        Text="БУДЕТ ДОБАВЛЕНО ПРАВИЛО" />
+                        Text="{DynamicResource V2F_S098}" />
                     <TextBlock
                         x:Name="txtPreview"
                         FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,Monospace"
                         FontSize="13"
                         Foreground="{DynamicResource V2FluxAmberBrush}"
-                        Text="Укажите путь, чтобы увидеть итоговую строку правила."
+                        Text="{DynamicResource V2F_S099}"
                         TextWrapping="Wrap" />
                     <TextBlock
                         x:Name="txtValidation"
@@ -134,13 +134,13 @@
                     MinWidth="110"
                     Padding="14,8"
                     CornerRadius="9"
-                    Content="Отмена" />
+                    Content="{DynamicResource V2F_S044}" />
                 <Button
                     x:Name="btnConfirm"
                     MinWidth="150"
                     Padding="14,8"
                     Classes="v2f-btn-accent"
-                    Content="Добавить правило"
+                    Content="{DynamicResource V2F_S090}"
                     IsEnabled="False" />
             </StackPanel>
         </StackPanel>

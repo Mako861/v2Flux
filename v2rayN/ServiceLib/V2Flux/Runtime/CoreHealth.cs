@@ -40,7 +40,9 @@ internal static class CoreHealth
             _ => null
         };
         if (errorStatus != null)
+        {
             return errorStatus;
+        }
         if (!snapshot.PairAlive || !snapshot.UsesTun || string.IsNullOrWhiteSpace(snapshot.RunningProfileId)
             || string.IsNullOrWhiteSpace(snapshot.RequestedProfileId))
         {
@@ -68,7 +70,9 @@ internal static class CoreHealth
                 "VPN работает с прежней конфигурацией. Повторите активацию выбранного профиля.");
         }
         if (snapshot.LastError != null)
+        {
             return new(ClientHealthState.Warning, "⚠️ Не удалось применить изменения", "Проверьте лог запуска и повторите применение профиля.");
+        }
         return new(ClientHealthState.Success, "✅ TUN и ядра готовы",
             "Локальные ядра и TUN готовы. Доступность внешних сайтов проверяется отдельно через Speedtest или соединения.");
     }

@@ -4,7 +4,10 @@ internal static class ManagedProfileMatcher
 {
     internal static bool SameSnapshot(List<ProfileItem> previous, List<ProfileItem> current)
     {
-        if (previous.Count != current.Count) return false;
+        if (previous.Count != current.Count)
+        {
+            return false;
+        }
         var ids = previous.ToDictionary(p => p.IndexId);
         return current.All(p => ids.TryGetValue(p.IndexId, out var old)
             && p.Address == old.Address && p.Remarks == old.Remarks);
@@ -24,9 +27,15 @@ internal static class ManagedProfileMatcher
 
         // Only a removed name paired with a new one can be a rename.
         var added = incoming.Keys.Where(p => !oldNames.Contains(p.Remarks)).ToList();
-        if (added.Count == 0) return matches;
+        if (added.Count == 0)
+        {
+            return matches;
+        }
         var removed = previous.Where(p => !newNames.Contains(p.Remarks)).ToList();
-        if (removed.Count == 0) return matches;
+        if (removed.Count == 0)
+        {
+            return matches;
+        }
 
         var oldData = new Dictionary<ProfileItem, JsonObject>();
         foreach (var old in removed)

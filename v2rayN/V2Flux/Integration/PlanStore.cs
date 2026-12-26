@@ -100,7 +100,10 @@ public sealed class PlanStore
     {
         lock (SyncRoot)
         {
-            if (_candidate?.State != state) throw new InvalidOperationException("Mihomo candidate changed during generation.");
+            if (_candidate?.State != state)
+            {
+                throw new InvalidOperationException("Mihomo candidate changed during generation.");
+            }
             _prepared = _candidate;
         }
     }
@@ -158,7 +161,10 @@ public sealed class PlanStore
     {
         lock (SyncRoot)
         {
-            if (_running is not { } state) return;
+            if (_running is not { } state)
+            {
+                return;
+            }
             state.ControllerSecret = null;
             state.IsAdapted = false;
             _running = null;

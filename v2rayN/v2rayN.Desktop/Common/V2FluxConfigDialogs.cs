@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using ServiceLib.Common;
 using ServiceLib.Manager;
 using ServiceLib.V2Flux;
@@ -52,33 +53,33 @@ public static class V2FluxConfigDialogs
                 Logging.SaveLog($"V2FluxConfigDialogs: loaded {(mihomo ? "Mihomo" : "Xray")} config is null (managedRunning={running})");
                 NoticeManager.Instance.SendMessageEx(mihomo
                     ? (running
-                        ? "Загруженный конфиг Mihomo недоступен: нет ни снимка в памяти, ни файла configPre.json. Перезапустите профиль."
-                        : "Загруженного конфига Mihomo сейчас нет: managed-профиль не запущен. Запустите VPN и повторите.")
+                        ? Loc.Get("V2F_MihomoMissing")
+                        : Loc.Get("V2F_MihomoStopped"))
                     : (running
-                        ? "Загруженный конфиг Xray недоступен: нет ни снимка в памяти, ни файла config.json. Перезапустите профиль."
-                        : "Загруженного конфига Xray сейчас нет: managed-профиль не запущен. Запустите VPN и повторите."));
+                        ? Loc.Get("V2F_XrayMissing")
+                        : Loc.Get("V2F_XrayStopped")));
                 return;
             }
-            var status = config.HotReloaded ? "hot-reload" : "загружено при старте/переключении";
+            var status = config.HotReloaded ? "hot-reload" : Loc.Get("V2F_LoadedAtStart");
             var mode = string.IsNullOrWhiteSpace(config.Mode)
                 ? string.Empty
-                : $" • режим: {config.Mode}";
+                : Loc.Format("V2F_ConfigMode", config.Mode);
             var subtitle = $"{config.Source} • {config.CapturedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} • {status}{mode}";
             var notes = config.Notes?.ToList() ?? [];
             if (!string.IsNullOrWhiteSpace(config.FilePath))
             {
                 notes.Insert(0, config.HotReloaded
-                    ? $"Снимок применённой конфигурации; файл на диске ({config.FilePath}) после hot-reload может быть устаревшим."
-                    : $"Файл, переданный ядру при загрузке: {config.FilePath}");
+                    ? Loc.Format("V2F_ConfigSnapshot", config.FilePath)
+                    : Loc.Format("V2F_ConfigLoadedFile", config.FilePath));
             }
             var kind = mihomo ? V2FluxCodeKind.Yaml : V2FluxCodeKind.Json;
-            await ShowPreviewAsync(owner, $"Загруженный конфиг {config.Core}", config.Content, subtitle, notes, kind);
+            await ShowPreviewAsync(owner, Loc.Format("V2F_ConfigLoaded", config.Core), config.Content, subtitle, notes, kind);
         }
         catch (Exception ex)
         {
             Logging.SaveLog("V2FluxConfigDialogs.ShowLoaded", ex);
             var detail = ex.Message.Length > 160 ? ex.Message[..160] : ex.Message;
-            NoticeManager.Instance.SendMessageEx($"Не удалось открыть загруженный конфиг: {ex.GetType().Name}: {detail}");
+            NoticeManager.Instance.SendMessageEx(Loc.Format("V2F_ConfigOpenFailed", ex.GetType().Name, detail));
         }
     }
 }

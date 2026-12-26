@@ -58,7 +58,9 @@ public static class XrayRuleConverter
         var detectedMarker = XrayPayloadParser.DetectMarker(routingRules, report.Warnings);
         marker ??= detectedMarker;
         if (marker is not null && (marker.StartIndex < 0 || marker.EndIndex < marker.StartIndex || marker.EndIndex >= routingRules.Count))
+        {
             throw new ArgumentOutOfRangeException(nameof(marker), "User rules marker is outside the routing array.");
+        }
 
         var lastRule = routingRules.Count - 1;
         while (lastRule >= 0 && (routingRules[lastRule] is not JsonObject tailRule || IsMarker(tailRule))) lastRule--;
@@ -116,7 +118,10 @@ public static class XrayRuleConverter
                 SkipRule(index, "duplicate case-insensitive rule field; entire rule skipped");
                 continue;
             }
-            if (IsMarker(rule)) continue;
+            if (IsMarker(rule))
+            {
+                continue;
+            }
             // XrayConfigAdapter replaces every original inbound with the single
             // v2fl-bridge SOCKS inbound. Conditions are ANDed, so an inboundTag
             // naming only tags that exist in neither the source config nor the
@@ -318,10 +323,16 @@ public static class XrayRuleConverter
         foreach (var pair in source)
         {
             var canonical = RuleFields.GetValueOrDefault(pair.Key, pair.Key);
-            if (!seen.Add(canonical)) return false;
+            if (!seen.Add(canonical))
+            {
+                return false;
+            }
             if (canonical != pair.Key) aliases = true;
         }
-        if (!aliases) return true;
+        if (!aliases)
+        {
+            return true;
+        }
         rule = new JsonObject();
         foreach (var pair in source)
             rule[RuleFields.GetValueOrDefault(pair.Key, pair.Key)] = pair.Value?.DeepClone();
@@ -334,7 +345,10 @@ public static class XrayRuleConverter
         reason = string.Empty;
         foreach (var key in new[] { "domain", "ip", "sourceIP", "port", "sourcePort", "network", "process" })
         {
-            if (!rule.TryGetPropertyValue(key, out var node)) continue;
+            if (!rule.TryGetPropertyValue(key, out var node))
+            {
+                continue;
+            }
             IEnumerable<JsonNode?> values = node is JsonArray array ? array : new JsonNode?[] { node };
             if (!values.Any() || values.Any(value => value is not JsonValue scalar ||
                     (scalar.GetValueKind() != JsonValueKind.String && !(key is "port" or "sourcePort" && scalar.GetValueKind() == JsonValueKind.Number)) ||
@@ -405,9 +419,18 @@ public static class XrayRuleConverter
                     if (!group.Contains(combinedNeg)) group.Add(combinedNeg);
                 }
             }
-            if (key == "port" && group is ["DST-PORT,0-65535"] or ["DST-PORT,1-65535"]) continue;
-            if (key == "sourcePort" && group is ["SRC-PORT,0-65535"] or ["SRC-PORT,1-65535"]) continue;
-            if (key == "network" && group.Count == 2) continue;
+            if (key == "port" && group is ["DST-PORT,0-65535"] or ["DST-PORT,1-65535"])
+            {
+                continue;
+            }
+            if (key == "sourcePort" && group is ["SRC-PORT,0-65535"] or ["SRC-PORT,1-65535"])
+            {
+                continue;
+            }
+            if (key == "network" && group.Count == 2)
+            {
+                continue;
+            }
             groups.Add(group);
         }
         return true;
@@ -438,9 +461,15 @@ public static class XrayRuleConverter
     private static string? ConvertDomain(string value)
     {
         var colon = value.IndexOf(':');
-        if (colon < 0) return $"DOMAIN-KEYWORD,{value}";
+        if (colon < 0)
+        {
+            return $"DOMAIN-KEYWORD,{value}";
+        }
         var body = value[(colon + 1)..];
-        if (string.IsNullOrWhiteSpace(body)) return null;
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
         return value[..colon].ToLowerInvariant() switch
         {
             "geosite" => $"GEOSITE,{body}",
@@ -462,7 +491,9 @@ public static class XrayRuleConverter
     {
         var suffix = noResolve ? NoResolve : string.Empty;
         if (TryExtractGeoIpCode(value, out var code))
+        {
             return $"GEOIP,{code}{suffix}";
+        }
         return TryFormatCidr(value, out var cidr, out var isV6)
             ? $"{(isV6 ? "IP-CIDR6" : "IP-CIDR")},{cidr}{suffix}"
             : null;
@@ -471,7 +502,9 @@ public static class XrayRuleConverter
     private static string? ConvertSourceIp(string value)
     {
         if (TryExtractGeoIpCode(value, out var code))
+        {
             return $"SRC-GEOIP,{code}";
+        }
         return TryFormatCidr(value, out var cidr, out _)
             ? $"SRC-IP-CIDR,{cidr}"
             : null;
@@ -495,10 +528,16 @@ public static class XrayRuleConverter
         isV6 = false;
         var pair = value.Split('/', 2);
         var addressText = pair[0];
-        if (addressText.Contains('%') || !IPAddress.TryParse(addressText, out var address)) return false;
+        if (addressText.Contains('%') || !IPAddress.TryParse(addressText, out var address))
+        {
+            return false;
+        }
         isV6 = address.AddressFamily == AddressFamily.InterNetworkV6;
         // IPAddress also accepts shorthand/octal/hex IPv4 forms that netip.ParsePrefix does not.
-        if (!isV6 && !string.Equals(addressText, address.ToString(), StringComparison.Ordinal)) return false;
+        if (!isV6 && !string.Equals(addressText, address.ToString(), StringComparison.Ordinal))
+        {
+            return false;
+        }
         var maxPrefix = isV6 ? 128 : 32;
         var prefix = maxPrefix;
         if (pair.Length == 2 && (!pair[1].All(char.IsAsciiDigit) ||
@@ -538,7 +577,10 @@ public static class XrayRuleConverter
         }
 
         var body = value[(colon + 1)..];
-        if (string.IsNullOrWhiteSpace(body)) return null;
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
         string? single = value[..colon].ToLowerInvariant() switch
         {
             "name" or "legacy" => $"PROCESS-NAME,{body}",
@@ -581,7 +623,10 @@ public static class XrayRuleConverter
             {
                 if (c == '\\')
                 {
-                    if (++i == value.Length) return false;
+                    if (++i == value.Length)
+                    {
+                        return false;
+                    }
                     continue;
                 }
                 if (inClass)
@@ -596,7 +641,10 @@ public static class XrayRuleConverter
                 }
             }
             if (c == '(') depth++;
-            if (c == ')' && --depth < 0) return false;
+            if (c == ')' && --depth < 0)
+            {
+                return false;
+            }
         }
         return depth == 0 && !inClass;
     }
@@ -615,15 +663,23 @@ public static class XrayRuleConverter
 
     private static string? MapPolicy(string? outbound, string sourceMainTag, string targetProxyName, IReadOnlyDictionary<string, string>? protocols)
     {
-        if (outbound is null) return null;
-        if (outbound == sourceMainTag) return targetProxyName;
+        if (outbound is null)
+        {
+            return null;
+        }
+        if (outbound == sourceMainTag)
+        {
+            return targetProxyName;
+        }
         if (protocols is not null)
+        {
             return protocols.TryGetValue(outbound, out var protocol) ? protocol.ToLowerInvariant() switch
             {
                 "freedom" => "DIRECT",
                 "blackhole" => "REJECT",
                 _ => null
             } : null;
+        }
         return outbound switch
         {
             "direct" => "DIRECT",

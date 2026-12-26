@@ -49,8 +49,14 @@ internal sealed class ConfigRollback
     /// </summary>
     internal bool Restore()
     {
-        if (!_targetChanged) return true;
-        if (_backup is null) return false;
+        if (!_targetChanged)
+        {
+            return true;
+        }
+        if (_backup is null)
+        {
+            return false;
+        }
 
         try
         {
@@ -66,7 +72,10 @@ internal sealed class ConfigRollback
 
     internal void Finish(bool started)
     {
-        if (_finished) return;
+        if (_finished)
+        {
+            return;
+        }
 
         if (started || !_targetChanged)
         {
@@ -110,9 +119,15 @@ internal sealed class ConfigRollback
 
     internal static bool ClearReadOnly(string path)
     {
-        if (!File.Exists(path)) return false;
+        if (!File.Exists(path))
+        {
+            return false;
+        }
         var attributes = File.GetAttributes(path);
-        if ((attributes & FileAttributes.ReadOnly) == 0) return false;
+        if ((attributes & FileAttributes.ReadOnly) == 0)
+        {
+            return false;
+        }
         var writableAttributes = attributes & ~FileAttributes.ReadOnly;
         File.SetAttributes(path, writableAttributes == 0 ? FileAttributes.Normal : writableAttributes);
         return true;
@@ -120,7 +135,10 @@ internal sealed class ConfigRollback
 
     internal static void DeleteTemporaryConfig(string? path, string kind)
     {
-        if (path is null) return;
+        if (path is null)
+        {
+            return;
+        }
         try
         {
             ClearReadOnly(path);

@@ -2,7 +2,7 @@
     x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxExpiryReminderWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Срок действия подписки"
+    Title="{DynamicResource V2F_S012}"
     Width="560"
     MinWidth="460"
     Background="{DynamicResource V2FluxBgBrush}"
@@ -13,13 +13,13 @@
     <Border Margin="18" Classes="v2f-card" Padding="20">
         <StackPanel Spacing="14">
             <StackPanel Spacing="4">
-                <TextBlock Classes="v2f-kicker" Text="ПОДПИСКА" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S013}" />
                 <TextBlock
                     x:Name="txtTitle"
                     FontSize="18.5"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                    Text="Скоро истечёт подписка"
+                    Text="{DynamicResource V2F_S014}"
                     TextWrapping="Wrap" />
                 <TextBlock
                     x:Name="txtMessage"
@@ -48,13 +48,13 @@
                     x:Name="btnWebPage"
                     Padding="14,8"
                     CornerRadius="9"
-                    Content="Кабинет"
+                    Content="{DynamicResource V2F_S015}"
                     IsVisible="False" />
                 <Button
                     x:Name="btnSupport"
                     Padding="14,8"
                     CornerRadius="9"
-                    Content="Поддержка"
+                    Content="{DynamicResource V2F_S016}"
                     IsVisible="False" />
                 <Button
                     x:Name="btnOk"
@@ -62,7 +62,7 @@
                     Padding="14,8"
                     Classes="v2f-btn-accent"
                     FontWeight="SemiBold"
-                    Content="Понятно"
+                    Content="{DynamicResource V2F_S017}"
                     IsDefault="True" />
             </StackPanel>
         </StackPanel>

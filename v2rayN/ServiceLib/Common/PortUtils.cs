@@ -173,7 +173,10 @@ public static class PortUtils
     /// <summary>Checks actual IPv4 loopback bindability for both TCP and UDP.</summary>
     public static bool CanBindLoopbackPort(int port)
     {
-        if (!IsValidPort(port) || IsPortInUse(port)) return false;
+        if (!IsValidPort(port) || IsPortInUse(port))
+        {
+            return false;
+        }
         try
         {
             using var tcp = new TcpListener(IPAddress.Loopback, port);
@@ -194,12 +197,18 @@ public static class PortUtils
     public static int GetFreeLoopbackPort(int preferredPort, IReadOnlySet<int> excludedPorts)
     {
         bool IsAvailable(int port) => !excludedPorts.Contains(port) && CanBindLoopbackPort(port);
-        if (IsAvailable(preferredPort)) return preferredPort;
+        if (IsAvailable(preferredPort))
+        {
+            return preferredPort;
+        }
 
         for (var attempt = 0; attempt < 32; attempt++)
         {
             var candidate = AllocateEphemeralTcpPort();
-            if (IsAvailable(candidate)) return candidate;
+            if (IsAvailable(candidate))
+            {
+                return candidate;
+            }
         }
         throw new InvalidOperationException("Unable to allocate a free v2Flux loopback port.");
     }

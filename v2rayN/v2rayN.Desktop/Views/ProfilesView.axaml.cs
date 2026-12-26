@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using System.Collections.Specialized;
 using Avalonia.VisualTree;
 using DialogHostAvalonia;
@@ -229,10 +230,14 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
     private async void LstProfiles_DoubleTapped(object? sender, TappedEventArgs e)
     {
         if (ViewModel is null || e.Source is not Visual source)
+        {
             return;
+        }
         var row = source as DataGridRow ?? source.FindAncestorOfType<DataGridRow>();
         if (row?.DataContext is not ProfileItemModel profile)
+        {
             return;
+        }
 
         try
         {
@@ -244,7 +249,7 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
         catch (Exception ex)
         {
             Logging.SaveLog(_tag, ex);
-            NoticeManager.Instance.SendMessageEx("Не удалось выполнить действие с профилем. Проверьте журнал.");
+            NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_ProfileActionLog"));
         }
     }
 

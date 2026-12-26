@@ -10,8 +10,14 @@ public static class XrayPayloadParser
     public static IReadOnlyList<XrayPayloadItem> Parse(string json)
     {
         var root = JsonNode.Parse(json) ?? throw new JsonException("Payload is empty.");
-        if (root is JsonObject obj) return [ParseItem(obj)];
-        if (root is not JsonArray array) throw new JsonException("Payload must be a JSON object or array.");
+        if (root is JsonObject obj)
+        {
+            return [ParseItem(obj)];
+        }
+        if (root is not JsonArray array)
+        {
+            throw new JsonException("Payload must be a JSON object or array.");
+        }
 
         var items = new List<XrayPayloadItem>();
         var warnings = new List<string>();
@@ -46,12 +52,18 @@ public static class XrayPayloadParser
 
     internal static UserRulesMarker? DetectMarker(JsonArray? rules, List<string>? warnings = null)
     {
-        if (rules is null) return null;
+        if (rules is null)
+        {
+            return null;
+        }
         var markers = rules.Select((node, index) => (Index: index, Tag: node is JsonObject rule && JsonSupport.TryGetUniquePropertyIgnoreCase(rule, "ruleTag", out var tag) ? JsonSupport.StrictString(tag) : null))
             .Where(x => ContainsMarker(x.Tag))
             .Select(x => (x.Index, x.Tag, Kind: ClassifyMarker(x.Tag!)))
             .ToList();
-        if (markers.Count == 0) return null;
+        if (markers.Count == 0)
+        {
+            return null;
+        }
 
         // The first marker owns the insertion position, including an orphan endpoint.
         var first = markers[0];
@@ -64,7 +76,10 @@ public static class XrayPayloadParser
 
         for (var i = 1; i < markers.Count; i++)
         {
-            if (i == endPosition) continue;
+            if (i == endPosition)
+            {
+                continue;
+            }
             warnings?.Add($"Rule {markers[i].Index}: duplicate or unmatched user rules marker ignored; using position {first.Index}.");
         }
         return new(first.Index, end.Index, first.Tag, end.Tag);
@@ -77,7 +92,10 @@ public static class XrayPayloadParser
         var tag = JsonSupport.StrictString(outbound["tag"]);
         if (string.IsNullOrWhiteSpace(tag)) tag = "proxy";
         var protocol = JsonSupport.StrictString(outbound["protocol"]);
-        if (string.IsNullOrWhiteSpace(protocol)) throw new JsonException("Main outbound has no protocol.");
+        if (string.IsNullOrWhiteSpace(protocol))
+        {
+            throw new JsonException("Main outbound has no protocol.");
+        }
         var remarks = JsonSupport.String(source["remarks"])
             ?? JsonSupport.String(source["remark"])
             ?? JsonSupport.String(source["ps"])

@@ -226,6 +226,7 @@ public class V2FluxItem
     public bool TunOnly { get; set; } = true;
     public bool DirectDnsForDirectRules { get; set; } = true;
     public bool DirectXrayEgress { get; set; } = true;
+    public bool GlobalIncludeSubscriptionReject { get; set; } = true;
     public DateTime? KillSwitchPausedUntil { get; set; }
     // Legacy migration field from pre-0.1.5 Soft/Hard split (null after normalization).
     public bool? KillSwitchHard { get; set; }
@@ -259,12 +260,12 @@ public class SystemProxyItem
     public string? CustomSystemProxyScriptPath { get; set; }
 }
 
-public class WebDavItem
+public class WebDavItem : ServiceLib.V2Flux.ObservableEntityBase
 {
-    public string? Url { get; set; }
-    public string? UserName { get; set; }
-    public string? Password { get; set; }
-    public string? DirName { get; set; }
+    public string? Url { get => field; set => SetProperty(ref field, value); }
+    public string? UserName { get => field; set => SetProperty(ref field, value); }
+    public string? Password { get => field; set => SetProperty(ref field, value); }
+    public string? DirName { get => field; set => SetProperty(ref field, value); }
 }
 
 public class CheckUpdateItem

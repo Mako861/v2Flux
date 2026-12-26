@@ -48,14 +48,20 @@ internal sealed record MihomoRuleCheck(int Count, int Start, IReadOnlyList<UserR
     internal bool Matches(JsonElement table)
     {
         var first = Count - 1 - Rules.Count - Subscription.Count;
-        if (table.GetArrayLength() != Count || first < 0 || Start < first || Start + Rules.Count >= Count) return false;
+        if (table.GetArrayLength() != Count || first < 0 || Start < first || Start + Rules.Count >= Count)
+        {
+            return false;
+        }
         var subscriptionIndex = 0;
         for (var index = first; index < Count - 1; index++)
         {
             var live = table[index];
             var expected = index >= Start && index < Start + Rules.Count
                 ? Rules[index - Start] : Subscription[subscriptionIndex++];
-            if (live.GetProperty("proxy").GetString() != expected.Policy) return false;
+            if (live.GetProperty("proxy").GetString() != expected.Policy)
+            {
+                return false;
+            }
             if (live.TryGetProperty("extra", out var extra) && extra.ValueKind == JsonValueKind.Object
                 && extra.TryGetProperty("disabled", out var disabled) && disabled.ValueKind == JsonValueKind.True)
                 return false;

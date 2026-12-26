@@ -1,3 +1,4 @@
+using System.Globalization;
 using V2Flux.Core;
 
 namespace V2Flux.Tests;
@@ -51,25 +52,37 @@ public class UserRulesDocumentTests
     }
 
     [Test]
-    [Arguments("IP-CIDR,1.2.3.4,DIRECT", "маску")]
-    [Arguments("IP-CIDR,1.2.3.0/33,DIRECT", "маска")]
-    [Arguments("IP-CIDR6,2001:db8::/129,DIRECT", "маска")]
-    [Arguments("DST-PORT,9000-8000,DIRECT", "диапазона")]
-    [Arguments("NETWORK,icmp,DIRECT", "tcp")]
-    [Arguments("DOMAIN-SUFFIX,https://example.com,DIRECT", "схему")]
-    [Arguments("DOMAIN-REGEX,(unclosed,DIRECT", "скобки")]
-    [Arguments(@"DOMAIN-REGEX,example\q,DIRECT", "неверный синтаксис")]
-    [Arguments("PROCESS-NAME-REGEX,[z-a],DIRECT", "неверный синтаксис")]
-    [Arguments("PROCESS-PATH-REGEX,/opt/game/**,DIRECT", "неверный синтаксис")]
-    [Arguments(@"PROCESS-NAME-REGEX,F:\SteamLibrary\MechaBREAK,PROXY", "PROCESS-PATH или PROCESS-PATH-WILDCARD")]
-    [Arguments("PROCESS-NAME-REGEX,C:/Games/app.exe,PROXY", "PROCESS-PATH или PROCESS-PATH-WILDCARD")]
-    [Arguments("PROCESS-NAME-REGEX,/opt/game/app,PROXY", "PROCESS-PATH или PROCESS-PATH-WILDCARD")]
-    [Arguments("UNKNOWN-TYPE,value,DIRECT", "неизвестный тип")]
-    public async Task ValidationRejectsBrokenRules(string line, string expectedFragment)
+    [Arguments("IP-CIDR,1.2.3.4,DIRECT", "маску", "prefix length")]
+    [Arguments("IP-CIDR,1.2.3.0/33,DIRECT", "маска", "prefix length")]
+    [Arguments("IP-CIDR6,2001:db8::/129,DIRECT", "маска", "prefix length")]
+    [Arguments("DST-PORT,9000-8000,DIRECT", "диапазона", "range")]
+    [Arguments("NETWORK,icmp,DIRECT", "tcp", "tcp")]
+    [Arguments("DOMAIN-SUFFIX,https://example.com,DIRECT", "схему", "scheme")]
+    [Arguments("DOMAIN-REGEX,(unclosed,DIRECT", "скобки", "parentheses")]
+    [Arguments(@"DOMAIN-REGEX,example\q,DIRECT", "неверный синтаксис", "invalid regex syntax")]
+    [Arguments("PROCESS-NAME-REGEX,[z-a],DIRECT", "неверный синтаксис", "invalid regex syntax")]
+    [Arguments("PROCESS-PATH-REGEX,/opt/game/**,DIRECT", "неверный синтаксис", "invalid regex syntax")]
+    [Arguments(@"PROCESS-NAME-REGEX,F:\SteamLibrary\MechaBREAK,PROXY", "PROCESS-PATH или PROCESS-PATH-WILDCARD", "PROCESS-PATH or PROCESS-PATH-WILDCARD")]
+    [Arguments("PROCESS-NAME-REGEX,C:/Games/app.exe,PROXY", "PROCESS-PATH или PROCESS-PATH-WILDCARD", "PROCESS-PATH or PROCESS-PATH-WILDCARD")]
+    [Arguments("PROCESS-NAME-REGEX,/opt/game/app,PROXY", "PROCESS-PATH или PROCESS-PATH-WILDCARD", "PROCESS-PATH or PROCESS-PATH-WILDCARD")]
+    [Arguments("UNKNOWN-TYPE,value,DIRECT", "неизвестный тип", "unknown rule type")]
+    public async Task ValidationRejectsBrokenRules(string line, string russian, string english)
     {
-        var entries = UserRulesDocument.Parse(line, Proxy);
-        await Assert.That(entries.Single().Error).IsNotNull();
-        await Assert.That(entries.Single().Error!).Contains(expectedFragment);
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var (language, expected) in new[] { ("ru", russian), ("en", english) })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+                var entry = UserRulesDocument.Parse(line, Proxy).Single();
+                await Assert.That(entry.Error).IsNotNull();
+                await Assert.That(entry.Error!).Contains(expected);
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = original;
+        }
     }
 
     [Test]

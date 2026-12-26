@@ -1,28 +1,28 @@
 namespace ServiceLib.Models.Entities;
 
-public class RoutingItem
+public class RoutingItem : ServiceLib.V2Flux.ObservableEntityBase
 {
     public const int CurrentRuleVersion = 1;
 
     [PrimaryKey]
-    public string Id { get; set; }
+    public string Id { get => field; set => SetProperty(ref field, value); }
 
-    public string Remarks { get; set; }
-    public string Url { get; set; }
-    public string RuleSet { get; set; }
-    public int RuleNum { get; set; }
-    public int RuleVersion { get; set; }
-    public bool Enabled { get; set; } = true;
-    public string CustomIcon { get; set; }
-    public string CustomRulesetPath4Singbox { get; set; }
-    public string DomainStrategy { get; set; }
-    public string DomainStrategy4Singbox { get; set; }
+    public string Remarks { get => field; set => SetProperty(ref field, value); }
+    public string Url { get => field; set => SetProperty(ref field, value); }
+    public string RuleSet { get => field; set => SetProperty(ref field, value); }
+    public int RuleNum { get => field; set => SetProperty(ref field, value); }
+    public int RuleVersion { get => field; set => SetProperty(ref field, value); }
+    public bool Enabled { get => field; set => SetProperty(ref field, value); } = true;
+    public string CustomIcon { get => field; set => SetProperty(ref field, value); }
+    public string CustomRulesetPath4Singbox { get => field; set => SetProperty(ref field, value); }
+    public string DomainStrategy { get => field; set => SetProperty(ref field, value); }
+    public string DomainStrategy4Singbox { get => field; set => SetProperty(ref field, value); }
 
     /// <summary>
     /// Outbound used for traffic that matches no rule. Empty means the proxy outbound.
     /// </summary>
-    public string FinalOutboundTag { get; set; }
+    public string FinalOutboundTag { get => field; set => SetProperty(ref field, value); }
 
-    public int Sort { get; set; }
-    public bool IsActive { get; set; }
+    public int Sort { get => field; set => SetProperty(ref field, value); }
+    public bool IsActive { get => field; set => SetProperty(ref field, value); }
 }

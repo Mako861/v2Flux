@@ -22,7 +22,7 @@
 
         <!-- Header -->
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="2">
-            <TextBlock Classes="v2f-kicker" Text="ГРУППА СЕРВЕРОВ" />
+            <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S000}" />
             <TextBlock
                 x:Name="txtHeaderTitle"
                 FontSize="19"

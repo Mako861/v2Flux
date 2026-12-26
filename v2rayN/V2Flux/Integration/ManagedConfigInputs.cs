@@ -117,7 +117,8 @@ internal static class ManagedConfigInputs
             .Replace('/', '_');
 
     internal static string ComputeSemanticHash(PlanState state, MihomoMode mode, TunSettings tun,
-        string xrayProcessPath, IReadOnlyList<UserRule> userRules, IReadOnlyList<UserRule> globalRules)
+        string xrayProcessPath, IReadOnlyList<UserRule> userRules, IReadOnlyList<UserRule> globalRules,
+        bool includeSubscriptionRejectInGlobal = true)
     {
         static string RuleSignature(IReadOnlyList<UserRule> rules)
             => string.Join("\u001e", rules.Where(rule => rule.Enabled).Select(rule =>
@@ -134,6 +135,7 @@ internal static class ManagedConfigInputs
         builder.Append("incomplete=").Append(state.Converted.Report.Incomplete).Append('\n');
         builder.Append("user=").Append(RuleSignature(userRules)).Append('\n');
         builder.Append("global=").Append(RuleSignature(globalRules)).Append('\n');
+        builder.Append("globalReject=").Append(includeSubscriptionRejectInGlobal).Append('\n');
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
     }
 

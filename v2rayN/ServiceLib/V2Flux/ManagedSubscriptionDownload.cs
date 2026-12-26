@@ -16,7 +16,9 @@ internal static class ManagedSubscriptionDownload
     internal static DownloadService CreateClient(SubItem item, bool useProxy)
     {
         if (!HttpRequestHeadersHelper.TryParse(item.RequestHeaders, out var headers))
+        {
             throw new FormatException(ResUI.SubRequestHeadersInvalid);
+        }
 
         if (ManagedProfilePolicy.IsManagedSubscription(item)) headers.Remove("User-Agent");
         var handler = HttpClientHelper.Instance.CreateFallbackHandler(useProxy, new());
@@ -39,11 +41,20 @@ internal static class ManagedSubscriptionDownload
             token.ThrowIfCancellationRequested();
             var content = await download(Utils.GetPunycode(url), token);
             token.ThrowIfCancellationRequested();
-            if (string.IsNullOrWhiteSpace(content)) return new(string.Empty, false);
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                return new(string.Empty, false);
+            }
             var configs = V2rayFmt.ParseManagedSubscription(content);
-            if (configs.Count == 0) return new(string.Empty, false);
+            if (configs.Count == 0)
+            {
+                return new(string.Empty, false);
+            }
             adapt |= !configs.All(HasForkRules);
-            if (combined is null) return new(content, adapt);
+            if (combined is null)
+            {
+                return new(content, adapt);
+            }
             foreach (var config in configs) combined.Add(config.DeepClone());
         }
         return new(combined!.ToJsonString(), adapt);
@@ -57,10 +68,16 @@ internal static class ManagedSubscriptionDownload
 
     private static bool HasForkRules(JsonObject config)
     {
-        if ((config["routing"] as JsonObject)?["rules"] is not JsonArray rules) return false;
+        if ((config["routing"] as JsonObject)?["rules"] is not JsonArray rules)
+        {
+            return false;
+        }
         foreach (var node in rules)
         {
-            if (node is not JsonObject rule) continue;
+            if (node is not JsonObject rule)
+            {
+                continue;
+            }
             if (rule["ruleTag"] is JsonValue tag && tag.TryGetValue<string>(out var text) &&
                 text.Contains(V2FluxConstants.UserRulesMarker, StringComparison.OrdinalIgnoreCase)) return true;
             var process = rule["process"];

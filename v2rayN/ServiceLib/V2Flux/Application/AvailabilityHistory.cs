@@ -24,7 +24,10 @@ internal sealed class AvailabilityHistory
     {
         lock (_gate)
         {
-            if (revision != _revision || sample.Generation != currentGeneration) return false;
+            if (revision != _revision || sample.Generation != currentGeneration)
+            {
+                return false;
+            }
             _last = sample;
             return true;
         }

@@ -20,7 +20,10 @@ internal static class CoreConfigValidator
                         try
                         {
                             var path = Utils.GetBinPath(name);
-                            if (!File.Exists(path)) return string.Empty;
+                            if (!File.Exists(path))
+                            {
+                                return string.Empty;
+                            }
                             var info = new FileInfo(path);
                             return $"{info.Length}:{info.LastWriteTimeUtc.Ticks};";
                         }
@@ -57,7 +60,10 @@ internal static class CoreConfigValidator
                 V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["config file was not created"]);
                 return (false, $"Файл конфигурации {coreType} не был создан (работающее подключение не остановлено).");
             }
-            if (coreType is not (ECoreType.Xray or ECoreType.mihomo)) return (true, null);
+            if (coreType is not (ECoreType.Xray or ECoreType.mihomo))
+            {
+                return (true, null);
+            }
 
             var startInfo = new ProcessStartInfo
             {

@@ -129,7 +129,7 @@
                         Padding="10,3"
                         CornerRadius="7"
                         FontSize="12"
-                        Content="Отмена" />
+                        Content="{DynamicResource V2F_S044}" />
                 </Grid>
             </Border>
 

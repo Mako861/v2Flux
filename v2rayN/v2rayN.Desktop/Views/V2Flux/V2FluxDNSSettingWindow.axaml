@@ -23,7 +23,7 @@
 
         <!-- Header -->
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="2">
-            <TextBlock Classes="v2f-kicker" Text="СЕТЬ И DNS" />
+            <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S011}" />
             <TextBlock
                 FontSize="19"
                 FontWeight="SemiBold"

@@ -71,7 +71,7 @@
 
         <!-- Header -->
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="2">
-            <TextBlock Classes="v2f-kicker" Text="ПРАВИЛО МАРШРУТИЗАЦИИ" />
+            <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S105}" />
             <TextBlock
                 FontSize="19"
                 FontWeight="SemiBold"
@@ -200,7 +200,7 @@
                             VerticalAlignment="Center"
                             Classes="v2f-btn-accent"
                             FontSize="12.5"
-                            Content="+ Добавить условие"
+                            Content="{DynamicResource V2F_S106}"
                             ToolTip.Tip="{x:Static resx:ResUI.menuSubAdd}" />
                     </Grid>
                 </Border>

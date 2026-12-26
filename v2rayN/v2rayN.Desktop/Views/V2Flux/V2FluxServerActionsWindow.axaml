@@ -2,7 +2,7 @@
     x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxServerActionsWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Управление профилем"
+    Title="{DynamicResource V2F_S046}"
     Width="640"
     MinWidth="540"
     Background="{DynamicResource V2FluxBgBrush}"
@@ -18,13 +18,13 @@
                 <TextBlock
                     x:Name="txtKicker"
                     Classes="v2f-kicker"
-                    Text="УПРАВЛЕНИЕ ПРОФИЛЕМ" />
+                    Text="{DynamicResource V2F_S149}" />
                 <TextBlock
                     x:Name="txtTitle"
                     FontSize="18.5"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                    Text="Профиль"
+                    Text="{DynamicResource V2F_S150}"
                     TextTrimming="CharacterEllipsis" />
                 <TextBlock
                     x:Name="txtMeta"
@@ -35,42 +35,42 @@
 
             <!-- Group 1: Connection & Tests -->
             <StackPanel Spacing="8">
-                <TextBlock Classes="v2f-kicker" Text="ПОДКЛЮЧЕНИЕ И ТЕСТЫ" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S151}" />
                 <UniformGrid Columns="2" ColumnSpacing="8" RowSpacing="8">
                     <Button x:Name="btnActivate" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Сделать активным" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Hot-switch Xray без перезапуска TUN" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S152}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S153}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnRealPing" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Реальный пинг" />
-                            <TextBlock x:Name="txtPingSub" FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Проверить задержку" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S154}" />
+                            <TextBlock x:Name="txtPingSub" FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S155}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnTcping" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
                             <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="TCPing" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Проверка доступности порта" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S156}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnSpeedtest" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Тест скорости" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Замерить пропускную способность" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S157}" />
+                            <TextBlock x:Name="txtSpeedSub" FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S158}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnUdpTest" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="UDP-тест" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Проверить прохождение UDP" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S159}" />
+                            <TextBlock x:Name="txtUdpSub" FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S160}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnEdit" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Редактировать сервер" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Открыть параметры протокола" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S161}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S162}" />
                         </StackPanel>
                     </Button>
                 </UniformGrid>
@@ -78,42 +78,42 @@
 
             <!-- Group 2: Manage & Export -->
             <StackPanel Spacing="8">
-                <TextBlock Classes="v2f-kicker" Text="УПРАВЛЕНИЕ И ЭКСПОРТ" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S163}" />
                 <UniformGrid Columns="2" ColumnSpacing="8" RowSpacing="8">
                     <Button x:Name="btnClone" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Клонировать" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Создать копию профиля" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S164}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S165}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnShareQr" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Поделиться (QR)" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Показать QR-код профиля" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S166}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S167}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnCopyUrl" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Копировать ссылку" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Скопировать URI в буфер обмена" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S168}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S169}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnExportConfig" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Экспорт конфига" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Сохранить JSON-конфигурацию" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S170}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S171}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnMoveUp" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Переместить вверх" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Поднять выше в списке" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S172}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S173}" />
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnMoveDown" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="Переместить вниз" />
-                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="Опустить ниже в списке" />
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S174}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S175}" />
                         </StackPanel>
                     </Button>
                 </UniformGrid>
@@ -126,13 +126,13 @@
                     Grid.Column="0"
                     HorizontalAlignment="Left"
                     Classes="v2f-btn-danger"
-                    Content="Удалить профиль" />
+                    Content="{DynamicResource V2F_S176}" />
                 <Button
                     x:Name="btnClose"
                     Grid.Column="1"
                     MinWidth="110"
                     Classes="v2f-btn-ghost"
-                    Content="Закрыть" />
+                    Content="{DynamicResource V2F_S104}" />
             </Grid>
         </StackPanel>
     </Border>

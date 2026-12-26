@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using ServiceLib.V2Flux;
@@ -36,7 +37,7 @@ public partial class V2FluxConfigEditorChoiceWindow : Window
         var xray = host.GetLoadedXrayConfig() is not null;
         btnLoadedMihomo.IsEnabled = mihomo;
         btnLoadedXray.IsEnabled = xray;
-        if (!mihomo) ToolTip.SetTip(btnLoadedMihomo, "Доступно при запущенном managed-профиле (TUN/VPN).");
-        if (!xray) ToolTip.SetTip(btnLoadedXray, "Доступно при запущенном managed-профиле (TUN/VPN).");
+        if (!mihomo) ToolTip.SetTip(btnLoadedMihomo, Loc.Get("V2F_ManagedOnly"));
+        if (!xray) ToolTip.SetTip(btnLoadedXray, Loc.Get("V2F_ManagedOnly"));
     }
 }

@@ -54,7 +54,10 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
         clearRunningController();
         // A failed retry can arrive while a previous crash is still arming.
         // Never enqueue cleanup here, even if the platform still reports idle.
-        if (reason is not ("unexpected-core-exit" or "tun-lost")) return;
+        if (reason is not ("unexpected-core-exit" or "tun-lost"))
+        {
+            return;
+        }
 
         string? notice = null;
         await _gate.WaitAsync();
@@ -225,7 +228,10 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
             lock (_stateLock)
             {
                 // This check and dispatch are ordered with OFF/exit/disarm.
-                if (GetGuardDecision(armRevision) != GuardDecision.Arm) return;
+                if (GetGuardDecision(armRevision) != GuardDecision.Arm)
+                {
+                    return;
+                }
                 arm = platform.ArmAsync(options);
             }
             var result = await arm;
@@ -252,7 +258,9 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
             lock (_stateLock)
             {
                 if (keepAfterCrash && _keepOnStop && GetGuardDecision(_armRevision) == GuardDecision.Arm)
+                {
                     return;
+                }
             }
             result = await DisarmEgressGuardUnderGateAsync(onlyIfArmed: true);
         }

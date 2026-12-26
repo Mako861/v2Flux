@@ -43,7 +43,10 @@ internal sealed class CoreLifecycle
         Task turn;
         lock (RequestLock)
         {
-            if (_shuttingDown || (expectedGeneration is long expected && expected != _generation)) return null;
+            if (_shuttingDown || (expectedGeneration is long expected && expected != _generation))
+            {
+                return null;
+            }
             generation = InvalidateLoad();
             Interlocked.Increment(ref _transitions);
             _pending = source = new CancellationTokenSource();

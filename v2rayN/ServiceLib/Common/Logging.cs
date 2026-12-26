@@ -64,7 +64,10 @@ public class Logging
 
     private static void QueueTrim()
     {
-        if (Interlocked.CompareExchange(ref _trimRunning, 1, 0) != 0) return;
+        if (Interlocked.CompareExchange(ref _trimRunning, 1, 0) != 0)
+        {
+            return;
+        }
         ThreadPool.QueueUserWorkItem(_ =>
         {
             try { TrimLogDirectory(); }
@@ -74,7 +77,10 @@ public class Logging
 
     private static void TrackWrite(string message)
     {
-        if (Interlocked.Add(ref _writtenSinceTrim, Encoding.UTF8.GetByteCount(message) + 64) < TrimTriggerBytes) return;
+        if (Interlocked.Add(ref _writtenSinceTrim, Encoding.UTF8.GetByteCount(message) + 64) < TrimTriggerBytes)
+        {
+            return;
+        }
         Interlocked.Exchange(ref _writtenSinceTrim, 0);
         QueueTrim();
     }

@@ -46,7 +46,10 @@ public partial class CoreManager
         var rules = new MihomoConfigSwitch(oldYaml, yaml => ClashApiManager.Instance.ReloadConfig(yaml));
         var error = await TryApplyHotSwitchAsync(launch, rules);
         launch.Check();
-        if (error is null) return true;
+        if (error is null)
+        {
+            return true;
+        }
 
         _lastLoadHotSwitchFailed = true;
         Logging.SaveLog($"{_tag}: hot-switch failed: {error}; restoring previous pair");
@@ -69,18 +72,28 @@ public partial class CoreManager
         try
         {
             await InstallCandidateAsync(launch);
-            if (!await CoreStart(launch.Main, token)) return "новое ядро Xray не запустилось";
+            if (!await CoreStart(launch.Main, token))
+            {
+                return "новое ядро Xray не запустилось";
+            }
             launch.Check();
             if (!await CoreReadiness.WaitForProxyPort(launch.Pre, managed: true, token))
+            {
                 return "Xray не открыл локальный SOCKS-мост";
+            }
             if (_processPreService is not { HasExited: false })
+            {
                 return "Mihomo остановился во время переключения";
+            }
 
             var yaml = await File.ReadAllTextAsync(launch.Files.PreFile, token);
             launch.Check();
             var reload = await rules.ApplyAsync(yaml);
             launch.Check();
-            if (!reload.Success) return reload.Msg ?? "Mihomo отклонил новую конфигурацию";
+            if (!reload.Success)
+            {
+                return reload.Msg ?? "Mihomo отклонил новую конфигурацию";
+            }
             return await CheckManagedPairAsync(launch);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -98,15 +111,30 @@ public partial class CoreManager
             if (candidate is not null)
             {
                 _processService = null;
-                if (!await _stopper.StopAsync(candidate)) return false;
+                if (!await _stopper.StopAsync(candidate))
+                {
+                    return false;
+                }
             }
-            if (_stopper.HasPending || !launch.Files.Restore() || _processPreService is not { HasExited: false }) return false;
+            if (_stopper.HasPending || !launch.Files.Restore() || _processPreService is not { HasExited: false })
+            {
+                return false;
+            }
 
             launch.Check();
-            if (!await rules.RestoreAsync()) return false;
+            if (!await rules.RestoreAsync())
+            {
+                return false;
+            }
             launch.Check();
-            if (!await CoreStart(launch.Main, launch.Token)) return false;
-            if (!await CoreReadiness.WaitForProxyPort(launch.Pre, true, launch.Token, bridgePort)) return false;
+            if (!await CoreStart(launch.Main, launch.Token))
+            {
+                return false;
+            }
+            if (!await CoreReadiness.WaitForProxyPort(launch.Pre, true, launch.Token, bridgePort))
+            {
+                return false;
+            }
             if (await CheckManagedPairAsync(launch, restoring: true) is { } error)
             {
                 Logging.SaveLog($"{_tag}: hot-switch rollback: {error}");

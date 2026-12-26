@@ -45,18 +45,18 @@
 
                 <!-- Header -->
                 <StackPanel Spacing="3">
-                    <TextBlock Classes="v2f-kicker" Text="ПОДПИСКА" />
+                    <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S013}" />
                     <TextBlock
                         FontSize="19"
                         FontWeight="SemiBold"
                         Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                        Text="Редактирование подписки" />
+                        Text="{DynamicResource V2F_S371}" />
                 </StackPanel>
 
                 <!-- Card 1: Basic -->
                 <Border Classes="v2f-card" Padding="18">
                     <StackPanel Spacing="12">
-                        <TextBlock Classes="v2f-kicker" Text="ОСНОВНЫЕ ПАРАМЕТРЫ" />
+                        <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S004}" />
 
                         <StackPanel Spacing="5">
                             <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvRemarks}" />
@@ -69,7 +69,7 @@
                                 <ComboBox x:Name="cmbSubItemType" Height="36" HorizontalAlignment="Stretch" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Spacing="5" IsVisible="{Binding IsShowSubscription}">
-                                <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="Режим подписки" />
+                                <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S372}" />
                                 <ComboBox
                                     x:Name="cmbSubscriptionMode"
                                     Height="36"
@@ -84,7 +84,7 @@
                 <!-- Card 2: Subscription URL, Update & Headers -->
                 <Border x:Name="gridSubscription" Classes="v2f-card" Padding="18">
                     <StackPanel Spacing="12">
-                        <TextBlock Classes="v2f-kicker" Text="ССЫЛКА И ОБНОВЛЕНИЕ" />
+                        <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S373}" />
 
                         <StackPanel Spacing="5">
                             <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvUrl}" />
@@ -201,7 +201,7 @@
                 <!-- Card 3: Advanced / Chains / Memo -->
                 <Border Classes="v2f-card" Padding="18">
                     <StackPanel Spacing="12">
-                        <TextBlock Classes="v2f-kicker" Text="ДОПОЛНИТЕЛЬНО" />
+                        <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S374}" />
 
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                             <StackPanel Grid.Column="0" Spacing="5">
@@ -232,6 +232,7 @@
                                 <Button
                                     x:Name="btnSelectPrevProfile"
                                     Grid.Column="1"
+                                    Height="36"
                                     Classes="v2f-btn-ghost"
                                     Content="{x:Static resx:ResUI.TbSelectProfile}" />
                             </Grid>
@@ -250,6 +251,7 @@
                                 <Button
                                     x:Name="btnSelectNextProfile"
                                     Grid.Column="1"
+                                    Height="36"
                                     Classes="v2f-btn-ghost"
                                     Content="{x:Static resx:ResUI.TbSelectProfile}" />
                             </Grid>
@@ -257,7 +259,12 @@
 
                         <StackPanel Spacing="5">
                             <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{x:Static resx:ResUI.LvMemo}" />
-                            <TextBox x:Name="txtMemo" MinHeight="60" AcceptsReturn="True" TextWrapping="Wrap" />
+                            <TextBox
+                                x:Name="txtMemo"
+                                MinHeight="72"
+                                AcceptsReturn="True"
+                                VerticalContentAlignment="Top"
+                                TextWrapping="Wrap" />
                         </StackPanel>
                     </StackPanel>
                 </Border>

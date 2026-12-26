@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -46,7 +47,7 @@ public partial class V2FluxUserRulesWindow : Window
         InitializeComponent();
         if (_globalRules)
         {
-            Title = "Правила перед Global";
+            Title = Loc.Get("V2F_S119");
             tabRules.Header = Title;
         }
         gridRules.ItemsSource = _rows;
@@ -103,6 +104,18 @@ public partial class V2FluxUserRulesWindow : Window
         RefreshRawCaret();
         UpdateLoadedButtons();
         Activated += (_, _) => UpdateLoadedButtons();
+        Loc.Watch(this, () =>
+        {
+            if (_globalRules)
+            {
+                Title = Loc.Get("V2F_S119");
+                tabRules.Header = Title;
+            }
+            RefreshRowErrors();
+            RefreshRawStatus();
+            RefreshRawCaret();
+            UpdateLoadedButtons();
+        });
     }
 
     private void UpdateLoadedButtons()
@@ -113,9 +126,9 @@ public partial class V2FluxUserRulesWindow : Window
         btnLoadedMihomo.IsEnabled = mihomoAvailable;
         btnLoadedXray.IsEnabled = xrayAvailable;
         if (!mihomoAvailable)
-            ToolTip.SetTip(btnLoadedMihomo, "Доступно при запущенном managed-профиле (TUN/VPN).");
+            ToolTip.SetTip(btnLoadedMihomo, Loc.Get("V2F_ManagedOnly"));
         if (!xrayAvailable)
-            ToolTip.SetTip(btnLoadedXray, "Доступно при запущенном managed-профиле (TUN/VPN).");
+            ToolTip.SetTip(btnLoadedXray, Loc.Get("V2F_ManagedOnly"));
     }
 
     private void Tabs_SelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -171,8 +184,8 @@ public partial class V2FluxUserRulesWindow : Window
         var enabledErrors = entries.Where(x => x.Kind == UserRuleEntryKind.Rule && x.Error is not null).ToList();
         var invalid = entries.Where(x => x.Kind == UserRuleEntryKind.Invalid).ToList();
         var errors = enabledErrors.Count + invalid.Count;
-        txtRawStatus.Text = $"Активно {rules.Count(x => x.Enabled)} · off {rules.Count(x => !x.Enabled)}";
-        txtRawErrorCount.Text = $"Ошибок: {errors}";
+        txtRawStatus.Text = Loc.Format("V2F_RawCount", rules.Count(x => x.Enabled), rules.Count(x => !x.Enabled));
+        txtRawErrorCount.Text = Loc.Format("V2F_Errors", errors);
         var danger = ThemeBrush("SemiColorDanger");
         var muted = ThemeBrush("SemiColorText3");
         txtRawErrorCount.Foreground = errors > 0 ? danger : muted;
@@ -180,8 +193,8 @@ public partial class V2FluxUserRulesWindow : Window
         // lexical ones regardless of position.
         var first = enabledErrors.Concat(invalid).OrderBy(x => x.LineNumber).FirstOrDefault();
         txtRawFirstError.Text = first is not null
-            ? $"Строка {first.LineNumber}: {first.Error}"
-            : "Ошибок нет · формат: TYPE,VALUE,POLICY[,no-resolve] · комментарии # или //";
+            ? Loc.Format("V2F_LineError", first.LineNumber, first.Error)
+            : Loc.Get("V2F_RawValid");
         txtRawFirstError.Foreground = first is not null ? danger : muted;
         emptyState.IsVisible = string.IsNullOrWhiteSpace(text);
     }
@@ -193,7 +206,7 @@ public partial class V2FluxUserRulesWindow : Window
             return;
         }
         var caret = txtRawEditor.TextArea.Caret;
-        txtRawCaret.Text = $"Строка {caret.Line}, столбец {caret.Column}";
+        txtRawCaret.Text = Loc.Format("V2F_Caret", caret.Line, caret.Column);
     }
 
     private IBrush? ThemeBrush(string key)
@@ -355,11 +368,11 @@ public partial class V2FluxUserRulesWindow : Window
             + _entries.Count(x => x.Kind == UserRuleEntryKind.Invalid);
         if (txtCount is not null)
         {
-            txtCount.Text = $"Активных: {rules.Count(x => x.Enabled)} / всего: {rules.Count}";
+            txtCount.Text = Loc.Format("V2F_RuleCount", rules.Count(x => x.Enabled), rules.Count);
         }
         if (txtErrors is not null)
         {
-            txtErrors.Text = errors == 0 ? "Ошибок нет" : $"Ошибок: {errors}";
+            txtErrors.Text = errors == 0 ? Loc.Get("V2F_NoErrors") : Loc.Format("V2F_Errors", errors);
         }
         if (txtError is not null && errors == 0)
         {
@@ -387,11 +400,11 @@ public partial class V2FluxUserRulesWindow : Window
             }
             var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Экспорт правил v2Flux",
+                Title = Loc.Get("V2F_ExportRules"),
                 SuggestedFileName = "v2flux-rules.txt",
                 FileTypeChoices =
                 [
-                    new FilePickerFileType("Текстовый файл") { Patterns = ["*.txt"] }
+                    new FilePickerFileType(Loc.Get("V2F_TextFile")) { Patterns = ["*.txt"] }
                 ],
             });
             if (file is null)
@@ -401,11 +414,11 @@ public partial class V2FluxUserRulesWindow : Window
             await using var stream = await file.OpenWriteAsync();
             await using var writer = new StreamWriter(stream, new UTF8Encoding(false));
             await writer.WriteAsync(CurrentDocumentText());
-            NoticeManager.Instance.SendMessageEx("Правила v2Flux экспортированы.");
+            NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_ExportDone"));
         }
         catch (Exception ex)
         {
-            txtError.Text = $"Не удалось экспортировать правила: {ex.GetType().Name}";
+            txtError.Text = Loc.Format("V2F_ExportFailed", ex.GetType().Name);
         }
     }
 
@@ -420,11 +433,11 @@ public partial class V2FluxUserRulesWindow : Window
             }
             var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Импорт правил v2Flux",
+                Title = Loc.Get("V2F_ImportRules"),
                 AllowMultiple = false,
                 FileTypeFilter =
                 [
-                    new FilePickerFileType("Текстовый файл") { Patterns = ["*.txt"] }
+                    new FilePickerFileType(Loc.Get("V2F_TextFile")) { Patterns = ["*.txt"] }
                 ],
             });
             if (files.Count == 0)
@@ -439,7 +452,7 @@ public partial class V2FluxUserRulesWindow : Window
             }
             if (!string.IsNullOrWhiteSpace(CurrentDocumentText()))
             {
-                var confirmed = await UI.ShowYesNo("Заменить текущий набор правил содержимым файла?");
+                var confirmed = await UI.ShowYesNo(Loc.Get("V2F_ConfirmReplace"));
                 if (confirmed != ButtonResult.Yes)
                 {
                     return;
@@ -447,12 +460,12 @@ public partial class V2FluxUserRulesWindow : Window
             }
             LoadFromText(content);
             SetRawText(SerializeDocument());
-            txtError.Text = "Правила импортированы. Проверьте таблицу и нажмите «Сохранить».";
-            NoticeManager.Instance.SendMessageEx("Правила v2Flux импортированы. Нажмите «Сохранить», чтобы применить.");
+            txtError.Text = Loc.Get("V2F_CheckImported");
+            NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_Imported"));
         }
         catch (Exception ex)
         {
-            txtError.Text = $"Не удалось импортировать правила: {ex.GetType().Name}";
+            txtError.Text = Loc.Format("V2F_ImportFailed", ex.GetType().Name);
         }
     }
 
@@ -474,12 +487,12 @@ public partial class V2FluxUserRulesWindow : Window
                 var activeProfile = await ConfigTextHandler.GetDefaultServer();
                 if (activeProfile is null)
                 {
-                    NoticeManager.Instance.SendMessageEx("Нет активного профиля. Активируйте v2Flux-профиль и повторите.");
+                    NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_NoActive"));
                     return;
                 }
                 if (!host.IsV2Flux(activeProfile))
                 {
-                    NoticeManager.Instance.SendMessageEx("Активный профиль не является v2Flux managed-профилем. Предпросмотр Mihomo доступен только для v2Flux-профилей.");
+                    NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_ManagedPreview"));
                     return;
                 }
                 yaml = host.BuildPreviewMihomoConfig(
@@ -488,25 +501,25 @@ public partial class V2FluxUserRulesWindow : Window
                     globalRulesText: _globalRules ? text : null);
                 if (yaml is null)
                 {
-                    NoticeManager.Instance.SendMessageEx("Не удалось построить предпросмотр: источник активного v2Flux-профиля не найден или не читается.");
+                    NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_MissingSource"));
                     return;
                 }
                 beforeStart = true;
             }
             var previewTitle = _globalRules
-                ? "Предпросмотр: правила перед Global"
-                : "Предпросмотр Mihomo-конфига";
+                ? Loc.Get("V2F_GlobalPreview")
+                : Loc.Get("V2F_MihomoPreview");
             var subtitle = beforeStart
-                ? "Предпросмотр до запуска активного v2Flux-профиля: порты и креды (bridge/protect/controller) — заглушки и будут назначены при старте; секреты скрыты. Изменения ещё не применены — нажмите «Сохранить»."
-                : "Текущий работающий план + правила редактора. Это предпросмотр: изменения ещё не применены — нажмите «Сохранить».";
+                ? Loc.Get("V2F_WindowPreview")
+                : Loc.Get("V2F_WindowRunning");
             var previewNotes = new List<string>
             {
-                "Правила из Xray routing уже перенесены в Mihomo; счётчики и причины пропусков — в начале YAML.",
-                "Секреты (пароли, ключи, controller secret) в показе скрыты.",
+                Loc.Get("V2F_WindowRouting"),
+                Loc.Get("V2F_PreviewRedacted"),
             };
             if (beforeStart)
             {
-                previewNotes.Add("Профиль ещё не запущен: YAML собран из источника активного managed-профиля; план, архив и рабочие файлы не изменялись.");
+                previewNotes.Add(Loc.Get("V2F_NotStarted"));
             }
             await V2FluxConfigDialogs.ShowPreviewAsync(
                 this,
@@ -518,7 +531,7 @@ public partial class V2FluxUserRulesWindow : Window
         }
         catch (Exception ex)
         {
-            NoticeManager.Instance.SendMessageEx($"Не удалось открыть предпросмотр: {ex.GetType().Name}.");
+            NoticeManager.Instance.SendMessageEx(Loc.Format("V2F_PreviewFailed", ex.GetType().Name));
         }
     }
 
@@ -534,63 +547,26 @@ public partial class V2FluxUserRulesWindow : Window
         try
         {
             var text = tabs.SelectedIndex == 0 ? SerializeDocument() : GetRawText();
-            var entries = UserRulesDocument.Parse(text, MihomoConfigGenerator.ProxyName);
-            var enabledErrors = entries
-                .Where(x => x.Kind == UserRuleEntryKind.Rule && x.Error is not null)
-                .ToList();
-            var invalid = entries.Where(x => x.Kind == UserRuleEntryKind.Invalid).ToList();
-            if (enabledErrors.Count > 0 || invalid.Count > 0)
+            var globalRules = _globalRules;
+            var result = await RuleSaveService.Instance.SaveAsync(text, globalRules);
+            var error = RuleSaveFeedback.Show(result, globalRules);
+            if (error is not null)
             {
-                var first = enabledErrors.FirstOrDefault()?.Error ?? invalid.FirstOrDefault()?.Error;
-                txtError.Text = $"Исправьте ошибки перед сохранением: {enabledErrors.Count + invalid.Count}. {first}";
+                txtError.Text = error;
                 return;
             }
 
-            var config = ConfigTextHandler.Config;
-            config.V2FluxItem ??= new();
-            if (_globalRules)
+            // Keep edits made while the save or reload was in progress.
+            if ((tabs.SelectedIndex == 0 ? SerializeDocument() : GetRawText()) == text)
             {
-                config.V2FluxItem.GlobalRulesText = text;
-            }
-            else
-            {
-                config.V2FluxItem.UserRulesText = text;
-            }
-            if (await ConfigTextHandler.SaveConfig() != 0)
-            {
-                txtError.Text = "Не удалось сохранить правила. Попробуйте ещё раз.";
-                return;
-            }
-            var count = entries.Count(x => x.Kind == UserRuleEntryKind.Rule);
-            LoadFromText(text);
-            SetRawText(SerializeDocument());
-            // Apply to a running managed Mihomo without dropping TUN/cores; a
-            // full reload is only needed when no managed plan is running or TUN
-            // settings changed.
-            var globalMode = string.Equals(config.V2FluxItem.RoutingMode, "global", StringComparison.OrdinalIgnoreCase);
-            if (globalMode != _globalRules)
-            {
-                var target = _globalRules ? "Global" : "Rules";
-                NoticeManager.Instance.SendMessageEx($"Правила сохранены ({count}). Они действуют только в режиме {target}.");
+                LoadFromText(text);
+                SetRawText(SerializeDocument());
                 Close();
-                return;
             }
-            var hotReload = await V2FluxHost.Plan.TryHotReloadConfigAsync();
-            if (hotReload.Success)
-            {
-                NoticeManager.Instance.SendMessageEx($"Mihomo подтвердил загрузку правил ({count}). Они действуют для новых соединений.");
-            }
-            else
-            {
-                NoticeManager.Instance.SendMessageEx($"Правила сохранены ({count}). Ядра перезапускаются…");
-                // Apply immediately: the main window reloads the active profile.
-                ServiceLib.ViewModels.StatusBarViewModel.Instance.ReloadRequested.Publish();
-            }
-            Close();
         }
         catch (Exception ex)
         {
-            txtError.Text = $"Ошибка сохранения: {ex.GetType().Name}";
+            txtError.Text = Loc.Format("V2F_SaveException", ex.GetType().Name);
         }
         finally
         {
@@ -615,7 +591,10 @@ public sealed class RuleRow : INotifyPropertyChanged
         get => Entry.Kind == UserRuleEntryKind.Rule;
         set
         {
-            if (value == Enabled) return;
+            if (value == Enabled)
+            {
+                return;
+            }
             Entry.Kind = value ? UserRuleEntryKind.Rule : UserRuleEntryKind.DisabledRule;
             Revalidate();
             OnPropertyChanged();
@@ -627,7 +606,10 @@ public sealed class RuleRow : INotifyPropertyChanged
         get => Entry.Rule?.Type ?? string.Empty;
         set
         {
-            if (Entry.Rule is null || Entry.Rule.Type == value) return;
+            if (Entry.Rule is null || Entry.Rule.Type == value)
+            {
+                return;
+            }
             Entry.Rule = Entry.Rule with { Type = value };
             Revalidate();
             OnPropertyChanged();
@@ -639,7 +621,10 @@ public sealed class RuleRow : INotifyPropertyChanged
         get => Entry.Rule?.Value ?? string.Empty;
         set
         {
-            if (Entry.Rule is null || Entry.Rule.Value == value) return;
+            if (Entry.Rule is null || Entry.Rule.Value == value)
+            {
+                return;
+            }
             Entry.Rule = Entry.Rule with { Value = value };
             Revalidate();
             OnPropertyChanged();
@@ -650,12 +635,18 @@ public sealed class RuleRow : INotifyPropertyChanged
     {
         get
         {
-            if (Entry.Rule is null) return "DIRECT";
+            if (Entry.Rule is null)
+            {
+                return "DIRECT";
+            }
             return UserRulesDocument.TryNormalizePolicy(Entry.Rule.Policy, out var normalized) ? normalized : Entry.Rule.Policy;
         }
         set
         {
-            if (Entry.Rule is null || Entry.Rule.Policy == value) return;
+            if (Entry.Rule is null || Entry.Rule.Policy == value)
+            {
+                return;
+            }
             Entry.Rule = Entry.Rule with { Policy = value };
             Revalidate();
             OnPropertyChanged();
@@ -667,7 +658,10 @@ public sealed class RuleRow : INotifyPropertyChanged
         get => Entry.Rule?.Flags is { Count: > 0 } flags ? string.Join(',', flags) : string.Empty;
         set
         {
-            if (Entry.Rule is null) return;
+            if (Entry.Rule is null)
+            {
+                return;
+            }
             // Preserve unknown flags so Revalidate reports them instead of
             // silently dropping part of the rule.
             var flags = value
@@ -685,7 +679,7 @@ public sealed class RuleRow : INotifyPropertyChanged
 
     public void Revalidate()
     {
-        Entry.Error = Entry.Rule is null ? "нет правила" : UserRulesDocument.Validate(Entry.Rule);
+        Entry.Error = Entry.Rule is null ? Loc.Get("V2F_MissingRule") : UserRulesDocument.Validate(Entry.Rule);
         OnPropertyChanged(nameof(Error));
     }
 

@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using System.Globalization;
 using Avalonia.Input;
 using ServiceLib.V2Flux;
@@ -54,16 +55,19 @@ public partial class FirstRunLanguageWindow : Window
     {
         languagePage.IsVisible = _step == 0;
         setupPage.IsVisible = _step == 1;
-        txtStep.Text = $"ШАГ {_step + 1} ИЗ 2";
-        txtTitle.Text = _step == 0 ? "Язык / Language" : "Первая подписка и Kill Switch";
+        txtStep.Text = Loc.Format("V2F_SetupStep", _step + 1);
+        txtTitle.Text = _step == 0 ? "Язык / Language" : Loc.Get("V2F_SetupSecond");
         btnBack.IsVisible = _step > 0;
-        btnContinue.Content = _step == 1 ? "Начать" : "Продолжить";
+        btnContinue.Content = _step == 1 ? Loc.Get("V2F_Start") : Loc.Get("V2F_Continue");
         txtError.Text = string.Empty;
     }
 
     private async void ContinueClick(object? sender, RoutedEventArgs e)
     {
-        if (_saving) return;
+        if (_saving)
+        {
+            return;
+        }
         _saving = true;
         btnContinue.IsEnabled = btnBack.IsEnabled = false;
         txtError.Text = string.Empty;
@@ -94,7 +98,7 @@ public partial class FirstRunLanguageWindow : Window
                     if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
                         || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
                     {
-                        txtError.Text = "Укажите корректную ссылку (http:// или https://) или оставьте поле пустым.";
+                        txtError.Text = Loc.Get("V2F_SetupInvalid");
                         return;
                     }
 
@@ -102,7 +106,7 @@ public partial class FirstRunLanguageWindow : Window
                     var subItem = new SubItem
                     {
                         Id = Guid.NewGuid().ToString("N"),
-                        Remarks = string.IsNullOrEmpty(remark) ? "Моя подписка" : remark,
+                        Remarks = string.IsNullOrEmpty(remark) ? Loc.Get("V2F_MySubscription") : remark,
                         SubItemType = ESubItemType.Subscription,
                         Url = url,
                         Enabled = true,
@@ -129,7 +133,7 @@ public partial class FirstRunLanguageWindow : Window
                     }
                     else
                     {
-                        txtError.Text = "Не удалось добавить подписку. Проверьте ссылку и повторите.";
+                        txtError.Text = Loc.Get("V2F_SetupAddFailed");
                         return;
                     }
                 }
@@ -151,6 +155,7 @@ public partial class FirstRunLanguageWindow : Window
             if (_step == 0)
             {
                 Thread.CurrentThread.CurrentUICulture = new CultureInfo(config.UiItem.CurrentLanguage);
+                Loc.Apply(config.UiItem.CurrentLanguage);
                 (Application.Current as App)?.RefreshTrayMenu();
                 _step = 1;
                 ShowStep();
@@ -168,7 +173,7 @@ public partial class FirstRunLanguageWindow : Window
         }
         catch (Exception ex)
         {
-            txtError.Text = $"Не удалось завершить шаг: {ex.GetType().Name}. Попробуйте ещё раз.";
+            txtError.Text = Loc.Format("V2F_SetupFailed", ex.GetType().Name);
         }
         finally
         {

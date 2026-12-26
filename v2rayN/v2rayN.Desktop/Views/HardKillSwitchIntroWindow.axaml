@@ -20,46 +20,46 @@
             <StackPanel Margin="0,0,20,8" Spacing="10">
                 <TextBlock
                     TextWrapping="Wrap"
-                    Text="v2Flux блокирует сетевой трафик на уровне операционной системы, если во время работы происходит сбой ядер или TUN. В обычном режиме блокировка не включается, чтобы не мешать рабочему туннелю; она срабатывает как fail-closed и не даёт трафику уйти напрямую в сеть." />
+                    Text="{DynamicResource V2F_KillIntro}" />
                 <TextBlock
                     TextWrapping="Wrap"
-                    Text="Разрешено: локальный обмен (loopback), интерфейс TUN, локальная сеть LAN (доступ к серверам в LAN и подключения других устройств к серверам на этом устройстве), DHCP. Всё остальное блокируется." />
+                    Text="{DynamicResource V2F_KillAllowed}" />
                 <TextBlock
                     TextWrapping="Wrap"
-                    Text="Реализация: Windows — Windows Filtering Platform (динамическая сессия), Linux — nftables, macOS — pf. Требуются права администратора/root; на Windows динамическая сессия снимается автоматически при завершении процесса." />
+                    Text="{DynamicResource V2F_KillPlatforms}" />
                 <TextBlock
                     TextWrapping="Wrap"
-                    Text="Кнопка снятия — переключатель Kill Switch в статус-баре и трее, а также меню v2Flux → «Снять Kill Switch сейчас» в главном окне. При закрытии программы блокировка снимается, и вы увидите уведомление, что трафик снова идёт через сеть пользователя." />
+                    Text="{DynamicResource V2F_KillControls}" />
                 <TextBlock
                     TextWrapping="Wrap"
                     Opacity="0.75"
-                    Text="Если блокировка не нужна, её можно включить позже в настройках. При проблемах с сетью снимите Kill Switch или перезапустите приложение." />
+                    Text="{DynamicResource V2F_KillLater}" />
                 <TextBlock
                     Margin="0,8,0,0"
                     FontWeight="SemiBold"
-                    Text="Если Kill Switch «затупил» или пропала сеть" />
+                    Text="{DynamicResource V2F_KillTroubleshoot}" />
                 <TextBlock
                     TextWrapping="Wrap"
-                    Text="1. Выключите переключатель Kill Switch в статус-баре или в трее — блокировка снимается." />
+                    Text="{DynamicResource V2F_KillStepOne}" />
                 <TextBlock
                     TextWrapping="Wrap"
-                    Text="2. Если не помогло: меню v2Flux → «Снять Kill Switch сейчас» в главном окне." />
+                    Text="{DynamicResource V2F_KillStepTwo}" />
                 <TextBlock
                     TextWrapping="Wrap"
-                    Text="3. Перезапустите v2Flux: при выходе и при успешном старте блокировка снимается автоматически." />
+                    Text="{DynamicResource V2F_KillStepThree}" />
                 <TextBlock
                     TextWrapping="Wrap"
-                    Text="4. Аварийно: Linux — sudo nft delete table inet v2flux; macOS — sudo pfctl -a v2flux -F rules; Windows — закройте приложение (динамическая WFP-сессия исчезает) и запустите снова." />
+                    Text="{DynamicResource V2F_KillStepFour}" />
                 <TextBlock
                     TextWrapping="Wrap"
                     Opacity="0.75"
-                    Text="Если сеть не вернулась даже после закрытия приложения, проверьте сторонний фаервол/антивирус и перезагрузите устройство." />
-                <Button x:Name="btnKillSwitchHelp" HorizontalAlignment="Left" Content="Открыть справку по Kill Switch" />
+                    Text="{DynamicResource V2F_KillRecovery}" />
+                <Button x:Name="btnKillSwitchHelp" HorizontalAlignment="Left" Content="{DynamicResource V2F_KillHelp}" />
                 <CheckBox
                     x:Name="chkEnableHard"
                     Margin="0,8,0,0"
                     IsChecked="True"
-                    Content="Включить Kill Switch" />
+                    Content="{DynamicResource V2F_KillEnable}" />
             </StackPanel>
         </ScrollViewer>
         <StackPanel
@@ -67,8 +67,8 @@
             HorizontalAlignment="Right"
             Orientation="Horizontal"
             Spacing="8">
-            <Button x:Name="btnLater" MinWidth="140" Content="Настроить позже" />
-            <Button x:Name="btnContinue" MinWidth="140" Content="Продолжить" />
+            <Button x:Name="btnLater" MinWidth="140" Content="{DynamicResource V2F_SetLater}" />
+            <Button x:Name="btnContinue" MinWidth="140" Content="{DynamicResource V2F_Continue}" />
         </StackPanel>
     </Grid>
 </Window>

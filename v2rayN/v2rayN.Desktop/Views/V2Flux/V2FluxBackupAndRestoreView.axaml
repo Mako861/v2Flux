@@ -21,12 +21,12 @@
         <StackPanel Spacing="14">
             <!-- Header -->
             <StackPanel Spacing="2">
-                <TextBlock Classes="v2f-kicker" Text="РЕЗЕРВНОЕ КОПИРОВАНИЕ" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S009}" />
                 <TextBlock
                     FontSize="19"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                    Text="Бэкап и восстановление" />
+                    Text="{DynamicResource V2F_S010}" />
             </StackPanel>
 
             <!-- Card 1: Local Backup -->

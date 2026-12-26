@@ -151,7 +151,8 @@ internal sealed class ConfigViewService(PlanStore planStore)
             controllerPort,
             xrayProcessPath,
             controllerSecret,
-            GlobalUserRules: globalRules));
+            GlobalUserRules: globalRules,
+            IncludeSubscriptionRejectInGlobal: app.V2FluxItem?.GlobalIncludeSubscriptionReject != false));
         var headerLines = new List<string>();
         if (beforeStart)
         {
@@ -188,9 +189,15 @@ internal sealed class ConfigViewService(PlanStore planStore)
                 // old Mihomo/TUN pair is still alive. Never leave the user without
                 // any way to inspect the configuration: fall back to the runtime
                 // file and say clearly that it may be stale after a hot-reload.
-                if (!CoreManager.Instance.IsManagedCoreRunning) return null;
+                if (!CoreManager.Instance.IsManagedCoreRunning)
+                {
+                    return null;
+                }
                 var fallbackPath = Utils.GetBinConfigPath(Global.CorePreConfigFileName);
-                if (!File.Exists(fallbackPath)) return null;
+                if (!File.Exists(fallbackPath))
+                {
+                    return null;
+                }
                 return new LoadedCoreConfig(
                     "Mihomo",
                     MaskSecrets(File.ReadAllText(fallbackPath)),
@@ -211,7 +218,10 @@ internal sealed class ConfigViewService(PlanStore planStore)
             if (string.IsNullOrWhiteSpace(yaml))
             {
                 var path = Utils.GetBinConfigPath(Global.CorePreConfigFileName);
-                if (!File.Exists(path)) return null;
+                if (!File.Exists(path))
+                {
+                    return null;
+                }
                 yaml = File.ReadAllText(path);
                 capturedAt = new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
             }
@@ -243,11 +253,20 @@ internal sealed class ConfigViewService(PlanStore planStore)
         {
             if (!planStore.TryGetRunning(out var state))
             {
-                if (!CoreManager.Instance.IsManagedCoreRunning) return null;
+                if (!CoreManager.Instance.IsManagedCoreRunning)
+                {
+                    return null;
+                }
                 var fallbackPath = Utils.GetBinConfigPath(Global.CoreConfigFileName);
-                if (!File.Exists(fallbackPath)) return null;
+                if (!File.Exists(fallbackPath))
+                {
+                    return null;
+                }
                 var fallbackJson = FormatMaskedJson(File.ReadAllText(fallbackPath));
-                if (fallbackJson is null) return null;
+                if (fallbackJson is null)
+                {
+                    return null;
+                }
                 return new LoadedCoreConfig(
                     "Xray",
                     fallbackJson,
@@ -269,12 +288,18 @@ internal sealed class ConfigViewService(PlanStore planStore)
             if (string.IsNullOrWhiteSpace(json))
             {
                 var path = Utils.GetBinConfigPath(Global.CoreConfigFileName);
-                if (!File.Exists(path)) return null;
+                if (!File.Exists(path))
+                {
+                    return null;
+                }
                 json = File.ReadAllText(path);
                 capturedAt = new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
             }
             var formatted = FormatMaskedJson(json);
-            if (formatted is null) return null;
+            if (formatted is null)
+            {
+                return null;
+            }
             var notes = new List<string>
             {
                 "Это адаптированный конфиг, с которым запущен Xray: входящие TUN/SOCKS/HTTP заменены локальным SOCKS-мостом v2fl-bridge, routing сведён к одному правилу «мост → основной outbound».",
@@ -344,7 +369,10 @@ internal sealed class ConfigViewService(PlanStore planStore)
         try
         {
             var node = JsonNode.Parse(raw);
-            if (node is null) return null;
+            if (node is null)
+            {
+                return null;
+            }
             MaskSecretsInJson(node, keyContext: false, idContext: false, headersContext: false);
             return node.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
         }

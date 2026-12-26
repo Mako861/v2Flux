@@ -347,7 +347,9 @@ public partial class UpdateService(DownloadService downloadService, Config confi
         if (type == ECoreType.v2rayN)
         {
             if (Utils.IsPackagedInstall())
+            {
                 return new UpdateResult(false, ResUI.MsgNotSupport);
+            }
             try
             {
                 var (status, _) = await FindGuiRelease(preRelease, GetInstalledGuiVersion(), GetGuiUpdateTarget(), cancellationToken);
@@ -365,7 +367,9 @@ public partial class UpdateService(DownloadService downloadService, Config confi
             }
         }
         if (!CoreInfoManager.Instance.IsCheckUpdateSupported(type))
+        {
             return new UpdateResult(false, ResUI.MsgNotSupport);
+        }
         return await CheckUpdateAsync(type, CoreInfoManager.Instance.GetCheckPreRelease(type, preRelease), cancellationToken);
     }
 

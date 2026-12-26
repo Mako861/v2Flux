@@ -37,7 +37,10 @@ public sealed class RulesRawColorizer : DocumentColorizingTransformer
     {
         var text = CurrentContext.Document.GetText(line);
         var trimmed = text.TrimStart();
-        if (trimmed.Length == 0) return;
+        if (trimmed.Length == 0)
+        {
+            return;
+        }
         var spans = UserRuleSyntax.Tokenize(text);
         var syntaxInvalid = spans.Any(span => span.Kind == UserRuleTokenKind.Invalid);
 
@@ -56,7 +59,10 @@ public sealed class RulesRawColorizer : DocumentColorizingTransformer
 
         foreach (var span in spans)
         {
-            if (span.Length <= 0 || !_brushes.TryGetValue(span.Kind, out var brush)) continue;
+            if (span.Length <= 0 || !_brushes.TryGetValue(span.Kind, out var brush))
+            {
+                continue;
+            }
             var start = line.Offset + span.Start;
             var end = start + span.Length;
             var kind = span.Kind;
@@ -115,7 +121,10 @@ public static class RulesRawEditorTheme
     {
         var app = Application.Current;
         var textView = editor.TextArea?.TextView;
-        if (app is null || textView is null) return;
+        if (app is null || textView is null)
+        {
+            return;
+        }
         foreach (var old in textView.LineTransformers.OfType<RulesRawColorizer>().ToList())
         {
             textView.LineTransformers.Remove(old);

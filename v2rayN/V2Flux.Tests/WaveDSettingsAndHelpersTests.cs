@@ -1,3 +1,4 @@
+using ServiceLib.Handler.Data;
 using ServiceLib.Models.Configs;
 using ServiceLib.V2Flux;
 
@@ -5,6 +6,39 @@ namespace V2Flux.Tests;
 
 public class WaveDSettingsAndHelpersTests
 {
+    [Test]
+    [Arguments(0)]
+    [Arguments(-1)]
+    public async Task SettingsBatchCommitsOnlyOnSuccessAndKeepsUnrelatedEdits(int status)
+    {
+        var live = new Config
+        {
+            Inbound = [new InItem { LocalPort = 10808 }],
+            TunModeItem = new TunModeItem { Mtu = 1500 },
+            V2FluxItem = new V2FluxItem { UserRulesText = "before" }
+        };
+        var originalTun = live.TunModeItem;
+        var result = await ConfigTextHandler.SaveSettingsAsync(live, config =>
+        {
+            config.Inbound[0].LocalPort = 12001;
+            config.TunModeItem.Mtu = 1420;
+        }, async candidate =>
+        {
+            await Assert.That(candidate.Inbound[0].LocalPort).IsEqualTo(12001);
+            await Assert.That(candidate.TunModeItem.Mtu).IsEqualTo(1420);
+            await Assert.That(live.Inbound[0].LocalPort).IsEqualTo(10808);
+            await Assert.That(live.TunModeItem.Mtu).IsEqualTo(1500);
+            live.V2FluxItem.UserRulesText = "during write";
+            return status;
+        });
+
+        await Assert.That(result).IsEqualTo(status);
+        await Assert.That(ReferenceEquals(originalTun, live.TunModeItem)).IsTrue();
+        await Assert.That(live.Inbound[0].LocalPort).IsEqualTo(status == 0 ? 12001 : 10808);
+        await Assert.That(live.TunModeItem.Mtu).IsEqualTo(status == 0 ? 1420 : 1500);
+        await Assert.That(live.V2FluxItem.UserRulesText).IsEqualTo("during write");
+    }
+
     [Test]
     public async Task DefaultSubscriptionModeDefaultsToV2Flux()
     {

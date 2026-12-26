@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using System.Diagnostics;
 using ServiceLib.V2Flux;
 using v2rayN.Desktop.Base;
@@ -41,7 +42,6 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         btnBrowseCustomSystemProxyPacPath.Click += BtnBrowseCustomSystemProxyPacPath_Click;
         btnBrowseCustomSystemProxyScriptPath.Click += BtnBrowseCustomSystemProxyScriptPath_Click;
         btnOpenV2FluxArchive.Click += BtnOpenV2FluxArchive_Click;
-        btnVpnDiagnostics.Click += BtnVpnDiagnostics_Click;
         btnOpenV2FluxUserRules.Click += async (_, _) =>
         {
             await new V2FluxUserRulesWindow().ShowDialog(this);
@@ -272,8 +272,8 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         var xray = V2FluxHost.ConfigView.GetLoadedXrayConfig() is not null;
         btnShowLoadedMihomo.IsEnabled = mihomo;
         btnShowLoadedXray.IsEnabled = xray;
-        if (!mihomo) ToolTip.SetTip(btnShowLoadedMihomo, "Доступно при запущенном managed-профиле (TUN/VPN).");
-        if (!xray) ToolTip.SetTip(btnShowLoadedXray, "Доступно при запущенном managed-профиле (TUN/VPN).");
+        if (!mihomo) ToolTip.SetTip(btnShowLoadedMihomo, Loc.Get("V2F_ManagedOnly"));
+        if (!xray) ToolTip.SetTip(btnShowLoadedXray, Loc.Get("V2F_ManagedOnly"));
     }
 
     private void Window_Loaded(object? sender, RoutedEventArgs e)
@@ -303,64 +303,6 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         catch (Exception ex)
         {
             Logging.SaveLog($"OpenV2FluxArchive: {ex.GetType().Name}");
-        }
-    }
-
-    private async void BtnVpnDiagnostics_Click(object? sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var script = Path.Combine(Utils.StartupPath(), "tools", "vpn-check-v4.ps1");
-            if (!File.Exists(script))
-            {
-                NoticeManager.Instance.SendMessageEx("Не найден tools/vpn-check-v4.ps1 в папке программы.");
-                return;
-            }
-
-            var report = Utils.GetLogPath($"vpn-diag-{DateTime.Now:yyyyMMdd-HHmmss}.html");
-            btnVpnDiagnostics.IsEnabled = false;
-            NoticeManager.Instance.SendMessageEx("Запускается локальная диагностика VPN. Отчёт не отправляется автоматически.");
-            try
-            {
-                var psi = new ProcessStartInfo("powershell.exe")
-                {
-                    UseShellExecute = false,
-                    CreateNoWindow = false,
-                };
-                psi.ArgumentList.Add("-NoProfile");
-                psi.ArgumentList.Add("-ExecutionPolicy");
-                psi.ArgumentList.Add("Bypass");
-                psi.ArgumentList.Add("-File");
-                psi.ArgumentList.Add(script);
-                psi.ArgumentList.Add("-NoOpen");
-                psi.ArgumentList.Add("-OutFile");
-                psi.ArgumentList.Add(report);
-
-                using var process = Process.Start(psi);
-                if (process is null)
-                {
-                    NoticeManager.Instance.SendMessageEx("Не удалось запустить PowerShell.");
-                    return;
-                }
-                await process.WaitForExitAsync();
-                if (File.Exists(report))
-                {
-                    ProcUtils.ProcessStart(report);
-                }
-                else
-                {
-                    NoticeManager.Instance.SendMessageEx("Отчёт диагностики не создан.");
-                }
-            }
-            finally
-            {
-                btnVpnDiagnostics.IsEnabled = true;
-            }
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog($"VpnDiagnostics: {ex.GetType().Name}");
-            NoticeManager.Instance.SendMessageEx("Ошибка запуска диагностики VPN.");
         }
     }
 }

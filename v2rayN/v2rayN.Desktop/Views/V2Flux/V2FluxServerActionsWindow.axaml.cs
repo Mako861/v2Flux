@@ -1,4 +1,6 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using ServiceLib.ViewModels;
 
 namespace v2rayN.Desktop.Views.V2Flux;
@@ -21,9 +23,9 @@ public partial class V2FluxServerActionsWindow : Window
         _vm = vm;
         InitializeComponent();
 
-        var subLabel = string.IsNullOrWhiteSpace(profile.SubRemarks) ? "Профиль" : profile.SubRemarks;
-        txtKicker.Text = $"УПРАВЛЕНИЕ ПРОФИЛЕМ · {subLabel.ToUpperInvariant()}";
-        txtTitle.Text = profile.Remarks ?? profile.Address ?? "Профиль";
+        var subLabel = string.IsNullOrWhiteSpace(profile.SubRemarks) ? Loc.Get("V2F_S150") : profile.SubRemarks;
+        txtKicker.Text = Loc.Format("V2F_ManageProfile", subLabel.ToUpperInvariant());
+        txtTitle.Text = profile.Remarks ?? profile.Address ?? Loc.Get("V2F_S150");
 
         var metaParts = new List<string>();
         if (!string.IsNullOrWhiteSpace(profile.Address))
@@ -35,9 +37,14 @@ public partial class V2FluxServerActionsWindow : Window
             metaParts.Add(profile.ConfigType.ToString());
         }
         txtMeta.Text = string.Join(" · ", metaParts);
-        txtPingSub.Text = string.IsNullOrWhiteSpace(profile.DelayVal)
-            ? "Проверить задержку"
-            : $"Текущий пинг: {profile.DelayVal}";
+        var pingText = string.IsNullOrWhiteSpace(profile.DelayVal) ? Loc.Get("V2F_S155") : Loc.Format("V2F_CurrentResult", profile.DelayVal);
+        txtPingSub.Text = pingText;
+        txtSpeedSub.Text = string.IsNullOrWhiteSpace(profile.SpeedVal)
+            ? Loc.Get("V2F_S158")
+            : Loc.Format("V2F_CurrentSpeed", profile.SpeedVal);
+        txtUdpSub.Text = !string.IsNullOrWhiteSpace(profile.DelayVal) && profile.DelayVal.Contains("UDP", StringComparison.OrdinalIgnoreCase)
+            ? Loc.Format("V2F_LastTest", profile.DelayVal)
+            : Loc.Get("V2F_S160");
 
         btnActivate.Click += async (_, _) =>
         {
@@ -90,7 +97,7 @@ public partial class V2FluxServerActionsWindow : Window
         Close();
         if (command is not null)
         {
-            _ = command.Execute().Subscribe(_ => { });
+            Dispatcher.UIThread.Post(() => _ = command.Execute().Subscribe(_ => { }));
         }
     }
 }

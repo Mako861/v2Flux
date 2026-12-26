@@ -196,17 +196,35 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
 
     private static string BuildConnectionType(string? type, string? network)
     {
-        if (type.IsNullOrEmpty()) return network ?? string.Empty;
-        if (network.IsNullOrEmpty()) return type;
+        if (type.IsNullOrEmpty())
+        {
+            return network ?? string.Empty;
+        }
+        if (network.IsNullOrEmpty())
+        {
+            return type;
+        }
         return $"{type}({network})";
     }
 
     private static string FormatElapsed(TimeSpan elapsed)
     {
-        if (elapsed.TotalSeconds < 5) return "только что";
-        if (elapsed.TotalMinutes < 1) return $"{(int)elapsed.TotalSeconds} с назад";
-        if (elapsed.TotalHours < 1) return $"{(int)elapsed.TotalMinutes} мин назад";
-        if (elapsed.TotalDays < 1) return $"{(int)elapsed.TotalHours} ч назад";
+        if (elapsed.TotalSeconds < 5)
+        {
+            return "только что";
+        }
+        if (elapsed.TotalMinutes < 1)
+        {
+            return $"{(int)elapsed.TotalSeconds} с назад";
+        }
+        if (elapsed.TotalHours < 1)
+        {
+            return $"{(int)elapsed.TotalMinutes} мин назад";
+        }
+        if (elapsed.TotalDays < 1)
+        {
+            return $"{(int)elapsed.TotalHours} ч назад";
+        }
         return $"{(int)elapsed.TotalDays} дн назад";
     }
 

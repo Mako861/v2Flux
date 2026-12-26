@@ -1,3 +1,4 @@
+using ServiceLib.V2Flux;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -85,7 +86,7 @@ public static class UserRulesDocument
                     {
                         Kind = UserRuleEntryKind.Invalid,
                         Raw = line,
-                        Error = $"выключенное правило: {disabledError}",
+                        Error = string.Format(V2FluxText.Get("RuleErrorDisabled"), disabledError),
                         LineNumber = lineNumber,
                     });
                     continue;
@@ -161,34 +162,34 @@ public static class UserRulesDocument
         var type = rule.Type?.Trim().ToUpperInvariant() ?? string.Empty;
         if (!UserRuleTextParser.SupportedTypes.Contains(type))
         {
-            return $"неизвестный тип правила: {type}";
+            return string.Format(V2FluxText.Get("RuleErrorType"), type);
         }
         var value = rule.Value?.Trim() ?? string.Empty;
         if (value.Length == 0)
         {
-            return "пустое значение";
+            return V2FluxText.Get("RuleErrorEmpty");
         }
         // Regex values may contain commas (e.g. ^a{1,2}$); other matchers use a
         // simple comma-separated raw syntax where a comma is ambiguous.
         if (value.Any(char.IsControl) || (!RuleValueUtil.IsRegexType(type) && value.Contains(',')))
         {
-            return "значение содержит недопустимые символы (запятая/управляющий символ)";
+            return V2FluxText.Get("RuleErrorCharacters");
         }
         if (value.Length > 512)
         {
-            return "значение слишком длинное";
+            return V2FluxText.Get("RuleErrorLength");
         }
         if (!TryNormalizePolicy(rule.Policy, out _))
         {
-            return "неизвестная политика: " + rule.Policy;
+            return V2FluxText.Get("RuleErrorPolicy") + rule.Policy;
         }
         if (rule.Flags is { Count: > 0 } && rule.Flags.Any(flag => !string.Equals(flag, "no-resolve", StringComparison.OrdinalIgnoreCase)))
         {
-            return "поддерживается только флаг no-resolve";
+            return V2FluxText.Get("RuleErrorFlag");
         }
         if (rule.Flags is { Count: > 0 } && !RuleValueUtil.SupportsNoResolve(type))
         {
-            return "флаг no-resolve поддерживается только для IP-CIDR, IP-CIDR6, GEOIP и IP-ASN";
+            return V2FluxText.Get("RuleErrorNoResolve");
         }
 
         return type switch
@@ -196,14 +197,14 @@ public static class UserRulesDocument
             "IP-CIDR" or "SRC-IP-CIDR" => ValidateCidr(value, AddressFamily.InterNetwork),
             "IP-CIDR6" => ValidateCidr(value, AddressFamily.InterNetworkV6),
             "DST-PORT" or "SRC-PORT" => ValidatePort(value),
-            "NETWORK" => value.ToLowerInvariant() is "tcp" or "udp" ? null : "NETWORK допускает tcp или udp",
+            "NETWORK" => value.ToLowerInvariant() is "tcp" or "udp" ? null : V2FluxText.Get("RuleErrorNetwork"),
             "DOMAIN" or "DOMAIN-SUFFIX" => ValidateDomain(value),
-            "DOMAIN-WILDCARD" => !value.Any(char.IsWhiteSpace) ? null : "DOMAIN-WILDCARD не должен содержать пробелы",
-            "DOMAIN-KEYWORD" => value.Contains('.') || IsAlphaNumericText(value) ? null : "недопустимое значение ключевого слова",
+            "DOMAIN-WILDCARD" => !value.Any(char.IsWhiteSpace) ? null : V2FluxText.Get("RuleErrorWildcard"),
+            "DOMAIN-KEYWORD" => value.Contains('.') || IsAlphaNumericText(value) ? null : V2FluxText.Get("RuleErrorKeyword"),
             "DOMAIN-REGEX" or "PROCESS-NAME-REGEX" or "PROCESS-PATH-REGEX" => ValidateRegex(type, value),
             "PROCESS-NAME" or "PROCESS-NAME-WILDCARD" or "PROCESS-PATH" or "PROCESS-PATH-WILDCARD" => ValidateProcess(value),
-            "GEOIP" or "SRC-GEOIP" or "GEOSITE" => value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? null : "недопустимый код geo-категории",
-            "IP-ASN" or "SRC-IP-ASN" => value.All(char.IsAsciiDigit) && uint.TryParse(value, out var asn) && asn > 0 ? null : "недопустимый ASN",
+            "GEOIP" or "SRC-GEOIP" or "GEOSITE" => value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? null : V2FluxText.Get("RuleErrorGeo"),
+            "IP-ASN" or "SRC-IP-ASN" => value.All(char.IsAsciiDigit) && uint.TryParse(value, out var asn) && asn > 0 ? null : V2FluxText.Get("RuleErrorAsn"),
             _ => null,
         };
     }
@@ -234,13 +235,13 @@ public static class UserRulesDocument
         var firstComma = line.IndexOf(',');
         if (firstComma < 0)
         {
-            error = "нужно минимум 3 поля: ТИП,ЗНАЧЕНИЕ,ПОЛИТИКА";
+            error = V2FluxText.Get("RuleErrorFields");
             return false;
         }
         var type = line[..firstComma].Trim().ToUpperInvariant();
         if (type.Length == 0)
         {
-            error = "пустой тип или значение";
+            error = V2FluxText.Get("RuleErrorEmptyType");
             return false;
         }
 
@@ -255,7 +256,7 @@ public static class UserRulesDocument
             var lastComma = line.LastIndexOf(',');
             if (lastComma <= firstComma)
             {
-                error = "нужно минимум 3 поля: ТИП,ЗНАЧЕНИЕ,ПОЛИТИКА";
+                error = V2FluxText.Get("RuleErrorFields");
                 return false;
             }
             value = line[(firstComma + 1)..lastComma].Trim();
@@ -266,7 +267,7 @@ public static class UserRulesDocument
             var parts = line.Split(',', StringSplitOptions.TrimEntries);
             if (parts.Length < 3)
             {
-                error = "нужно минимум 3 поля: ТИП,ЗНАЧЕНИЕ,ПОЛИТИКА";
+                error = V2FluxText.Get("RuleErrorFields");
                 return false;
             }
             value = parts[1];
@@ -282,12 +283,12 @@ public static class UserRulesDocument
 
         if (value.Length == 0)
         {
-            error = "пустой тип или значение";
+            error = V2FluxText.Get("RuleErrorEmptyType");
             return false;
         }
         if (!TryNormalizePolicy(policyText, out var policy))
         {
-            error = "неизвестная политика: " + policyText;
+            error = V2FluxText.Get("RuleErrorPolicy") + policyText;
             return false;
         }
         if (type is "PROCESS-PATH" or "PROCESS-PATH-WILDCARD")
@@ -317,16 +318,16 @@ public static class UserRulesDocument
         if (type == "PROCESS-NAME-REGEX" &&
             (RuleValueUtil.IsWindowsDrivePath(value) || value.StartsWith('/') || value.StartsWith(@"\\", StringComparison.Ordinal)))
         {
-            return "для пути используйте PROCESS-PATH или PROCESS-PATH-WILDCARD";
+            return V2FluxText.Get("RuleErrorPath");
         }
 
         if (RuleValueUtil.HasRegexWhitespaceHazard(value))
         {
-            return "regex: пробелы по краям или вокруг запятой Mihomo обрезает; уберите их или используйте \\s";
+            return V2FluxText.Get("RuleErrorRegexSpaces");
         }
         return RuleValueUtil.TryNormalizeRegex(value, escapeWindowsPath: type == "PROCESS-PATH-REGEX", out _)
             ? null
-            : "regex: неверный синтаксис (проверьте скобки, квантификаторы и escape-последовательности)";
+            : V2FluxText.Get("RuleErrorRegexSyntax");
     }
 
     private static string? ValidateCidr(string value, AddressFamily family)
@@ -334,16 +335,16 @@ public static class UserRulesDocument
         var parts = value.Split('/', 2);
         if (parts.Length != 2)
         {
-            return "CIDR должен содержать маску, например 10.0.0.0/8";
+            return V2FluxText.Get("RuleErrorCidr");
         }
         if (!IPAddress.TryParse(parts[0], out var address) || address.AddressFamily != family)
         {
-            return family == AddressFamily.InterNetwork ? "некорректный IPv4-адрес" : "некорректный IPv6-адрес";
+            return family == AddressFamily.InterNetwork ? V2FluxText.Get("RuleErrorIPv4") : V2FluxText.Get("RuleErrorIPv6");
         }
         var max = family == AddressFamily.InterNetwork ? 32 : 128;
         if (!int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var prefix) || prefix > max)
         {
-            return $"маска должна быть 0..{max}";
+            return string.Format(V2FluxText.Get("RuleErrorPrefix"), max);
         }
         return null;
     }
@@ -353,18 +354,18 @@ public static class UserRulesDocument
         var range = value.Split('-');
         if (range.Length is not (1 or 2))
         {
-            return "порт должен быть числом или диапазоном";
+            return V2FluxText.Get("RuleErrorPortRange");
         }
         foreach (var token in range)
         {
             if (!ushort.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port == 0)
             {
-                return "некорректный порт";
+                return V2FluxText.Get("RuleErrorPort");
             }
         }
         if (range.Length == 2 && ushort.Parse(range[0], CultureInfo.InvariantCulture) > ushort.Parse(range[1], CultureInfo.InvariantCulture))
         {
-            return "начало диапазона больше конца";
+            return V2FluxText.Get("RuleErrorRange");
         }
         return null;
     }
@@ -373,13 +374,13 @@ public static class UserRulesDocument
     {
         if (value.Contains(':') || value.Contains('/') || value.Contains(' '))
         {
-            return "домен не должен содержать схему, порт или пробелы";
+            return V2FluxText.Get("RuleErrorDomain");
         }
-        return IsAlphaNumericText(value.Replace('.', ' ').Replace('-', ' ').Replace('_', ' ')) ? null : "недопустимые символы в домене";
+        return IsAlphaNumericText(value.Replace('.', ' ').Replace('-', ' ').Replace('_', ' ')) ? null : V2FluxText.Get("RuleErrorDomainCharacters");
     }
 
     private static string? ValidateProcess(string value)
-        => value.Any(c => char.IsControl(c) || c is ',' or '"') ? "недопустимые символы в процессе" : null;
+        => value.Any(c => char.IsControl(c) || c is ',' or '"') ? V2FluxText.Get("RuleErrorProcess") : null;
 
     private static bool IsAlphaNumericText(string value)
         => value.All(c => char.IsLetterOrDigit(c) || c is ' ' or '.' or '-' or '_' or '*');

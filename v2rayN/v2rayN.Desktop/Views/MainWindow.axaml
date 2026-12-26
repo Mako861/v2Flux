@@ -31,39 +31,39 @@
             <!-- Exact Flux Orbit TopBar + Custom Window Chrome -->
             <Border
                 x:Name="titleBarHost"
-                Padding="16,9,10,9"
+                Padding="12,8,8,8"
                 Background="{DynamicResource V2FluxNavBgBrush}"
                 BorderBrush="{DynamicResource V2FluxBorderBrush}"
                 BorderThickness="0,0,0,1"
                 DockPanel.Dock="Top">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
 
                     <!-- Brand logo + v2Flux + Version pill -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <Image
-                            Width="30"
-                            Height="30"
+                            Width="26"
+                            Height="26"
                             VerticalAlignment="Center"
                             Source="/Assets/v2Flux-1024.png" />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock
-                                FontSize="18"
+                                FontSize="17"
                                 FontWeight="SemiBold"
                                 Foreground="{DynamicResource V2FluxTextStrongBrush}"
                                 Text="v2" />
                             <TextBlock
-                                FontSize="18"
+                                FontSize="17"
                                 FontWeight="SemiBold"
                                 Foreground="{DynamicResource V2FluxAccentBrush}"
                                 Text="Flux" />
                         </StackPanel>
-                        <Border Classes="v2f-pill" VerticalAlignment="Center">
+                        <Border Classes="v2f-pill" Padding="6,2" VerticalAlignment="Center">
                             <TextBlock
                                 x:Name="txtAppVersion"
-                                FontSize="11.5"
+                                FontSize="11"
                                 FontWeight="Medium"
                                 Foreground="{DynamicResource V2FluxMutedBrush}"
-                                Text="v0.1.6" />
+                                Text="v0.1.7" />
                         </Border>
                     </StackPanel>
 
@@ -73,41 +73,41 @@
                         HorizontalAlignment="Center"
                         HorizontalScrollBarVisibility="Auto"
                         VerticalScrollBarVisibility="Disabled">
-                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                             <Button x:Name="btnNavHome" Classes="v2f-nav-tab active">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <PathIcon Width="15" Height="15" Data="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z" />
-                                    <TextBlock Text="Главная" />
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <PathIcon Width="14" Height="14" Data="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z" />
+                                    <TextBlock Text="{DynamicResource V2F_S390}" />
                                 </StackPanel>
                             </Button>
                             <Button x:Name="btnNavRules" Classes="v2f-nav-tab">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <PathIcon Width="15" Height="15" Data="M3 5h18v2.2H3V5zm0 5.9h12v2.2H3v-2.2zm0 5.9h15V19H3v-2.2z" />
-                                    <TextBlock Text="Правила" />
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <PathIcon Width="14" Height="14" Data="M3 5h18v2.2H3V5zm0 5.9h12v2.2H3v-2.2zm0 5.9h15V19H3v-2.2z" />
+                                    <TextBlock Text="{DynamicResource V2F_S391}" />
                                 </StackPanel>
                             </Button>
                             <Button x:Name="btnNavMonitoring" Classes="v2f-nav-tab">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <PathIcon Width="15" Height="15" Data="M10.5 3h2.2l2.3 10.2 1.8-4.7c.2-.5.7-.9 1.3-.9H21v2.2h-2.1l-2.6 6.8c-.2.6-.8.9-1.4.9-.6 0-1.1-.4-1.3-1L11.4 7.3 9.7 12c-.2.5-.7.9-1.3.9H3v-2.2h4.6l2.9-7.7z" />
-                                    <TextBlock Text="Мониторинг" />
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <PathIcon Width="14" Height="14" Data="M10.5 3h2.2l2.3 10.2 1.8-4.7c.2-.5.7-.9 1.3-.9H21v2.2h-2.1l-2.6 6.8c-.2.6-.8.9-1.4.9-.6 0-1.1-.4-1.3-1L11.4 7.3 9.7 12c-.2.5-.7.9-1.3.9H3v-2.2h4.6l2.9-7.7z" />
+                                    <TextBlock Text="{DynamicResource V2F_S088}" />
                                 </StackPanel>
                             </Button>
                             <Button x:Name="btnNavSettings" Classes="v2f-nav-tab">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <PathIcon Width="15" Height="15" Data="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7.4-3.5l1.6-1.2-1.6-2.8-1.9.6a6.9 6.9 0 0 0-1.5-.9L15.7 5h-3.4l-.3 2a6.9 6.9 0 0 0-1.5.9l-1.9-.6-1.6 2.8 1.6 1.2a6.8 6.8 0 0 0 0 1.8l-1.6 1.2 1.6 2.8 1.9-.6a6.9 6.9 0 0 0 1.5.9l.3 2h3.4l.3-2a6.9 6.9 0 0 0 1.5-.9l1.9.6 1.6-2.8-1.6-1.2a6.8 6.8 0 0 0 0-1.8z" />
-                                    <TextBlock Text="Настройки" />
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <PathIcon Width="14" Height="14" Data="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7.4-3.5l1.6-1.2-1.6-2.8-1.9.6a6.9 6.9 0 0 0-1.5-.9L15.7 5h-3.4l-.3 2a6.9 6.9 0 0 0-1.5.9l-1.9-.6-1.6 2.8 1.6 1.2a6.8 6.8 0 0 0 0 1.8l-1.6 1.2 1.6 2.8 1.9-.6a6.9 6.9 0 0 0 1.5.9l.3 2h3.4l.3-2a6.9 6.9 0 0 0 1.5-.9l1.9.6 1.6-2.8-1.6-1.2a6.8 6.8 0 0 0 0-1.8z" />
+                                    <TextBlock Text="{DynamicResource V2F_S207}" />
                                 </StackPanel>
                             </Button>
                             <Button x:Name="btnNavHelp" Classes="v2f-nav-tab">
-                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                    <PathIcon Width="15" Height="15" Data="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm-1.2-6h2.4v2.4h-2.4V16zm1.2-9.2a3.3 3.3 0 0 1 3.3 3.1c0 1.8-1.4 2.5-2.1 3-.5.4-.6.8-.6 1.4h-1.8c0-1.2.4-2 1.2-2.6.7-.5 1.3-.9 1.3-1.7a1.5 1.5 0 0 0-3 0H8.7a3.3 3.3 0 0 1 3.3-3.2z" />
-                                    <TextBlock Text="Справка" />
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <PathIcon Width="14" Height="14" Data="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm-1.2-6h2.4v2.4h-2.4V16zm1.2-9.2a3.3 3.3 0 0 1 3.3 3.1c0 1.8-1.4 2.5-2.1 3-.5.4-.6.8-.6 1.4h-1.8c0-1.2.4-2 1.2-2.6.7-.5 1.3-.9 1.3-1.7a1.5 1.5 0 0 0-3 0H8.7a3.3 3.3 0 0 1 3.3-3.2z" />
+                                    <TextBlock Text="{DynamicResource V2F_S392}" />
                                 </StackPanel>
                             </Button>
                             <Button x:Name="btnNavUpdates" Classes="v2f-nav-tab">
-                                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-                                    <PathIcon Width="15" Height="15" Data="{StaticResource SemiIconRefresh}" />
-                                    <TextBlock Text="Обновления" />
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <PathIcon Width="14" Height="14" Data="{StaticResource SemiIconRefresh}" />
+                                    <TextBlock Text="{DynamicResource V2F_S393}" />
                                     <Ellipse
                                         x:Name="dotNewUpdate"
                                         Width="7"
@@ -121,25 +121,26 @@
                     </ScrollViewer>
 
                     <!-- Right Utilities: v2Flux Menu + Theme Menu + Reload -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                         <Button
                             x:Name="btnV2FluxMenu"
                             Classes="v2f-btn-accent"
-                            Padding="12,6"
+                            Padding="9,5"
+                            FontSize="12.5"
                             FontWeight="SemiBold"
                             Content="v2Flux ▾">
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                    <MenuItem x:Name="miV2FluxDisarmKs" Header="Снять Kill Switch сейчас" />
+                                    <MenuItem x:Name="miV2FluxDisarmKs" Header="{DynamicResource V2F_S062}" />
                                     <Separator />
-                                    <MenuItem x:Name="miV2FluxDiagLog" Header="Собрать диагностический лог" />
-                                    <MenuItem x:Name="miV2FluxShowMihomo" Header="Загруженный конфиг Mihomo (YAML)" />
-                                    <MenuItem x:Name="miV2FluxShowXray" Header="Загруженный конфиг Xray (JSON)" />
-                                    <MenuItem x:Name="miV2FluxConfigEditor" Header="Редактор конфигураций и шаблонов" />
+                                    <MenuItem x:Name="miV2FluxDiagLog" Header="{DynamicResource V2F_S387}" />
+                                    <MenuItem x:Name="miV2FluxShowMihomo" Header="{DynamicResource V2F_S394}" />
+                                    <MenuItem x:Name="miV2FluxShowXray" Header="{DynamicResource V2F_S395}" />
+                                    <MenuItem x:Name="miV2FluxConfigEditor" Header="{DynamicResource V2F_S396}" />
                                     <Separator />
-                                    <MenuItem x:Name="miV2FluxOpenFolder" Header="Открыть папку программы" />
-                                    <MenuItem x:Name="miV2FluxRebootAdmin" Header="Перезапустить от администратора" />
-                                    <MenuItem x:Name="miV2FluxExit" Header="Выход" />
+                                    <MenuItem x:Name="miV2FluxOpenFolder" Header="{DynamicResource V2F_S397}" />
+                                    <MenuItem x:Name="miV2FluxRebootAdmin" Header="{DynamicResource V2F_S398}" />
+                                    <MenuItem x:Name="miV2FluxExit" Header="{DynamicResource V2F_S389}" />
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>
@@ -147,29 +148,30 @@
                         <Button
                             x:Name="btnThemeMenu"
                             Classes="v2f-btn-ghost"
-                            Padding="11,6"
-                            ToolTip.Tip="Сменить цветовую тему">
-                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <PathIcon Width="14" Height="14" Data="M12 2l2.1 5.9L20 10l-5.9 2.1L12 18l-2.1-5.9L4 10l5.9-2.1L12 2zm6.5 12.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1 1-2.5z" />
-                                <TextBlock VerticalAlignment="Center" Text="Тема" />
+                            Padding="9,5"
+                            FontSize="12.5"
+                            ToolTip.Tip="{DynamicResource V2F_S399}">
+                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                <PathIcon Width="13" Height="13" Data="M12 2l2.1 5.9L20 10l-5.9 2.1L12 18l-2.1-5.9L4 10l5.9-2.1L12 2zm6.5 12.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1 1-2.5z" />
+                                <TextBlock VerticalAlignment="Center" Text="{DynamicResource V2F_S400}" />
                             </StackPanel>
                             <Button.Flyout>
                                 <Flyout Placement="BottomEdgeAlignedRight">
                                     <StackPanel Width="236" Spacing="4">
-                                        <TextBlock Margin="6,2,6,4" Classes="v2f-kicker" Text="ЦВЕТОВАЯ ТЕМА" />
-                                        <Button x:Name="miThemeOrbitDark" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="◐ Flux Orbit (базовая)" />
-                                        <Button x:Name="miThemeOrbitLight" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="☀ Flux Orbit Светлая" />
-                                        <Button x:Name="miThemeGrayDark" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="▪ Simple Gray (Тёмная)" />
-                                        <Button x:Name="miThemeGrayLight" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="▫ Simple Gray (Светлая)" />
-                                        <Button x:Name="miThemeMidnight" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="● Midnight (Синяя)" />
-                                        <Button x:Name="miThemeGraphite" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="◆ Graphite (Графит)" />
+                                        <TextBlock Margin="6,2,6,4" Classes="v2f-kicker" Text="{DynamicResource V2F_S401}" />
+                                        <Button x:Name="miThemeOrbitDark" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="{DynamicResource V2F_S402}" />
+                                        <Button x:Name="miThemeOrbitLight" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="{DynamicResource V2F_S403}" />
+                                        <Button x:Name="miThemeGrayDark" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="{DynamicResource V2F_S404}" />
+                                        <Button x:Name="miThemeGrayLight" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="{DynamicResource V2F_S405}" />
+                                        <Button x:Name="miThemeMidnight" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="{DynamicResource V2F_S406}" />
+                                        <Button x:Name="miThemeGraphite" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="{DynamicResource V2F_S407}" />
                                         <Border Height="1" Margin="2,6" Background="{DynamicResource V2FluxBorderBrush}" />
-                                        <TextBlock Margin="6,0,6,4" Classes="v2f-kicker" Text="РАЗМЕР ШРИФТА" />
+                                        <TextBlock Margin="6,0,6,4" Classes="v2f-kicker" Text="{DynamicResource V2F_S274}" />
                                         <Border Classes="v2f-seg">
                                             <Grid ColumnDefinitions="*,1.6*,*" ColumnSpacing="2">
-                                                <Button x:Name="miFontSmaller" Grid.Column="0" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="6,5" Content="−" ToolTip.Tip="Уменьшить шрифт" />
-                                                <Button x:Name="miFontDefault" Grid.Column="1" Classes="v2f-nav-tab active" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="6,5" Content="Стандарт" ToolTip.Tip="Стандартный размер" />
-                                                <Button x:Name="miFontLarger" Grid.Column="2" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="6,5" Content="+" ToolTip.Tip="Увеличить шрифт" />
+                                                <Button x:Name="miFontSmaller" Grid.Column="0" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="6,5" Content="−" ToolTip.Tip="{DynamicResource V2F_S408}" />
+                                                <Button x:Name="miFontDefault" Grid.Column="1" Classes="v2f-nav-tab active" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="6,5" Content="{DynamicResource V2F_S409}" ToolTip.Tip="{DynamicResource V2F_S410}" />
+                                                <Button x:Name="miFontLarger" Grid.Column="2" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="6,5" Content="+" ToolTip.Tip="{DynamicResource V2F_S411}" />
                                             </Grid>
                                         </Border>
                                     </StackPanel>
@@ -180,20 +182,21 @@
                         <Button
                             x:Name="btnReload"
                             Classes="v2f-btn-ghost"
-                            Padding="11,6"
+                            Padding="9,5"
+                            FontSize="12.5"
                             ToolTip.Tip="{x:Static resx:ResUI.menuReload}">
-                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <PathIcon Width="14" Height="14" Data="{StaticResource SemiIconRefresh}" />
-                                <TextBlock VerticalAlignment="Center" Text="Перезапуск служб" />
+                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                <PathIcon Width="13" Height="13" Data="{StaticResource SemiIconRefresh}" />
+                                <TextBlock VerticalAlignment="Center" Text="{DynamicResource V2F_S412}" />
                             </StackPanel>
                         </Button>
 
-                        <Border Width="1" Height="20" Margin="2,0" Background="{DynamicResource V2FluxBorderBrush}" />
+                        <Border Width="1" Height="18" Margin="1,0" Background="{DynamicResource V2FluxBorderBrush}" />
 
-                        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                            <Button x:Name="btnWinMinimize" Classes="v2f-win-btn" Content="─" ToolTip.Tip="Свернуть" />
-                            <Button x:Name="btnWinMaximize" Classes="v2f-win-btn" Content="☐" ToolTip.Tip="Развернуть" />
-                            <Button x:Name="btnWinClose" Classes="v2f-win-close" Content="✕" ToolTip.Tip="Свернуть в трей / Закрыть" />
+                        <StackPanel Orientation="Horizontal" Spacing="1" VerticalAlignment="Center">
+                            <Button x:Name="btnWinMinimize" Classes="v2f-win-btn" Content="─" ToolTip.Tip="{DynamicResource V2F_S413}" />
+                            <Button x:Name="btnWinMaximize" Classes="v2f-win-btn" Content="☐" ToolTip.Tip="{DynamicResource V2F_S414}" />
+                            <Button x:Name="btnWinClose" Classes="v2f-win-close" Content="✕" ToolTip.Tip="{DynamicResource V2F_S415}" />
                         </StackPanel>
                     </StackPanel>
                 </Grid>

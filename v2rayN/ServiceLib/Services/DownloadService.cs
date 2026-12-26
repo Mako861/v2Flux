@@ -405,7 +405,10 @@ public class DownloadService : IDisposable
     public static async Task<WebProxy?> CheckProxy(bool blProxy, CancellationToken cancellationToken = default)
     {
         // v2Flux uses an authenticated bridge, not the stock SOCKS listener.
-        if (blProxy && V2FluxHost.Current.CreateRunningProxy() is { } bridge) return bridge;
+        if (blProxy && V2FluxHost.Current.CreateRunningProxy() is { } bridge)
+        {
+            return bridge;
+        }
         if (!blProxy)
         {
             return null;

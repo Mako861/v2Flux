@@ -95,7 +95,8 @@ public sealed record MihomoGenerationInput(
     int ControllerPort = 9090,
     string XrayProcessPath = "xray",
     string? ControllerSecret = null,
-    IReadOnlyList<UserRule>? GlobalUserRules = null)
+    IReadOnlyList<UserRule>? GlobalUserRules = null,
+    bool IncludeSubscriptionRejectInGlobal = true)
 {
     public override string ToString() => $"{nameof(MihomoGenerationInput)} {{ Mode = {Mode}, ControllerPort = {ControllerPort} }}";
 }

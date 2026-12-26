@@ -42,16 +42,16 @@
         <!-- Page Head -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="14">
             <StackPanel Grid.Column="0" Spacing="3">
-                <TextBlock Classes="v2f-kicker" Text="КОМПОНЕНТЫ И РЕЛИЗЫ" />
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S416}" />
                 <TextBlock
                     FontSize="23"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                    Text="Проверка обновлений" />
+                    Text="{DynamicResource V2F_S417}" />
                 <TextBlock
                     FontSize="13.5"
                     Foreground="{DynamicResource V2FluxMutedBrush}"
-                    Text="Обновление v2Flux, ядер и гео-баз. Выберите нужные компоненты и нажмите «Проверить» или «Проверить и обновить»."
+                    Text="{DynamicResource V2F_S418}"
                     TextWrapping="Wrap" />
             </StackPanel>
         </Grid>
@@ -64,7 +64,7 @@
                         Grid.Column="0"
                         VerticalAlignment="Center"
                         Classes="v2f-kicker"
-                        Text="КОМПОНЕНТЫ" />
+                        Text="{DynamicResource V2F_S419}" />
                     <StackPanel
                         Grid.Column="1"
                         Orientation="Horizontal"
@@ -74,7 +74,7 @@
                             VerticalAlignment="Center"
                             FontSize="13"
                             Foreground="{DynamicResource V2FluxMutedBrush}"
-                            Text="Проверять через прокси" />
+                            Text="{DynamicResource V2F_S420}" />
                         <ToggleSwitch
                             x:Name="togEnableUpdateViaProxy"
                             VerticalAlignment="Center"
@@ -139,22 +139,22 @@
                                             Text="Pre-release" />
                                     </StackPanel>
 
-                                    <Border
+                                    <Button
                                         Grid.Column="3"
-                                        Padding="10,5"
+                                        Padding="12,6"
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Center"
-                                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
-                                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="8">
+                                        Classes="v2f-btn-ghost"
+                                        Click="BtnCheckSingle_Click"
+                                        Tag="{Binding}"
+                                        ToolTip.Tip="{DynamicResource V2F_S421}">
                                         <TextBlock
                                             FontSize="12.5"
                                             Foreground="{DynamicResource V2FluxTextBrush}"
                                             Text="{Binding Remarks}"
                                             TextAlignment="Right"
                                             TextWrapping="Wrap" />
-                                    </Border>
+                                    </Button>
                                 </Grid>
                             </Border>
                         </DataTemplate>
@@ -171,7 +171,7 @@
                     VerticalAlignment="Center"
                     FontSize="12.5"
                     Foreground="{DynamicResource V2FluxMutedBrush}"
-                    Text="Предварительные версии (Pre-release) включают RC и beta-сборки. Кнопка «Проверить» не устанавливает обновления."
+                    Text="{DynamicResource V2F_S422}"
                     TextWrapping="Wrap" />
 
                 <StackPanel

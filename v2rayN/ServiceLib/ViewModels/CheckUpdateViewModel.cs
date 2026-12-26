@@ -139,6 +139,29 @@ public partial class CheckUpdateViewModel : MyReactiveObject
         await Task.Run(CheckUpdateTask);
     }
 
+    public async Task CheckSingleItemAsync(CheckUpdateModel item)
+    {
+        await Task.Run(async () =>
+        {
+            try
+            {
+                await SaveSelectedCoreTypes();
+                if (item.IsGeoFile)
+                {
+                    await UpdateView(item.CoreType, "...");
+                    await CheckUpdateGeo();
+                    return;
+                }
+                await CheckSingleOnlyCoreAsync(item);
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog(_tag, ex);
+                await UpdateView(item.CoreType, ex.Message);
+            }
+        });
+    }
+
     private async Task CheckOnlyTask()
     {
         await SaveSelectedCoreTypes();
@@ -151,31 +174,30 @@ public partial class CheckUpdateViewModel : MyReactiveObject
                 continue;
             }
 
-            await UpdateView(item.CoreType, "...");
+            await CheckSingleOnlyCoreAsync(item);
+        }
+    }
 
-            if (item.IsGeoFile || item.CoreType == null)
-            {
-                await UpdateView(item.CoreType, ResUI.menuCheckOnly + $" ({ResUI.MsgNotSupport})");
-                continue;
-            }
+    private async Task CheckSingleOnlyCoreAsync(CheckUpdateModel item)
+    {
+        await UpdateView(item.CoreType, "...");
 
-            if (item.CoreType == null)
-            {
-                await UpdateView(item.CoreType, ResUI.MsgNotSupport);
-                continue;
-            }
+        if (item.IsGeoFile || item.CoreType == null)
+        {
+            await UpdateView(item.CoreType, ResUI.menuCheckOnly + $" ({ResUI.MsgNotSupport})");
+            return;
+        }
 
-            using var downloadService = await DownloadService.CreateDownloadServiceWithCheck(EnableUpdateViaProxy);
-            var updateService = new UpdateService(downloadService, _config, async (success, msg) => await Task.CompletedTask);
-            var result = await updateService.CheckHasUpdateOnly(item.CoreType.Value, item.IsCheckPreRelease);
-            if (result.Success && result.Version != null)
-            {
-                await UpdateView(item.CoreType, string.Format(ResUI.MsgCheckUpdateHasNewVersion, V2FluxGuiUpdate.GetDisplayName(item.CoreType.Value), result.Version));
-            }
-            else
-            {
-                await UpdateView(item.CoreType, result.Msg);
-            }
+        using var downloadService = await DownloadService.CreateDownloadServiceWithCheck(EnableUpdateViaProxy);
+        var updateService = new UpdateService(downloadService, _config, async (success, msg) => await Task.CompletedTask);
+        var result = await updateService.CheckHasUpdateOnly(item.CoreType.Value, item.IsCheckPreRelease);
+        if (result.Success && result.Version != null)
+        {
+            await UpdateView(item.CoreType, string.Format(ResUI.MsgCheckUpdateHasNewVersion, V2FluxGuiUpdate.GetDisplayName(item.CoreType.Value), result.Version));
+        }
+        else
+        {
+            await UpdateView(item.CoreType, result.Msg);
         }
     }
 

@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using ServiceLib.V2Flux;
@@ -19,6 +20,34 @@ public class UiBindingAuditTests
             dir = dir.Parent;
         }
         throw new DirectoryNotFoundException("Could not locate v2rayN.Desktop directory from " + AppContext.BaseDirectory);
+    }
+
+    [Test]
+    public async Task LocalizedResourcesHaveMatchingKeysAndFormatArguments()
+    {
+        var folder = Path.Combine(DesktopRoot(), "Assets", "Localization");
+        var service = Path.Combine(DesktopRoot(), "..", "ServiceLib", "V2Flux", "Resx");
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        Dictionary<string, string> Desktop(string language) =>
+            XDocument.Load(Path.Combine(folder, $"Strings.{language}.axaml")).Root!.Elements()
+                .ToDictionary(el => el.Attribute(x + "Key")!.Value, el => el.Value);
+        Dictionary<string, string> Messages(string suffix) =>
+            XDocument.Load(Path.Combine(service, $"V2FluxStrings{suffix}.resx")).Root!.Elements("data")
+                .ToDictionary(el => el.Attribute("name")!.Value, el => el.Element("value")!.Value);
+        static string Args(string text) => string.Join(",", Regex.Matches(text, @"\{\d+[^}]*\}")
+            .Select(match => match.Value).Order());
+
+        foreach (var (ru, en) in new[] { (Desktop("ru"), Desktop("en")), (Messages(".ru"), Messages("")) })
+        {
+            await Assert.That(ru.Keys.Order().SequenceEqual(en.Keys.Order())).IsTrue();
+            foreach (var (key, value) in ru)
+            {
+                if (string.IsNullOrWhiteSpace(value) || string.IsNullOrWhiteSpace(en[key]) || Args(value) != Args(en[key]))
+                {
+                    throw new InvalidOperationException($"Missing translation or mismatched placeholders for {key}.");
+                }
+            }
+        }
     }
 
     [Test]
@@ -200,6 +229,7 @@ public class UiBindingAuditTests
         await Assert.That(meta.WebPageUrl).IsEqualTo("https://example.com/cabinet");
         await Assert.That(meta.SupportUrl).IsEqualTo("https://t.me/support_bot");
         await Assert.That(meta.UpdateIntervalHours).IsEqualTo(6);
+        await Assert.That(SubscriptionHeaderParser.ResolveAutoUpdateIntervalMinutes(meta)).IsEqualTo(360);
         await Assert.That(meta.UploadBytes).IsEqualTo(1_073_741_824L);
         await Assert.That(meta.DownloadBytes).IsEqualTo(3_221_225_472L);
         await Assert.That(meta.TotalBytes).IsEqualTo(10_737_418_240L);
@@ -255,7 +285,9 @@ public class UiBindingAuditTests
         await Assert.That(missingControls).IsEmpty();
 
         var mainAxaml = await File.ReadAllTextAsync(Path.Combine(root, "Views", "MainWindow.axaml"));
-        await Assert.That(mainAxaml.Contains("Text=\"Перезапуск служб\"", StringComparison.Ordinal)).IsTrue();
+        var ruStrings = await File.ReadAllTextAsync(Path.Combine(root, "Assets", "Localization", "Strings.ru.axaml"));
+        await Assert.That(mainAxaml.Contains("Text=\"{DynamicResource V2F_S412}\"", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(ruStrings.Contains("x:Key=\"V2F_S412\">Перезапуск служб<", StringComparison.Ordinal)).IsTrue();
         await Assert.That(mainAxaml.Contains("x:Name=\"btnMoreMenu\"", StringComparison.Ordinal)).IsFalse();
         await Assert.That(settingsAxaml.Contains("x:Name=\"btnCopyProxyCmd\"", StringComparison.Ordinal)).IsTrue();
 
@@ -280,7 +312,15 @@ public class UiBindingAuditTests
         await Assert.That(idxManaged).IsGreaterThan(idxMap);
 
         var homeCs = await File.ReadAllTextAsync(Path.Combine(root, "Views", "V2Flux", "V2FluxHomeView.axaml.cs"));
-        await Assert.That(homeCs.Contains("ViewModel.SubscriptionUpdated += OnSubscriptionUpdated;", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(homeCs.Contains("mainViewModel.SubscriptionUpdated += OnSubscriptionUpdated;", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(homeCs.Contains("mainViewModel.SubscriptionUpdated -= OnSubscriptionUpdated;", StringComparison.Ordinal)).IsTrue();
+        foreach (var (name, command) in new[] { ("btnPingAll", "FastRealPingCmd"), ("btnCancelSpeedtest", "CancelSpeedtestCmd") })
+        {
+            var button = XDocument.Parse(homeAxaml).Descendants().Single(element =>
+                (string?)element.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")) == name);
+            await Assert.That((string?)button.Attribute("Command")).IsEqualTo("{Binding ProfilesViewModel." + command + "}");
+            await Assert.That(homeCs.Contains(name + ".Click +=", StringComparison.Ordinal)).IsFalse();
+        }
         await Assert.That(homeCs.Contains("TryShowExpiryReminderAsync(updatedSubId)", StringComparison.Ordinal)).IsTrue();
     }
 }

@@ -2,7 +2,7 @@ using ServiceLib.V2Flux;
 
 namespace ServiceLib.Handler.Data;
 
-public static class ConfigTextHandler
+public static partial class ConfigTextHandler
 {
     private static readonly string _configRes = Global.ConfigFileName;
     private static readonly string _tag = "ConfigTextHandler";
@@ -44,12 +44,18 @@ public static class ConfigTextHandler
     {
         try
         {
-            if (JsonNode.Parse(json) is not JsonObject root) return json;
+            if (JsonNode.Parse(json) is not JsonObject root)
+            {
+                return json;
+            }
             var legacy = root.Select(pair => pair.Key)
                 .FirstOrDefault(key => key != "V2FluxItem"
                     && key.StartsWith("V2Fl", StringComparison.Ordinal)
                     && key.EndsWith("Item", StringComparison.Ordinal));
-            if (legacy is null) return json;
+            if (legacy is null)
+            {
+                return json;
+            }
             var value = root[legacy];
             root.Remove(legacy);
             if (!root.ContainsKey("V2FluxItem")) root["V2FluxItem"] = value;
@@ -285,27 +291,19 @@ public static class ConfigTextHandler
     /// Save the configuration to a file
     /// First writes to a temporary file, then replaces the original file
     /// </summary>
-    /// <param name="_config">Configuration object to be saved</param>
     /// <returns>0 if successful, -1 if failed</returns>
-    public static async Task<int> SaveConfig()
+    public static Task<int> SaveConfig()
+    {
+        return SaveConfigAsync(WriteConfigAsync);
+    }
+
+    // v2Flux: prepare and commit rule edits under the ordinary save lock.
+    private static async Task<int> SaveConfigAsync(Func<Config, Task<int>> save)
     {
         await SaveConfigLock.WaitAsync();
         try
         {
-            //save temp file
-            var resPath = Utils.GetConfigPath(_configRes);
-            var tempPath = $"{resPath}_temp";
-
-            var content = JsonUtils.Serialize(Config, true, true);
-            if (content.IsNullOrEmpty())
-            {
-                return -1;
-            }
-            await Utils.WriteSensitiveTextAsync(tempPath, content);
-
-            //rename
-            File.Move(tempPath, resPath, true);
-            Utils.RestrictSensitiveFile(resPath);
+            return await save(Config);
         }
         catch (Exception ex)
         {
@@ -316,7 +314,20 @@ public static class ConfigTextHandler
         {
             SaveConfigLock.Release();
         }
+    }
 
+    private static async Task<int> WriteConfigAsync(Config config)
+    {
+        var resPath = Utils.GetConfigPath(_configRes);
+        var tempPath = $"{resPath}_temp";
+        var content = JsonUtils.Serialize(config, true, true);
+        if (content.IsNullOrEmpty())
+        {
+            return -1;
+        }
+        await Utils.WriteSensitiveTextAsync(tempPath, content);
+        File.Move(tempPath, resPath, true);
+        Utils.RestrictSensitiveFile(resPath);
         return 0;
     }
 
@@ -427,11 +438,17 @@ public static class ConfigTextHandler
         var config = Config;
         var id = config.IndexId;
         var item = await ConfigDbQuery.GetProfileItem(id);
-        if (item is not null) return item;
+        if (item is not null)
+        {
+            return item;
+        }
 
         var fallback = await SQLiteHelper.Instance.TableAsync<ProfileItem>().FirstOrDefaultAsync();
         // v2Flux: a later selection wins over an in-flight fallback lookup.
-        if (!ReferenceEquals(config, Config) || config.IndexId != id) return null;
+        if (!ReferenceEquals(config, Config) || config.IndexId != id)
+        {
+            return null;
+        }
         await SetDefaultServerIndex(fallback?.IndexId);
         return fallback;
     }

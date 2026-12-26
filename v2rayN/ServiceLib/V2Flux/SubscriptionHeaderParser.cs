@@ -84,6 +84,11 @@ public static class SubscriptionHeaderParser
             || meta.ExpireUnixSeconds > 0
             || meta.UpdateIntervalHours is > 0);
 
+    public static int? ResolveAutoUpdateIntervalMinutes(SubHeaderMetadata? meta)
+        => meta?.UpdateIntervalHours is int hours and > 0
+            ? hours * 60
+            : null;
+
     public static string FormatQuota(SubHeaderMetadata meta)
     {
         if (meta.TotalBytes <= 0)

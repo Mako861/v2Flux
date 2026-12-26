@@ -2,7 +2,7 @@
     x:Class="v2rayN.Desktop.Views.V2FluxDocWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="v2Flux – документация"
+    Title="{DynamicResource V2F_DocTitle}"
     Width="860"
     Height="700"
     MinWidth="640"
@@ -14,7 +14,7 @@
     <DockPanel Margin="20" LastChildFill="True">
         <!-- Header -->
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="2">
-            <TextBlock Classes="v2f-kicker" Text="СПРАВКА И ДОКУМЕНТАЦИЯ" />
+            <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_DocHeading}" />
             <TextBlock
                 x:Name="txtTitle"
                 FontSize="20"
@@ -34,7 +34,7 @@
                 x:Name="btnClose"
                 MinWidth="120"
                 Classes="v2f-btn-ghost"
-                Content="Закрыть" />
+                Content="{DynamicResource V2F_S104}" />
         </StackPanel>
 
         <!-- Body Card -->

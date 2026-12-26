@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using ServiceLib.V2Flux;
@@ -25,7 +26,10 @@ internal static class V2FluxTrayMenuBuilder
 
     internal static void RequestRefresh(Application app, EventHandler onAddFromClipboard, EventHandler onExit)
     {
-        if (_refreshQueued) return;
+        if (_refreshQueued)
+        {
+            return;
+        }
         _refreshQueued = true;
         DispatcherTimer.RunOnce(() =>
         {
@@ -44,7 +48,6 @@ internal static class V2FluxTrayMenuBuilder
         }
 
         var status = StatusBarViewModel.Instance;
-        var isRu = Thread.CurrentThread.CurrentUICulture.TwoLetterISOLanguageName == "ru";
         var mainVm = (app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is MainWindow mw
             ? mw.ViewModel
             : null;
@@ -59,7 +62,7 @@ internal static class V2FluxTrayMenuBuilder
         menu.Items.Clear();
 
         // 0. Open themed Flux Orbit tray popup
-        var openPanelItem = new NativeMenuItem(isRu ? "Панель трея v2Flux" : "v2Flux Tray Panel");
+        var openPanelItem = new NativeMenuItem(Loc.Get("V2F_TrayPanel"));
         openPanelItem.Click += (_, _) => TogglePopup(app, onAddFromClipboard, onExit);
         menu.Items.Add(openPanelItem);
         menu.Items.Add(new NativeMenuItemSeparator());
@@ -68,7 +71,7 @@ internal static class V2FluxTrayMenuBuilder
         string statusText;
         if (V2FluxHost.Guard.IsHardKillSwitchArmed)
         {
-            statusText = isRu ? "⛔ Заблокировано Kill Switch" : "⛔ Blocked by Kill Switch";
+            statusText = Loc.Get("V2F_TrayBlocked");
         }
         else if (status.EnableTun)
         {
@@ -78,16 +81,16 @@ internal static class V2FluxTrayMenuBuilder
                 : V2FluxDisplayHelpers.StripLeadingFlag(status.RunningServerDisplay);
             if (string.IsNullOrWhiteSpace(activeName) || activeName == "-")
             {
-                statusText = isRu ? "● VPN включён" : "● VPN ON";
+                statusText = Loc.Get("V2F_TrayOn");
             }
             else
             {
-                statusText = isRu ? $"● VPN включён · {activeName}" : $"● VPN ON · {activeName}";
+                statusText = Loc.Format("V2F_TrayProfile", activeName);
             }
         }
         else
         {
-            statusText = isRu ? "○ VPN выключен" : "○ VPN OFF";
+            statusText = Loc.Get("V2F_S379");
         }
         menu.Items.Add(new NativeMenuItem(statusText) { IsEnabled = false });
 
@@ -113,7 +116,7 @@ internal static class V2FluxTrayMenuBuilder
             foreach (var sub in pvm.SubItems)
             {
                 var label = string.IsNullOrEmpty(sub.Id)
-                    ? (isRu ? "Все подписки" : "All subscriptions")
+                    ? (Loc.Get("V2F_S066"))
                     : (string.IsNullOrWhiteSpace(sub.Remarks) ? sub.Id : sub.Remarks);
                 var subEntry = new NativeMenuItem(label)
                 {
@@ -131,9 +134,9 @@ internal static class V2FluxTrayMenuBuilder
             var currentSub = pvm.SubItems.FirstOrDefault(s =>
                 string.Equals(config.SubIndexId ?? string.Empty, s.Id ?? string.Empty, StringComparison.Ordinal));
             var currentSubLabel = currentSub is null || string.IsNullOrEmpty(currentSub.Id)
-                ? (isRu ? "Все" : "All")
+                ? (Loc.Get("V2F_All"))
                 : (string.IsNullOrWhiteSpace(currentSub.Remarks) ? currentSub.Id : currentSub.Remarks);
-            menu.Items.Add(new NativeMenuItem(isRu ? $"Подписка: {currentSubLabel}" : $"Subscription: {currentSubLabel}") { Menu = subMenu });
+            menu.Items.Add(new NativeMenuItem(Loc.Format("V2F_TraySub", currentSubLabel)) { Menu = subMenu });
         }
 
         // 4. Configuration switcher submenu (capped at 40, always keeping active profile)
@@ -149,8 +152,8 @@ internal static class V2FluxTrayMenuBuilder
             foreach (var profile in list)
             {
                 var name = V2FluxDisplayHelpers.StripLeadingFlag(profile.Remarks);
-                if (string.IsNullOrWhiteSpace(name)) name = profile.Address ?? "Профиль";
-                if (profile.Delay > 0) name = $"{name} ({profile.Delay} мс)";
+                if (string.IsNullOrWhiteSpace(name)) name = profile.Address ?? Loc.Get("V2F_S150");
+                if (profile.Delay > 0) name = Loc.Format("V2F_TrayDelay", name, profile.Delay);
                 var srvEntry = new NativeMenuItem(name)
                 {
                     ToggleType = MenuItemToggleType.Radio,
@@ -166,9 +169,9 @@ internal static class V2FluxTrayMenuBuilder
             }
             var activeSrvLabel = active is not null
                 ? V2FluxDisplayHelpers.StripLeadingFlag(active.Remarks)
-                : (isRu ? "не выбрана" : "none");
+                : (Loc.Get("V2F_NoneSelected"));
             if (string.IsNullOrWhiteSpace(activeSrvLabel)) activeSrvLabel = active?.Address ?? "—";
-            menu.Items.Add(new NativeMenuItem(isRu ? $"Конфигурация: {activeSrvLabel}" : $"Configuration: {activeSrvLabel}") { Menu = srvMenu });
+            menu.Items.Add(new NativeMenuItem(Loc.Format("V2F_TrayConfig", activeSrvLabel)) { Menu = srvMenu });
         }
 
         // 5. Routing mode submenu (v2Flux Rules / Global)
@@ -202,7 +205,7 @@ internal static class V2FluxTrayMenuBuilder
             routeMenu.Items.Add(rulesItem);
             routeMenu.Items.Add(globalItem);
             var modeLabel = isGlobal ? "Global" : "Rules";
-            menu.Items.Add(new NativeMenuItem(isRu ? $"Режим: {modeLabel}" : $"Mode: {modeLabel}") { Menu = routeMenu });
+            menu.Items.Add(new NativeMenuItem(Loc.Format("V2F_TrayMode", modeLabel)) { Menu = routeMenu });
         }
 
         // 6. Kill Switch toggle
@@ -221,7 +224,7 @@ internal static class V2FluxTrayMenuBuilder
         var clipItem = new NativeMenuItem(ResUI.menuAddServerViaClipboard);
         clipItem.Click += onAddFromClipboard;
         menu.Items.Add(clipItem);
-        menu.Items.Add(new NativeMenuItem(isRu ? "Собрать диагностический лог" : "Collect diagnostic log") { Command = status.ExportDiagnosticLogCmd });
+        menu.Items.Add(new NativeMenuItem(Loc.Get("V2F_S387")) { Command = status.ExportDiagnosticLogCmd });
 
         menu.Items.Add(new NativeMenuItemSeparator());
 

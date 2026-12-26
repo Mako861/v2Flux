@@ -1,3 +1,4 @@
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
 
@@ -36,7 +37,7 @@ public partial class V2FluxQrcodeView : UserControl
             if (!string.IsNullOrEmpty(txtContent.Text))
             {
                 await AvaUtils.SetClipboardData(this, txtContent.Text);
-                NoticeManager.Instance.SendMessageEx("Ссылка скопирована.");
+                NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_LinkCopied"));
             }
         };
         btnClose.Click += (_, _) => DialogHost.Close(null);
