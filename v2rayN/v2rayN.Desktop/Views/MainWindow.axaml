@@ -17,16 +17,21 @@
     x:DataType="vms:MainWindowViewModel"
     Background="{DynamicResource V2FluxBgBrush}"
     Design.DataContext="{x:Static dd:DesignData.MainWindow}"
+    ExtendClientAreaTitleBarHeightHint="48"
+    ExtendClientAreaToDecorationsHint="True"
     Icon="/Assets/NotifyIcon1.ico"
     ShowInTaskbar="True"
+    WindowDecorations="BorderOnly"
     WindowStartupLocation="CenterScreen"
     mc:Ignorable="d">
+    <Border x:Name="windowChromeBorder" BorderBrush="{DynamicResource V2FluxBorderBrush}" BorderThickness="1">
     <dialogHost:DialogHost CloseOnClickAway="True" DisableOpeningAnimation="True">
         <DockPanel LastChildFill="True">
 
-            <!-- Exact Flux Orbit TopBar -->
+            <!-- Exact Flux Orbit TopBar + Custom Window Chrome -->
             <Border
-                Padding="16,10"
+                x:Name="titleBarHost"
+                Padding="16,9,10,9"
                 Background="{DynamicResource V2FluxNavBgBrush}"
                 BorderBrush="{DynamicResource V2FluxBorderBrush}"
                 BorderThickness="0,0,0,1"
@@ -58,7 +63,7 @@
                                 FontSize="11.5"
                                 FontWeight="Medium"
                                 Foreground="{DynamicResource V2FluxMutedBrush}"
-                                Text="v0.1.5" />
+                                Text="v0.1.6" />
                         </Border>
                     </StackPanel>
 
@@ -115,26 +120,60 @@
                         </StackPanel>
                     </ScrollViewer>
 
-                    <!-- Right Utilities: Theme Menu + Reload + More -->
+                    <!-- Right Utilities: v2Flux Menu + Theme Menu + Reload -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button
+                            x:Name="btnV2FluxMenu"
+                            Classes="v2f-btn-accent"
+                            Padding="12,6"
+                            FontWeight="SemiBold"
+                            Content="v2Flux ▾">
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem x:Name="miV2FluxDisarmKs" Header="Снять Kill Switch сейчас" />
+                                    <Separator />
+                                    <MenuItem x:Name="miV2FluxDiagLog" Header="Собрать диагностический лог" />
+                                    <MenuItem x:Name="miV2FluxShowMihomo" Header="Загруженный конфиг Mihomo (YAML)" />
+                                    <MenuItem x:Name="miV2FluxShowXray" Header="Загруженный конфиг Xray (JSON)" />
+                                    <MenuItem x:Name="miV2FluxConfigEditor" Header="Редактор конфигураций и шаблонов" />
+                                    <Separator />
+                                    <MenuItem x:Name="miV2FluxOpenFolder" Header="Открыть папку программы" />
+                                    <MenuItem x:Name="miV2FluxRebootAdmin" Header="Перезапустить от администратора" />
+                                    <MenuItem x:Name="miV2FluxExit" Header="Выход" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+
                         <Button
                             x:Name="btnThemeMenu"
                             Classes="v2f-btn-ghost"
                             Padding="11,6"
-                            Content="Тема">
+                            ToolTip.Tip="Сменить цветовую тему">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <PathIcon Width="14" Height="14" Data="M12 2l2.1 5.9L20 10l-5.9 2.1L12 18l-2.1-5.9L4 10l5.9-2.1L12 2zm6.5 12.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1 1-2.5z" />
+                                <TextBlock VerticalAlignment="Center" Text="Тема" />
+                            </StackPanel>
                             <Button.Flyout>
-                                <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                    <MenuItem x:Name="miThemeOrbitDark" Header="◐ Flux Orbit (базовая)" />
-                                    <MenuItem x:Name="miThemeOrbitLight" Header="☀ Flux Orbit Светлая" />
-                                    <MenuItem x:Name="miThemeGrayDark" Header="▪ Simple Gray (Тёмная)" />
-                                    <MenuItem x:Name="miThemeGrayLight" Header="▫ Simple Gray (Светлая)" />
-                                    <MenuItem x:Name="miThemeMidnight" Header="● Midnight (Синяя)" />
-                                    <MenuItem x:Name="miThemeGraphite" Header="◆ Graphite (Графит)" />
-                                    <Separator />
-                                    <MenuItem x:Name="miFontSmaller" Header="Шрифт: Меньше (−)" />
-                                    <MenuItem x:Name="miFontDefault" Header="Шрифт: Стандарт" />
-                                    <MenuItem x:Name="miFontLarger" Header="Шрифт: Крупнее (+)" />
-                                </MenuFlyout>
+                                <Flyout Placement="BottomEdgeAlignedRight">
+                                    <StackPanel Width="236" Spacing="4">
+                                        <TextBlock Margin="6,2,6,4" Classes="v2f-kicker" Text="ЦВЕТОВАЯ ТЕМА" />
+                                        <Button x:Name="miThemeOrbitDark" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="◐ Flux Orbit (базовая)" />
+                                        <Button x:Name="miThemeOrbitLight" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="☀ Flux Orbit Светлая" />
+                                        <Button x:Name="miThemeGrayDark" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="▪ Simple Gray (Тёмная)" />
+                                        <Button x:Name="miThemeGrayLight" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="▫ Simple Gray (Светлая)" />
+                                        <Button x:Name="miThemeMidnight" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="● Midnight (Синяя)" />
+                                        <Button x:Name="miThemeGraphite" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,7" Content="◆ Graphite (Графит)" />
+                                        <Border Height="1" Margin="2,6" Background="{DynamicResource V2FluxBorderBrush}" />
+                                        <TextBlock Margin="6,0,6,4" Classes="v2f-kicker" Text="РАЗМЕР ШРИФТА" />
+                                        <Border Classes="v2f-seg">
+                                            <Grid ColumnDefinitions="*,1.6*,*" ColumnSpacing="2">
+                                                <Button x:Name="miFontSmaller" Grid.Column="0" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="6,5" Content="−" ToolTip.Tip="Уменьшить шрифт" />
+                                                <Button x:Name="miFontDefault" Grid.Column="1" Classes="v2f-nav-tab active" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="6,5" Content="Стандарт" ToolTip.Tip="Стандартный размер" />
+                                                <Button x:Name="miFontLarger" Grid.Column="2" Classes="v2f-nav-tab" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="6,5" Content="+" ToolTip.Tip="Увеличить шрифт" />
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
+                                </Flyout>
                             </Button.Flyout>
                         </Button>
 
@@ -148,6 +187,14 @@
                                 <TextBlock VerticalAlignment="Center" Text="Перезапуск служб" />
                             </StackPanel>
                         </Button>
+
+                        <Border Width="1" Height="20" Margin="2,0" Background="{DynamicResource V2FluxBorderBrush}" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                            <Button x:Name="btnWinMinimize" Classes="v2f-win-btn" Content="─" ToolTip.Tip="Свернуть" />
+                            <Button x:Name="btnWinMaximize" Classes="v2f-win-btn" Content="☐" ToolTip.Tip="Развернуть" />
+                            <Button x:Name="btnWinClose" Classes="v2f-win-close" Content="✕" ToolTip.Tip="Свернуть в трей / Закрыть" />
+                        </StackPanel>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -156,4 +203,5 @@
             <ContentControl x:Name="mainSectionHost" />
         </DockPanel>
     </dialogHost:DialogHost>
+    </Border>
 </Window>

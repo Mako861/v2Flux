@@ -17,6 +17,7 @@ public static class XrayConfigAdapter
         if (mainTag is null && main["tag"] is not null) throw new InvalidOperationException("Main outbound tag must be a string.");
         if (string.IsNullOrWhiteSpace(mainTag)) main["tag"] = mainTag = "proxy";
         var protocols = ReadOutboundProtocols(outbounds);
+        NormalizeLegacyOutbounds(outbounds, report);
         var mainProtocol = JsonSupport.StrictString(main["protocol"]);
         if (string.IsNullOrWhiteSpace(mainProtocol)) throw new InvalidOperationException("Main outbound has no protocol.");
         if (mainProtocol.Equals("freedom", StringComparison.OrdinalIgnoreCase)
@@ -174,22 +175,70 @@ public static class XrayConfigAdapter
         ["sniffing"] = new JsonObject { ["enabled"] = false }
     };
 
+    private static void NormalizeLegacyOutbounds(JsonArray outbounds, ConversionReport report)
+    {
+        foreach (var node in outbounds)
+        {
+            if (node is not JsonObject outbound) continue;
+            var protocol = JsonSupport.StrictString(outbound["protocol"])?.ToLowerInvariant();
+            if (outbound["settings"] is not JsonObject settings) continue;
+
+            if (protocol is "vless" or "vmess"
+                && settings["vnext"] is JsonArray vnext
+                && vnext.Count > 0
+                && vnext[0] is JsonObject v0)
+            {
+                outbound["settings"] = FlattenLegacyEntry(settings, "vnext", v0);
+                report.Converted.Add($"Migrated legacy '{protocol}' settings.vnext to flat settings for Xray 26.12+ compatibility.");
+            }
+            else if (protocol is "trojan" or "shadowsocks" or "socks" or "http"
+                && settings["servers"] is JsonArray servers
+                && servers.Count > 0
+                && servers[0] is JsonObject s0)
+            {
+                outbound["settings"] = FlattenLegacyEntry(settings, "servers", s0);
+                report.Converted.Add($"Migrated legacy '{protocol}' settings.servers to flat settings for Xray 26.12+ compatibility.");
+            }
+        }
+    }
+
+    private static JsonObject FlattenLegacyEntry(JsonObject settings, string arrayKey, JsonObject entry)
+    {
+        var flat = new JsonObject();
+        foreach (var (k, v) in settings)
+        {
+            if (!k.Equals(arrayKey, StringComparison.OrdinalIgnoreCase))
+            {
+                flat[k] = v?.DeepClone();
+            }
+        }
+        foreach (var (k, v) in entry)
+        {
+            if (!k.Equals("users", StringComparison.OrdinalIgnoreCase))
+            {
+                flat[k] = v?.DeepClone();
+            }
+        }
+        if (entry["users"] is JsonArray users && users.Count > 0 && users[0] is JsonObject u0)
+        {
+            foreach (var (k, v) in u0)
+            {
+                flat[k] = v?.DeepClone();
+            }
+        }
+        return flat;
+    }
+
     private static JsonObject CreateProtectOutbound(AdapterOptions options) => new()
     {
         ["tag"] = "v2fl-protect",
         ["protocol"] = "socks",
         ["settings"] = new JsonObject
         {
-            ["servers"] = new JsonArray(new JsonObject
-            {
-                ["address"] = "127.0.0.1",
-                ["port"] = options.ProtectPort,
-                ["users"] = new JsonArray(new JsonObject
-                {
-                    ["user"] = "v2fl",
-                    ["pass"] = Convert.ToBase64String(options.ProtectKey)
-                })
-            })
+            ["address"] = "127.0.0.1",
+            ["port"] = options.ProtectPort,
+            ["user"] = "v2fl",
+            ["pass"] = Convert.ToBase64String(options.ProtectKey)
         }
     };
 

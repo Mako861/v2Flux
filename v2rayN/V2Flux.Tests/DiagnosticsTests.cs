@@ -159,6 +159,46 @@ public class DiagnosticsTests
         }
     }
 
+    [Test]
+    public async Task ExportIncludesSanitizedValidationFailureAndDiagnosticTimeline()
+    {
+        V2FluxDiagnosticRecorder.Clear();
+        string? exportedPath = null;
+        try
+        {
+            V2FluxDiagnosticRecorder.Record("config-gen", "Xray generation failed for https://sub.canary.test/secret");
+            V2FluxDiagnosticRecorder.RecordValidationFailure("Xray", 23,
+            [
+                "infra/conf: failed to build outbound at 192.0.2.55:443",
+                @"reading C:\Users\CanaryAlice\config.json failed"
+            ]);
+
+            var result = await DiagnosticLogService.ExportAsync();
+            await Assert.That(result.Success).IsTrue().Because(result.Msg ?? "export failed");
+            exportedPath = (string)result.Data!;
+            var text = await File.ReadAllTextAsync(exportedPath);
+
+            await Assert.That(text).Contains("[runtime status]");
+            await Assert.That(text).Contains("LastValidationCore: Xray");
+            await Assert.That(text).Contains("LastValidationExitCode: 23");
+            await Assert.That(text).Contains("[last validation output]");
+            await Assert.That(text).Contains("[diagnostic timeline]");
+            await Assert.That(text).Contains("validation-fail");
+            await Assert.That(text).DoesNotContain("sub.canary.test");
+            await Assert.That(text).DoesNotContain("192.0.2.55");
+            await Assert.That(text).DoesNotContain("CanaryAlice");
+            await Assert.That(DiagnosticSanitizer.ContainsSensitiveData(text)).IsFalse();
+        }
+        finally
+        {
+            V2FluxDiagnosticRecorder.Clear();
+            if (exportedPath is not null && File.Exists(exportedPath))
+            {
+                File.Delete(exportedPath);
+            }
+        }
+    }
+
     private static async Task WriteFixtureAsync(string path, string content, ICollection<string> ownedFiles)
     {
         await using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, useAsync: true);

@@ -288,4 +288,107 @@
         <Setter Property="LineNumbersForeground" Value="{DynamicResource V2FluxDimBrush}" />
         <Setter Property="FontSize" Value="12.5" />
     </Style>
+
+    <!-- Flux Orbit Flyouts, Menus & ContextMenus -->
+    <Style Selector="FlyoutPresenter">
+        <Setter Property="Background" Value="{DynamicResource V2FluxPanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Padding" Value="8" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextBrush}" />
+    </Style>
+
+    <Style Selector="MenuFlyoutPresenter">
+        <Setter Property="Background" Value="{DynamicResource V2FluxPanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Padding" Value="6" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextBrush}" />
+    </Style>
+
+    <Style Selector="ContextMenu">
+        <Setter Property="Background" Value="{DynamicResource V2FluxPanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Padding" Value="6" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextBrush}" />
+    </Style>
+
+    <Style Selector="MenuItem">
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextBrush}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="10,7" />
+    </Style>
+    <Style Selector="MenuItem:pointerover /template/ Border#PART_LayoutRoot">
+        <Setter Property="Background" Value="{DynamicResource V2FluxSurfaceHoverBrush}" />
+    </Style>
+
+    <!-- Custom Window Chrome Buttons -->
+    <Style Selector="Button.v2f-win-btn">
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxMutedBrush}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Button.v2f-win-btn:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource V2FluxSurfaceHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
+    </Style>
+
+    <Style Selector="Button.v2f-win-close">
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxMutedBrush}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Button.v2f-win-close:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource V2FluxDangerBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxDangerBrush}" />
+    </Style>
+
+    <!-- Tray Popup Action Items -->
+    <Style Selector="Button.v2f-tray-item">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextBrush}" />
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Button.v2f-tray-item:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource V2FluxSurfaceHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
+    </Style>
+
+    <Style Selector="Button.v2f-tray-item-danger">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxDangerBrush}" />
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Button.v2f-tray-item-danger:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource V2FluxDangerBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxDangerBrush}" />
+    </Style>
 </Styles>

@@ -185,6 +185,7 @@ public partial class CoreManager
         {
             LastError = LaunchFailure;
             Logging.SaveLog($"CoreLoadFailed: {ex.GetType().Name}");
+            V2FluxDiagnosticRecorder.Record("core-load", $"CoreLoadFailed: {ex.GetType().Name}: {ex.Message}");
             await UpdateFunc(true, ResUI.FailedToRunCore);
             return false;
         }
@@ -223,6 +224,7 @@ public partial class CoreManager
 
             var uptime = DateTime.UtcNow - _startedAtUtc;
             Logging.SaveLog($"{_tag}: managed TUN adapter disappeared after {uptime.TotalSeconds:F1}s; stopping the pair");
+            V2FluxDiagnosticRecorder.Record("tun-lost", $"TUN disappeared after {uptime.TotalSeconds:F1}s");
             var killSwitchEnabled = V2FluxHost.Guard.KillSwitchEnabled;
             try
             {

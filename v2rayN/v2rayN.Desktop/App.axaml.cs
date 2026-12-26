@@ -74,6 +74,9 @@ public partial class App : Application
     internal void RequestTrayMenuRefresh()
         => Views.V2Flux.V2FluxTrayMenuBuilder.RequestRefresh(this, MenuAddServerViaClipboardClick, MenuExit_Click);
 
+    private void TrayIcon_Clicked(object? sender, EventArgs e)
+        => Views.V2Flux.V2FluxTrayMenuBuilder.TogglePopup(this, MenuAddServerViaClipboardClick, MenuExit_Click);
+
     private static void CreateMainWindow(SimpleViewLocator viewLocator, IClassicDesktopStyleApplicationLifetime desktop, string? autoUpdateSubId = null)
     {
         var mainWindowViewModel = new MainWindowViewModel();

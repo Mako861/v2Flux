@@ -29,7 +29,7 @@
     <TrayIcon.Icons>
         <TrayIcons>
             <TrayIcon
-                Command="{Binding NotifyLeftClickCmd}"
+                Clicked="TrayIcon_Clicked"
                 Icon="/Assets/NotifyIcon1.ico"
                 ToolTipText="{Binding RunningServerToolTipText, FallbackValue={x:Static service:Global.DisplayName}}">
                 <TrayIcon.Menu>

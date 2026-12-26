@@ -40,6 +40,7 @@ internal static class CoreConfigValidator
     internal static async Task<(bool Success, string? Message)> ValidateConfigAsync(
         ECoreType coreType, string configFile, CoreInfo? info, CancellationToken token)
     {
+        string? failureHint = null;
         try
         {
             token.ThrowIfCancellationRequested();
@@ -47,11 +48,13 @@ internal static class CoreConfigValidator
             if (!File.Exists(exe))
             {
                 Logging.SaveLog($"{_tag}: {coreType} binary not found; reload rejected");
+                V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["binary not found"]);
                 return (false, $"Не найден исполняемый файл {coreType}. Установите ядро и повторите загрузку (работающее подключение не остановлено).");
             }
             if (!File.Exists(configFile))
             {
                 Logging.SaveLog($"{_tag}: {coreType} config file was not created; reload rejected");
+                V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["config file was not created"]);
                 return (false, $"Файл конфигурации {coreType} не был создан (работающее подключение не остановлено).");
             }
             if (coreType is not (ECoreType.Xray or ECoreType.mihomo)) return (true, null);
@@ -96,16 +99,20 @@ internal static class CoreConfigValidator
                         if (_validatedConfigs.Count > 64) _validatedConfigs.Clear();
                         _validatedConfigs.TryAdd(cacheKey, 0);
                     }
+                    V2FluxDiagnosticRecorder.RecordValidationSuccess(coreType.ToString());
                     return (true, null);
                 }
                 Logging.SaveLog($"{_tag}: {coreType} config validation failed (exit {process.ExitCode})");
                 var lines = stderrLines.Concat(stdoutLines).Take(25).ToList();
+                V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), process.ExitCode, lines);
                 if (lines.Count == 0)
                 {
                     Logging.SaveLog($"{_tag}: {coreType} validator produced no output");
                 }
                 else
                 {
+                    var lastLine = lines[^1];
+                    failureHint = lastLine.Length > 160 ? lastLine[..160] + "…" : lastLine;
                     foreach (var line in lines)
                     {
                         Logging.SaveLog($"{_tag}: {coreType} validator: {line}");
@@ -125,16 +132,19 @@ internal static class CoreConfigValidator
                 }
                 token.ThrowIfCancellationRequested();
                 Logging.SaveLog($"{_tag}: {coreType} config validation timed out");
+                V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["validation timed out after 30s"]);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Logging.SaveLog($"{_tag}: {coreType} config validation failed: {ex.GetType().Name}: {ex.Message}");
+            V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, [$"{ex.GetType().Name}: {ex.Message}"]);
         }
         var guidance = coreType == ECoreType.mihomo
             ? "Проверьте пользовательские правила и обновите подписку"
             : "Проверьте профиль и настройки ядра";
-        return (false, $"Конфигурация {coreType} не прошла проверку. {guidance} (работающее подключение не остановлено).");
+        var hintSuffix = string.IsNullOrWhiteSpace(failureHint) ? string.Empty : $" Причина: {failureHint}";
+        return (false, $"Конфигурация {coreType} не прошла проверку.{hintSuffix} {guidance} (работающее подключение не остановлено).");
     }
 
     internal static async Task<List<string>> ReadBoundedLinesAsync(

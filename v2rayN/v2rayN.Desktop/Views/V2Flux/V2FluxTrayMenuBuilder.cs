@@ -10,6 +10,18 @@ namespace v2rayN.Desktop.Views.V2Flux;
 internal static class V2FluxTrayMenuBuilder
 {
     private static bool _refreshQueued;
+    private static V2FluxTrayPopupWindow? _popup;
+
+    internal static void TogglePopup(Application app, EventHandler onAddFromClipboard, EventHandler onExit)
+    {
+        if (_popup is { IsVisible: true })
+        {
+            _popup.Hide();
+            return;
+        }
+        _popup ??= new V2FluxTrayPopupWindow(app, onAddFromClipboard, onExit);
+        _popup.ShowNearTray();
+    }
 
     internal static void RequestRefresh(Application app, EventHandler onAddFromClipboard, EventHandler onExit)
     {
@@ -39,7 +51,18 @@ internal static class V2FluxTrayMenuBuilder
         var pvm = mainVm?.ProfilesViewModel;
         var config = ConfigTextHandler.Config;
 
+        if (_popup is { IsVisible: true })
+        {
+            _popup.RefreshState();
+        }
+
         menu.Items.Clear();
+
+        // 0. Open themed Flux Orbit tray popup
+        var openPanelItem = new NativeMenuItem(isRu ? "Панель трея v2Flux" : "v2Flux Tray Panel");
+        openPanelItem.Click += (_, _) => TogglePopup(app, onAddFromClipboard, onExit);
+        menu.Items.Add(openPanelItem);
+        menu.Items.Add(new NativeMenuItemSeparator());
 
         // 1. Live status header
         string statusText;
@@ -105,7 +128,12 @@ internal static class V2FluxTrayMenuBuilder
                 };
                 subMenu.Items.Add(subEntry);
             }
-            menu.Items.Add(new NativeMenuItem(isRu ? "Подписка" : "Subscription") { Menu = subMenu });
+            var currentSub = pvm.SubItems.FirstOrDefault(s =>
+                string.Equals(config.SubIndexId ?? string.Empty, s.Id ?? string.Empty, StringComparison.Ordinal));
+            var currentSubLabel = currentSub is null || string.IsNullOrEmpty(currentSub.Id)
+                ? (isRu ? "Все" : "All")
+                : (string.IsNullOrWhiteSpace(currentSub.Remarks) ? currentSub.Id : currentSub.Remarks);
+            menu.Items.Add(new NativeMenuItem(isRu ? $"Подписка: {currentSubLabel}" : $"Subscription: {currentSubLabel}") { Menu = subMenu });
         }
 
         // 4. Configuration switcher submenu (capped at 40, always keeping active profile)
@@ -136,7 +164,11 @@ internal static class V2FluxTrayMenuBuilder
                 };
                 srvMenu.Items.Add(srvEntry);
             }
-            menu.Items.Add(new NativeMenuItem(isRu ? "Конфигурация" : "Configuration") { Menu = srvMenu });
+            var activeSrvLabel = active is not null
+                ? V2FluxDisplayHelpers.StripLeadingFlag(active.Remarks)
+                : (isRu ? "не выбрана" : "none");
+            if (string.IsNullOrWhiteSpace(activeSrvLabel)) activeSrvLabel = active?.Address ?? "—";
+            menu.Items.Add(new NativeMenuItem(isRu ? $"Конфигурация: {activeSrvLabel}" : $"Configuration: {activeSrvLabel}") { Menu = srvMenu });
         }
 
         // 5. Routing mode submenu (v2Flux Rules / Global)
@@ -169,7 +201,8 @@ internal static class V2FluxTrayMenuBuilder
 
             routeMenu.Items.Add(rulesItem);
             routeMenu.Items.Add(globalItem);
-            menu.Items.Add(new NativeMenuItem(isRu ? "Маршрутизация" : "Routing mode") { Menu = routeMenu });
+            var modeLabel = isGlobal ? "Global" : "Rules";
+            menu.Items.Add(new NativeMenuItem(isRu ? $"Режим: {modeLabel}" : $"Mode: {modeLabel}") { Menu = routeMenu });
         }
 
         // 6. Kill Switch toggle

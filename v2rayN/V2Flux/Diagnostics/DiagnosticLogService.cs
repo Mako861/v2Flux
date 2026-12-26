@@ -305,8 +305,9 @@ public static partial class DiagnosticLogService
             await writer.WriteAsync(content);
             return new RetResult(true, V2FluxText.DiagCreated, path);
         }
-        catch
+        catch (Exception ex)
         {
+            Logging.SaveLog($"DiagnosticLogService.ExportAsync: {ex.GetType().Name}");
             return new RetResult(false, V2FluxText.DiagFailed, null);
         }
     }
@@ -318,6 +319,7 @@ public static partial class DiagnosticLogService
         var v2fl = config.V2FluxItem;
         var omittedVersions = 0;
         var omittedProtocols = 0;
+        var timelineSanitized = new DiagnosticSanitizerCounters();
         var sb = new StringBuilder();
         sb.AppendLine("v2Flux diagnostic log");
         sb.AppendLine(V2FluxText.DiagSanitizedHeader);
@@ -337,20 +339,76 @@ public static partial class DiagnosticLogService
         sb.AppendLine($"TunEnable: {tun?.EnableTun == true}");
         sb.AppendLine($"TunStack: {AllowlistedTunStack(tun?.Stack)}");
         sb.AppendLine($"TunStrictRoute: {tun?.StrictRoute == true}");
+        sb.AppendLine($"TunAutoRoute: {tun?.AutoRoute == true}");
+        sb.AppendLine($"TunXrayRouteOnly: {tun?.XrayRouteOnly == true}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"TunMtu: {tun?.Mtu ?? 0}");
         sb.AppendLine($"TunDnsMode: {AllowlistedDnsMode(tun?.DnsMode)}");
         sb.AppendLine($"KillSwitch: {v2fl?.KillSwitchEnabled == true}");
         sb.AppendLine($"TunOnly: {v2fl?.TunOnly == true}");
+        sb.AppendLine($"DirectXrayEgress: {v2fl?.DirectXrayEgress == true}");
+        sb.AppendLine($"DirectDnsForDirectRules: {v2fl?.DirectDnsForDirectRules == true}");
+        sb.AppendLine($"DefaultSubscriptionMode: {v2fl?.DefaultSubscriptionMode.ToString() ?? "unknown"}");
         sb.AppendLine($"XrayPresent: {CoreExists("xray")}");
         sb.AppendLine($"MihomoPresent: {CoreExists("mihomo")}");
+        sb.AppendLine();
+        sb.AppendLine("[core binaries]");
+        AppendBinaryInfo(sb, "Xray", "xray");
+        AppendBinaryInfo(sb, "Mihomo", "mihomo");
+        sb.AppendLine();
+        sb.AppendLine("[runtime status]");
+        sb.AppendLine($"ManagedCoreRunning: {SafeIsManagedCoreRunning()}");
+        sb.AppendLine($"KillSwitchArmed: {SafeIsKillSwitchArmed()}");
+        var lastFailure = V2FluxDiagnosticRecorder.GetLastValidationFailure();
+        sb.AppendLine($"LastValidationCore: {SanitizeToken(lastFailure.CoreType, "none", timelineSanitized)}");
+        sb.AppendLine($"LastValidationExitCode: {(lastFailure.ExitCode.HasValue ? lastFailure.ExitCode.Value.ToString(CultureInfo.InvariantCulture) : "none")}");
         sb.AppendLine();
         sb.AppendLine("[configuration summaries]");
         AppendJsonSummary(sb, Utils.GetBinConfigPath(Global.CoreConfigFileName), "Config", ref omittedProtocols);
         AppendYamlSummary(sb, Utils.GetBinConfigPath(Global.CorePreConfigFileName), "ConfigPre");
+        if (lastFailure.CoreType is not null && lastFailure.Lines.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("[last validation output]");
+            if (lastFailure.TimestampUtc.HasValue)
+            {
+                sb.AppendLine(CultureInfo.InvariantCulture, $"FailedAtUtc: {lastFailure.TimestampUtc.Value:yyyy-MM-dd HH:mm:ss}Z");
+            }
+            foreach (var rawLine in lastFailure.Lines)
+            {
+                var clean = DiagnosticSanitizer.Sanitize(rawLine);
+                timelineSanitized.Add(clean);
+                if (!string.IsNullOrWhiteSpace(clean.Text) && !DiagnosticSanitizer.ContainsSensitiveData(clean.Text))
+                {
+                    sb.AppendLine($"  {clean.Text}");
+                }
+            }
+        }
+        var events = V2FluxDiagnosticRecorder.Snapshot();
+        if (events.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("[diagnostic timeline]");
+            foreach (var ev in events.TakeLast(60))
+            {
+                var raw = $"{ev.TimestampUtc:HH:mm:ss}Z [{ev.Category}] {ev.Message}";
+                var clean = DiagnosticSanitizer.Sanitize(raw);
+                timelineSanitized.Add(clean);
+                if (!string.IsNullOrWhiteSpace(clean.Text) && !DiagnosticSanitizer.ContainsSensitiveData(clean.Text))
+                {
+                    sb.AppendLine(clean.Text);
+                }
+            }
+        }
         sb.AppendLine();
         sb.AppendLine("[redaction counters]");
         sb.AppendLine(CultureInfo.InvariantCulture, $"OmittedVersions: {omittedVersions}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"OmittedProtocols: {omittedProtocols}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"TimelineSanitizedUrls: {timelineSanitized.Urls}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"TimelineSanitizedIps: {timelineSanitized.Ips}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"TimelineSanitizedDomains: {timelineSanitized.Domains}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"TimelineSanitizedPaths: {timelineSanitized.Paths}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"TimelineSanitizedKeys: {timelineSanitized.Keys}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"TimelineRemovedLines: {timelineSanitized.RemovedLines}");
         return sb.ToString();
     }
 
@@ -474,6 +532,70 @@ public static partial class DiagnosticLogService
 
     private static string AllowlistedTunStack(string? value)
         => value?.ToLowerInvariant() is "system" or "gvisor" or "mixed" ? value.ToLowerInvariant() : "unknown";
+
+    private static void AppendBinaryInfo(StringBuilder sb, string label, string coreName)
+    {
+        try
+        {
+            var fileName = OperatingSystem.IsWindows() ? coreName + ".exe" : coreName;
+            var path = Utils.GetBinPath(fileName, coreName);
+            var exists = File.Exists(path);
+            sb.AppendLine($"{label}Present: {exists}");
+            if (exists)
+            {
+                var info = new FileInfo(path);
+                sb.AppendLine(CultureInfo.InvariantCulture, $"{label}Bytes: {info.Length}");
+            }
+        }
+        catch
+        {
+            sb.AppendLine($"{label}Present: False");
+        }
+    }
+
+    private static string SanitizeToken(string? value, string fallback, DiagnosticSanitizerCounters counters)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return fallback;
+        var clean = DiagnosticSanitizer.Sanitize(value);
+        counters.Add(clean);
+        if (string.IsNullOrWhiteSpace(clean.Text) || DiagnosticSanitizer.ContainsSensitiveData(clean.Text))
+        {
+            return fallback;
+        }
+        return clean.Text;
+    }
+
+    private static bool SafeIsManagedCoreRunning()
+    {
+        try { return ServiceLib.Manager.CoreManager.Instance.IsManagedCoreRunning; }
+        catch { return false; }
+    }
+
+    private static bool SafeIsKillSwitchArmed()
+    {
+        try { return V2FluxHost.Guard.IsHardKillSwitchArmed; }
+        catch { return false; }
+    }
+
+    private sealed class DiagnosticSanitizerCounters
+    {
+        public int Urls;
+        public int Ips;
+        public int Domains;
+        public int Paths;
+        public int Keys;
+        public int RemovedLines;
+
+        public void Add(DiagnosticSanitizationResult result)
+        {
+            Urls += result.UrlCount;
+            Ips += result.IpCount;
+            Domains += result.DomainCount;
+            Paths += result.PathCount;
+            Keys += result.KeyCount;
+            RemovedLines += result.RemovedLineCount;
+        }
+    }
 
     private static string AllowlistedDnsMode(string? value)
         => value?.ToLowerInvariant() is "fake-ip" or "redir-host" or "hosts" or "disabled" or "native" or "hijack" ? value.ToLowerInvariant() : "default";

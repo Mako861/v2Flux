@@ -1,0 +1,180 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxTrayPopupWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Title="v2Flux"
+    Width="338"
+    Background="Transparent"
+    CanResize="False"
+    ShowInTaskbar="False"
+    SizeToContent="Height"
+    Topmost="True"
+    TransparencyLevelHint="Transparent"
+    WindowDecorations="None"
+    mc:Ignorable="d">
+    <Border
+        Margin="6"
+        Padding="14"
+        Background="{DynamicResource V2FluxPanelBrush}"
+        BorderBrush="{DynamicResource V2FluxBorderStrongBrush}"
+        BorderThickness="1"
+        CornerRadius="16">
+        <StackPanel Spacing="10">
+
+            <!-- Header -->
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <Image
+                    Grid.Column="0"
+                    Width="26"
+                    Height="26"
+                    VerticalAlignment="Center"
+                    Source="/Assets/v2Flux-1024.png" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock
+                        FontSize="14.5"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                        Text="v2Flux" />
+                    <TextBlock
+                        x:Name="txtTrayStatus"
+                        FontSize="12"
+                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                        Text="○ VPN выключен"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Button
+                    x:Name="btnTrayClose"
+                    Grid.Column="2"
+                    Classes="v2f-win-btn"
+                    Width="28"
+                    Height="28"
+                    Content="✕"
+                    ToolTip.Tip="Закрыть" />
+            </Grid>
+
+            <Border Height="1" Background="{DynamicResource V2FluxBorderBrush}" />
+
+            <!-- VPN (TUN) Toggle -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    FontSize="13.5"
+                    FontWeight="Medium"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="VPN (TUN)" />
+                <ToggleSwitch
+                    x:Name="togTrayTun"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    OffContent=""
+                    OnContent="" />
+            </Grid>
+
+            <!-- Routing Mode Segmented Control -->
+            <Grid x:Name="rowTrayMode" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    FontSize="13"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    Text="Режим работы" />
+                <Border Grid.Column="1" Classes="v2f-seg">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button
+                            x:Name="btnTrayRules"
+                            Classes="v2f-nav-tab active"
+                            Padding="10,4"
+                            FontSize="12"
+                            Content="Rules" />
+                        <Button
+                            x:Name="btnTrayGlobal"
+                            Classes="v2f-nav-tab"
+                            Padding="10,4"
+                            FontSize="12"
+                            Content="Global" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Height="1" Background="{DynamicResource V2FluxBorderBrush}" />
+
+            <!-- Subscription & Configuration Dropdowns -->
+            <StackPanel Spacing="8">
+                <TextBlock Classes="v2f-kicker" Text="ПОДПИСКА И КОНФИГУРАЦИЯ" />
+
+                <StackPanel Spacing="4">
+                    <TextBlock
+                        FontSize="11.5"
+                        Foreground="{DynamicResource V2FluxDimBrush}"
+                        Text="Подписка" />
+                    <ComboBox
+                        x:Name="cmbTraySub"
+                        Height="34"
+                        HorizontalAlignment="Stretch"
+                        FontSize="12.5" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock
+                        FontSize="11.5"
+                        Foreground="{DynamicResource V2FluxDimBrush}"
+                        Text="Конфигурация" />
+                    <ComboBox
+                        x:Name="cmbTrayServer"
+                        Height="34"
+                        HorizontalAlignment="Stretch"
+                        FontSize="12.5" />
+                </StackPanel>
+            </StackPanel>
+
+            <Border Height="1" Background="{DynamicResource V2FluxBorderBrush}" />
+
+            <!-- Disarm KS (only when armed) -->
+            <Button
+                x:Name="btnTrayDisarmKs"
+                Classes="v2f-btn-danger"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center"
+                FontWeight="SemiBold"
+                IsVisible="False"
+                Content="Снять Kill Switch сейчас" />
+
+            <!-- Actions -->
+            <StackPanel Spacing="2">
+                <Button
+                    x:Name="btnTrayKs"
+                    Classes="v2f-tray-item"
+                    Content="Kill Switch: выключен" />
+                <Button
+                    x:Name="btnTrayImport"
+                    Classes="v2f-tray-item"
+                    Content="Импорт из буфера обмена" />
+                <Button
+                    x:Name="btnTrayUpdate"
+                    Classes="v2f-tray-item"
+                    Content="Обновить все подписки" />
+                <Button
+                    x:Name="btnTrayDiag"
+                    Classes="v2f-tray-item"
+                    Content="Собрать диагностический лог" />
+            </StackPanel>
+
+            <Border Height="1" Background="{DynamicResource V2FluxBorderBrush}" />
+
+            <StackPanel Spacing="2">
+                <Button
+                    x:Name="btnTrayOpen"
+                    Classes="v2f-tray-item"
+                    FontWeight="SemiBold"
+                    Content="Открыть v2Flux" />
+                <Button
+                    x:Name="btnTrayExit"
+                    Classes="v2f-tray-item-danger"
+                    Content="Выход" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

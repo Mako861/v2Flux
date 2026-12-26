@@ -30,6 +30,7 @@ internal sealed class CoreConfigCandidate : IDisposable
         {
             var msg = result.Msg ?? ResUI.FailedGenDefaultConfiguration;
             Logging.SaveLog($"{_tag}: {_mainContext.RunCoreType} config generation failed: {msg}");
+            V2FluxDiagnosticRecorder.Record("config-gen", $"{_mainContext.RunCoreType} generation failed: {msg}");
             return msg;
         }
 
@@ -42,6 +43,7 @@ internal sealed class CoreConfigCandidate : IDisposable
             {
                 var msg = preResult.Msg ?? ResUI.FailedGenDefaultConfiguration;
                 Logging.SaveLog($"{_tag}: {_preContext.RunCoreType} config generation failed: {msg}");
+                V2FluxDiagnosticRecorder.Record("config-gen", $"{_preContext.RunCoreType} generation failed: {msg}");
                 return msg;
             }
         }

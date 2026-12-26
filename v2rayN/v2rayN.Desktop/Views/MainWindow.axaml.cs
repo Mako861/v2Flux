@@ -1,5 +1,6 @@
 using Avalonia.Controls.Notifications;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DialogHostAvalonia;
 using ServiceLib.Enums;
 using ServiceLib.V2Flux;
@@ -55,6 +56,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         txtAppVersion.Text = Utils.GetDisplayVersion();
 
         InitThemeMenu();
+        InitV2FluxMenu();
+        InitWindowChrome();
 
         KeyDown += MainWindow_KeyDown;
         btnNavHome.Click += (_, _) => SelectNavTab(0);
@@ -77,6 +80,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
             this.BindCommand(ViewModel, vm => vm.ReloadCmd, v => v.btnReload).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.BlReloadEnabled, v => v.btnReload.IsEnabled).DisposeWith(disposables);
             this.OneWayBind(ViewModel, vm => vm.BlNewUpdate, v => v.dotNewUpdate.IsVisible).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.OpenTheFileLocationCmd, v => v.miV2FluxOpenFolder).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.RebootAsAdminCmd, v => v.miV2FluxRebootAdmin).DisposeWith(disposables);
 
             // Keep dynamic system tray menu synchronized with live VPN/sub/profile state.
             status.WhenAnyValue(x => x.EnableTun, x => x.KillSwitchOn, x => x.IsV2FluxGlobalMode, x => x.RunningServerDisplay,
@@ -206,7 +211,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
 
     private void InitThemeMenu()
     {
-        var items = new (MenuItem Item, string Key, string BaseLabel)[]
+        var items = new (Button Item, string Key, string BaseLabel)[]
         {
             (miThemeOrbitDark, nameof(ETheme.V2Flux), "◐ Flux Orbit (базовая)"),
             (miThemeOrbitLight, nameof(ETheme.V2FluxLight), "☀ Flux Orbit Светлая"),
@@ -221,9 +226,9 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
             var current = ThemeMigration.Normalize(_config.UiItem.CurrentTheme) ?? nameof(ETheme.V2Flux);
             foreach (var (item, key, baseLabel) in items)
             {
-                item.Header = string.Equals(current, key, StringComparison.Ordinal)
-                    ? $"✓ {baseLabel}"
-                    : baseLabel;
+                var isActive = string.Equals(current, key, StringComparison.Ordinal);
+                item.Content = isActive ? $"✓ {baseLabel}" : baseLabel;
+                item.Classes.Set("active", isActive);
             }
         }
 
@@ -234,27 +239,28 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
                 _config.UiItem.CurrentTheme = key;
                 V2FluxTheme.Apply(key);
                 UpdateMarks();
+                btnThemeMenu.Flyout?.Hide();
                 await ConfigTextHandler.SaveConfig();
             };
         }
 
-        var fontItems = new (MenuItem Item, int Size, string BaseLabel)[]
+        var fontItems = new (Button Item, int Size)[]
         {
-            (miFontSmaller, 13, "Шрифт: Меньше (−)"),
-            (miFontDefault, 0, "Шрифт: Стандарт"),
-            (miFontLarger, 16, "Шрифт: Крупнее (+)"),
+            (miFontSmaller, 13),
+            (miFontDefault, 0),
+            (miFontLarger, 16),
         };
 
         void ApplyFontSize(int size)
         {
             FontSize = size > 0 ? size : 14.5;
-            foreach (var (item, itemSize, baseLabel) in fontItems)
+            foreach (var (item, itemSize) in fontItems)
             {
-                item.Header = itemSize == size ? $"✓ {baseLabel}" : baseLabel;
+                item.Classes.Set("active", itemSize == size);
             }
         }
 
-        foreach (var (item, size, _) in fontItems)
+        foreach (var (item, size) in fontItems)
         {
             item.Click += async (_, _) =>
             {
@@ -266,6 +272,85 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
 
         UpdateMarks();
         ApplyFontSize(_config.UiItem.CurrentFontSize);
+    }
+
+    private void InitWindowChrome()
+    {
+        btnWinMinimize.Click += (_, _) => WindowState = WindowState.Minimized;
+        btnWinMaximize.Click += (_, _) =>
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        btnWinClose.Click += (_, _) => Close();
+
+        titleBarHost.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            if (e.Source is Control src)
+            {
+                var cur = src as Visual;
+                while (cur is not null && !ReferenceEquals(cur, titleBarHost))
+                {
+                    if (cur is Button or TextBox or ComboBox or MenuItem) return;
+                    cur = cur.GetVisualParent();
+                }
+            }
+            if (e.ClickCount == 2)
+            {
+                WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            }
+            else
+            {
+                BeginMoveDrag(e);
+            }
+        };
+
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty)
+            {
+                var isMax = WindowState == WindowState.Maximized;
+                btnWinMaximize.Content = isMax ? "❐" : "☐";
+                btnWinMaximize.SetValue(ToolTip.TipProperty, isMax ? "Восстановить" : "Развернуть");
+                windowChromeBorder.BorderThickness = isMax ? new Thickness(0) : new Thickness(1);
+                windowChromeBorder.Padding = isMax ? OffScreenMargin : new Thickness(0);
+            }
+        };
+    }
+
+    private void InitV2FluxMenu()
+    {
+        miV2FluxDisarmKs.Click += async (_, _) =>
+        {
+            try
+            {
+                var result = await V2FluxHost.Guard.DisarmHardKillSwitchAsync();
+                NoticeManager.Instance.Enqueue(result.Success
+                    ? "Kill Switch снят или не был активен."
+                    : $"Не удалось снять Kill Switch: {result.Msg}");
+            }
+            catch (Exception ex)
+            {
+                NoticeManager.Instance.Enqueue($"Не удалось снять Kill Switch: {ex.Message}");
+            }
+            finally
+            {
+                StatusBarViewModel.Instance.RefreshKillSwitchStatus();
+                StatusBarViewModel.Instance.RefreshHealth();
+            }
+        };
+        miV2FluxDiagLog.Click += MenuV2FluxDiagnosticLog_Click;
+        miV2FluxShowMihomo.Click += async (_, _) => await V2FluxConfigDialogs.ShowLoadedMihomoAsync(this);
+        miV2FluxShowXray.Click += async (_, _) => await V2FluxConfigDialogs.ShowLoadedXrayAsync(this);
+        miV2FluxConfigEditor.Click += MenuFullConfigTemplate_Click;
+        miV2FluxExit.Click += async (_, _) =>
+        {
+            if (V2FluxHost.Guard.IsHardKillSwitchArmed)
+            {
+                NoticeManager.Instance.SendMessageEx("Kill Switch снимается. После закрытия v2Flux трафик пойдёт через сеть пользователя.");
+                await V2FluxHost.Guard.OnAppClosingAsync();
+            }
+            await AppManager.Instance.AppExitAsync(false);
+            AppManager.Instance.Shutdown(true);
+        };
     }
 
     private void EnsureChildViews()

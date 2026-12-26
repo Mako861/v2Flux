@@ -130,8 +130,9 @@ public class CoreTests
         await Assert.That(adapted.Config["outbounds"]!.AsArray().Any(x => x?["tag"]?.GetValue<string>() == "v2fl-protect")).IsTrue();
         var protect = adapted.Config["outbounds"]!.AsArray().Single(x => x?["tag"]?.GetValue<string>() == "v2fl-protect")!;
         await Assert.That(protect["protocol"]!.GetValue<string>()).IsEqualTo("socks");
-        await Assert.That(protect["settings"]!["servers"]![0]!["users"]![0]!["user"]!.GetValue<string>()).IsEqualTo("v2fl");
-        await Assert.That(protect["settings"]!["servers"]![0]!["users"]![0]!["pass"]!.GetValue<string>()).IsEqualTo(adapted.Plan.ProtectKeyBase64);
+        await Assert.That(protect["settings"]!["user"]!.GetValue<string>()).IsEqualTo("v2fl");
+        await Assert.That(protect["settings"]!["pass"]!.GetValue<string>()).IsEqualTo(adapted.Plan.ProtectKeyBase64);
+        await Assert.That(protect["settings"]!["servers"]).IsNull();
         var sockopt = adapted.Config["outbounds"]![0]!["streamSettings"]!["sockopt"]!;
         await Assert.That(sockopt["dialerProxy"]!.GetValue<string>()).IsEqualTo("v2fl-protect");
         await Assert.That(sockopt["domainStrategy"]!.GetValue<string>()).IsEqualTo("AsIs");
@@ -227,6 +228,50 @@ public class CoreTests
         await Assert.That(joined).Contains("AND,((OR,((GEOSITE,test),(DOMAIN-SUFFIX,example.com)");
         await Assert.That(joined).Contains("(OR,((GEOIP,private,no-resolve),(IP-CIDR,10.0.0.0/8,no-resolve)");
         await Assert.That(converted.Report.Skipped).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task AdaptFlattensLegacyVnextAndServersOutboundsForXray2612Plus()
+    {
+        var source = JsonNode.Parse("""
+        {
+          "outbounds": [
+            {
+              "tag": "proxy",
+              "protocol": "vless",
+              "settings": {
+                "vnext": [{ "address": "vless.example.com", "port": 443, "users": [{ "id": "11111111-1111-1111-1111-111111111111", "encryption": "none", "flow": "xtls-rprx-vision" }] }]
+              },
+              "streamSettings": { "network": "tcp", "security": "tls" }
+            },
+            {
+              "tag": "backup-trojan",
+              "protocol": "trojan",
+              "settings": {
+                "servers": [{ "address": "trojan.example.com", "port": 8443, "password": "secret" }]
+              }
+            }
+          ]
+        }
+        """)!.AsObject();
+
+        var adapted = XrayConfigAdapter.Adapt(source, Options("legacy-hash"));
+        var outbounds = adapted.Config["outbounds"]!.AsArray();
+        var mainSettings = outbounds[0]!["settings"]!.AsObject();
+        await Assert.That(mainSettings["vnext"]).IsNull();
+        await Assert.That(mainSettings["address"]!.GetValue<string>()).IsEqualTo("vless.example.com");
+        await Assert.That(mainSettings["port"]!.GetValue<int>()).IsEqualTo(443);
+        await Assert.That(mainSettings["id"]!.GetValue<string>()).IsEqualTo("11111111-1111-1111-1111-111111111111");
+        await Assert.That(mainSettings["flow"]!.GetValue<string>()).IsEqualTo("xtls-rprx-vision");
+
+        var backupSettings = outbounds[1]!["settings"]!.AsObject();
+        await Assert.That(backupSettings["servers"]).IsNull();
+        await Assert.That(backupSettings["address"]!.GetValue<string>()).IsEqualTo("trojan.example.com");
+        await Assert.That(backupSettings["port"]!.GetValue<int>()).IsEqualTo(8443);
+        await Assert.That(backupSettings["password"]!.GetValue<string>()).IsEqualTo("secret");
+
+        await Assert.That(source["outbounds"]![0]!["settings"]!["vnext"]).IsNotNull();
+        await Assert.That(source["outbounds"]![1]!["settings"]!["servers"]).IsNotNull();
     }
 
     [Test]

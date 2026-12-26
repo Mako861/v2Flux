@@ -37,6 +37,19 @@ public static class V2FluxManagedSpeedtest
 
             if (ob["settings"] is not JsonObject settings) continue;
 
+            // Flat settings (Xray 26.12+)
+            if (settings["address"] is JsonValue flatAddrNode && flatAddrNode.TryGetValue<string>(out var flatAddrRaw))
+            {
+                var addr = flatAddrRaw?.Trim();
+                var p = TryReadInt(settings["port"]);
+                if (!string.IsNullOrEmpty(addr) && p > 0)
+                {
+                    address = addr;
+                    port = p;
+                    return true;
+                }
+            }
+
             // VLESS / VMess
             if (settings["vnext"] is JsonArray vnext && vnext.Count > 0 && vnext[0] is JsonObject v0)
             {
@@ -271,6 +284,7 @@ public static class V2FluxManagedSpeedtest
                     sockopt["dialerProxy"] = prefix + dpTag;
                 }
 
+                FlattenLegacyOutbound(clone);
                 outbounds.Add(clone);
                 obIndex++;
             }
@@ -387,6 +401,57 @@ public static class V2FluxManagedSpeedtest
             return p;
         }
         return -1;
+    }
+
+    private static void FlattenLegacyOutbound(JsonObject outbound)
+    {
+        var protocol = outbound["protocol"]?.GetValue<string>()?.ToLowerInvariant();
+        if (outbound["settings"] is not JsonObject settings) return;
+
+        string? arrayKey = null;
+        JsonObject? entry = null;
+        if (protocol is "vless" or "vmess"
+            && settings["vnext"] is JsonArray vnext
+            && vnext.Count > 0
+            && vnext[0] is JsonObject v0)
+        {
+            arrayKey = "vnext";
+            entry = v0;
+        }
+        else if (protocol is "trojan" or "shadowsocks" or "socks" or "http"
+            && settings["servers"] is JsonArray servers
+            && servers.Count > 0
+            && servers[0] is JsonObject s0)
+        {
+            arrayKey = "servers";
+            entry = s0;
+        }
+
+        if (arrayKey is null || entry is null) return;
+
+        var flat = new JsonObject();
+        foreach (var (k, v) in settings)
+        {
+            if (!k.Equals(arrayKey, StringComparison.OrdinalIgnoreCase))
+            {
+                flat[k] = v?.DeepClone();
+            }
+        }
+        foreach (var (k, v) in entry)
+        {
+            if (!k.Equals("users", StringComparison.OrdinalIgnoreCase))
+            {
+                flat[k] = v?.DeepClone();
+            }
+        }
+        if (entry["users"] is JsonArray users && users.Count > 0 && users[0] is JsonObject u0)
+        {
+            foreach (var (k, v) in u0)
+            {
+                flat[k] = v?.DeepClone();
+            }
+        }
+        outbound["settings"] = flat;
     }
 
     private static int TryReadInt(JsonNode? node)
