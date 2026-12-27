@@ -223,6 +223,7 @@ public class V2FluxItem
     public bool GlobalRulesDefaultSeeded { get; set; }
     public bool DoubleClickDefaultApplied { get; set; }
     public bool ThemeDefaultApplied { get; set; }
+    public bool TunMtuDefaultApplied { get; set; }
     public bool KillSwitchEnabled { get; set; }
     public bool TunOnly { get; set; } = true;
     public bool DirectDnsForDirectRules { get; set; } = true;

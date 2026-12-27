@@ -72,7 +72,7 @@ public partial class CoreManager
         var token = launch.Token;
         try
         {
-            await InstallCandidateAsync(launch);
+            await InstallCandidateAsync(launch, skipPreFile: !string.IsNullOrWhiteSpace(launch.Files.PreConfigContent));
             if (!await CoreStart(launch.Main, token, launch.Files.MainConfigContent))
             {
                 return "новое ядро Xray не запустилось";

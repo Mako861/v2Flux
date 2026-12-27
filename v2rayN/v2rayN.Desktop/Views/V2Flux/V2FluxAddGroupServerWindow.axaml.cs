@@ -60,6 +60,7 @@ public partial class V2FluxAddGroupServerWindow : WindowBase<AddGroupServerViewM
         });
 
         menuSelectAllChild.Click += (s, e) => lstChild.SelectAll();
+        btnAutofitColumnWidth.Click += (_, _) => V2FluxGridUtils.AutofitColumns(lstChild, lstPreviewChild);
 
         AddHandler(KeyDownEvent, AddGroupServerWindow_KeyDown, RoutingStrategies.Tunnel);
     }
@@ -146,7 +147,7 @@ public partial class V2FluxAddGroupServerWindow : WindowBase<AddGroupServerViewM
         }
     }
 
-    private async void TabControl_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void TabControl_SelectionChanged(object? sender, SelectionChangedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         try
         {
@@ -169,5 +170,5 @@ public partial class V2FluxAddGroupServerWindow : WindowBase<AddGroupServerViewM
         {
             // ignored
         }
-    }
+    });
 }

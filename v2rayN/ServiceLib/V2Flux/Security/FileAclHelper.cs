@@ -56,6 +56,81 @@ public static class FileAclHelper
         }
     }
 
+    public static void EnsureOwnerOnlyDirectory(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+        Directory.CreateDirectory(path);
+        RestrictDirectoryToCurrentUser(path);
+    }
+
+    public static void WriteAllBytesOwnerOnly(string path, byte[] bytes)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(bytes);
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            EnsureOwnerOnlyDirectory(dir);
+        }
+        var options = CreateOwnerOnlyWriteOptions(FileMode.Create);
+        using (var stream = new FileStream(path, options))
+        {
+            stream.Write(bytes);
+        }
+        RestrictFileToCurrentUser(path);
+    }
+
+    public static void CreateEmptyOwnerOnlyFile(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            EnsureOwnerOnlyDirectory(dir);
+        }
+        var options = CreateOwnerOnlyWriteOptions(FileMode.CreateNew);
+        using (var _ = new FileStream(path, options))
+        {
+        }
+        RestrictFileToCurrentUser(path);
+    }
+
+    public static void CopyFileOwnerOnly(string sourcePath, string destPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destPath);
+        var dir = Path.GetDirectoryName(destPath);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            EnsureOwnerOnlyDirectory(dir);
+        }
+        var options = CreateOwnerOnlyWriteOptions(FileMode.CreateNew);
+        using (var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var dest = new FileStream(destPath, options))
+        {
+            source.CopyTo(dest);
+        }
+        RestrictFileToCurrentUser(destPath);
+    }
+
+    private static FileStreamOptions CreateOwnerOnlyWriteOptions(FileMode mode)
+    {
+        var options = new FileStreamOptions
+        {
+            Mode = mode,
+            Access = FileAccess.Write,
+            Share = FileShare.None,
+        };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+        return options;
+    }
+
     [SupportedOSPlatform("windows")]
     private static void RestrictFileWindows(string path)
     {

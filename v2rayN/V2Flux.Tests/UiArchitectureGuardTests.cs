@@ -45,6 +45,7 @@ public class UiArchitectureGuardTests
             "V2FluxItem.GlobalRulesDefaultSeeded",
             "V2FluxItem.DoubleClickDefaultApplied",
             "V2FluxItem.ThemeDefaultApplied",
+            "V2FluxItem.TunMtuDefaultApplied",
             "V2FluxItem.TunOnly",
             "V2FluxItem.KillSwitchPausedUntil",
             "V2FluxItem.KillSwitchHard",

@@ -10,7 +10,7 @@ internal sealed record LocalReadiness(bool Bridge, bool Controller)
         bool hasBridge = false, hasController = false;
         foreach (var endpoint in listeners)
         {
-            if (!endpoint.Address.Equals(IPAddress.Loopback) && !endpoint.Address.Equals(IPAddress.Any))
+            if (!IsLocalListenerAddress(endpoint.Address))
             {
                 continue;
             }
@@ -22,6 +22,23 @@ internal sealed record LocalReadiness(bool Bridge, bool Controller)
             }
         }
         return new(hasBridge, hasController);
+    }
+
+    private static bool IsLocalListenerAddress(IPAddress address)
+    {
+        if (address.Equals(IPAddress.Loopback)
+            || address.Equals(IPAddress.Any)
+            || address.Equals(IPAddress.IPv6Loopback)
+            || address.Equals(IPAddress.IPv6Any))
+        {
+            return true;
+        }
+        if (address.IsIPv4MappedToIPv6)
+        {
+            var v4 = address.MapToIPv4();
+            return v4.Equals(IPAddress.Loopback) || v4.Equals(IPAddress.Any);
+        }
+        return false;
     }
 }
 

@@ -51,11 +51,6 @@ public sealed class V2FluxHostImpl : IV2FluxHost
         _ui = ui;
     }
 
-    public static Func<IReadOnlyList<string>, Task<SubscriptionMode?>>? DialogHandler { get; set; }
-
-    /// <summary>UI hook for blocking critical error dialogs (hot-switch rollback etc.).</summary>
-    public static Func<string, Task>? ErrorDialogHandler { get; set; }
-
     private static Config Config => ConfigTextHandler.Config;
     private static V2FluxItem Settings => Config.V2FluxItem ??= new();
 
@@ -101,12 +96,10 @@ public sealed class V2FluxHostImpl : IV2FluxHost
 
     public Task<SubscriptionMode?> AskSubscriptionModeAsync(IReadOnlyList<string> urls)
         => _ui?.AskSubscriptionModeAsync(urls)
-            ?? DialogHandler?.Invoke(urls)
             ?? Task.FromResult<SubscriptionMode?>(SubscriptionMode.V2RayN);
 
     public Task ShowErrorAsync(string message)
         => _ui?.ShowErrorAsync(message)
-            ?? ErrorDialogHandler?.Invoke(message)
             ?? Task.CompletedTask;
 
     public Task OnCoreStartedAsync(CoreConfigContext? managedPreContext)
@@ -197,6 +190,8 @@ public sealed class V2FluxHostImpl : IV2FluxHost
 
     public void OnHotSwitchRolledBack() => _managedPlans.OnHotSwitchRolledBack();
 
+    public Task<bool> SetFindProcessModeAsync(string mode) => _managedController.SetFindProcessModeAsync(mode);
+
     public string? BuildPreviewMihomoConfig(string? userRulesText)
         => _configView.BuildPreviewMihomoConfig(userRulesText);
 
@@ -209,5 +204,8 @@ public sealed class V2FluxHostImpl : IV2FluxHost
     public LoadedCoreConfig? GetLoadedMihomoConfig() => _configView.GetLoadedMihomoConfig();
 
     public LoadedCoreConfig? GetLoadedXrayConfig() => _configView.GetLoadedXrayConfig();
+
+    public ActiveProfileRulesSnapshot? GetActiveProfileRules(ProfileItem? fallbackProfile = null)
+        => _configView.GetActiveProfileRules(fallbackProfile);
 
 }

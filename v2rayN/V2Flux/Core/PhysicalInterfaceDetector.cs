@@ -12,7 +12,8 @@ internal sealed record NetworkInterfaceCandidate(
     bool HasIpv4Gateway,
     bool HasUsableIpv4,
     long Speed,
-    int? Ipv4Index);
+    int? Ipv4Index,
+    uint? DefaultMetric = null);
 
 public static class PhysicalInterfaceDetector
 {
@@ -30,7 +31,7 @@ public static class PhysicalInterfaceDetector
     {
         try
         {
-            var candidates = ReadCandidates();
+            var candidates = WithRouteMetrics(ReadCandidates());
             var osBestIndex = TryGetWindowsBestInterfaceIndex();
             return SelectBestInterface(candidates, osBestIndex, tunDeviceName);
         }
@@ -63,7 +64,8 @@ public static class PhysicalInterfaceDetector
         }
 
         return physical
-            .OrderBy(c => IsWiredEthernet(c.Type) ? 0 : c.Type == NetworkInterfaceType.Wireless80211 ? 1 : 2)
+            .OrderBy(c => c.DefaultMetric ?? uint.MaxValue)
+            .ThenBy(c => IsWiredEthernet(c.Type) ? 0 : c.Type == NetworkInterfaceType.Wireless80211 ? 1 : 2)
             .ThenByDescending(c => c.Speed)
             .ThenBy(c => c.Name, StringComparer.Ordinal)
             .First()
@@ -99,9 +101,16 @@ public static class PhysicalInterfaceDetector
 
         foreach (var token in ExcludedTokens)
         {
-            if (text.Contains(token, StringComparison.OrdinalIgnoreCase))
+            for (var start = 0; start < text.Length;)
             {
-                return true;
+                var index = text.IndexOf(token, start, StringComparison.OrdinalIgnoreCase);
+                if (index < 0) break;
+                start = index + token.Length;
+                // Numeric device suffixes (tun0) and generated bridge names are common.
+                if ((index == 0 || !char.IsLetter(text[index - 1]))
+                    && (start == text.Length || !char.IsLetter(text[start])
+                        || token is "br-" or "veth" or "vbox" or "wintun"))
+                    return true;
             }
         }
         return false;
@@ -161,6 +170,73 @@ public static class PhysicalInterfaceDetector
         }
         return list;
     }
+
+    private static List<NetworkInterfaceCandidate> WithRouteMetrics(List<NetworkInterfaceCandidate> candidates)
+    {
+        try
+        {
+            if (OperatingSystem.IsLinux())
+            {
+                var metrics = LinuxMetrics(File.ReadLines("/proc/net/route"));
+                return candidates.Select(c => metrics.TryGetValue(c.Name, out var metric)
+                    ? c with { DefaultMetric = metric } : c).ToList();
+            }
+            if (OperatingSystem.IsWindows())
+            {
+                // IPv4 only. MIB_IPFORWARDROW.dwForwardMetric1 includes the interface cost.
+                uint size = 0;
+                for (int attempt = 0; attempt < 3; attempt++)
+                {
+                    var table = new uint[(size + 3) / 4];
+                    var result = GetIpForwardTable(table, ref size, false);
+                    if (result == 122 && size is > 0 and <= 16_777_216) continue;
+                    if (result != 0) break;
+                    var metrics = WindowsMetrics(table);
+                    return candidates.Select(c => c.Ipv4Index is int index && metrics.TryGetValue(index, out var metric)
+                        ? c with { DefaultMetric = metric } : c).ToList();
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException)
+        {
+            // Keep the gateway and link heuristics when route information is unavailable.
+        }
+        return candidates;
+    }
+
+    internal static Dictionary<string, uint> LinuxMetrics(IEnumerable<string> lines)
+    {
+        Dictionary<string, uint> result = new(StringComparer.Ordinal);
+        foreach (var line in lines)
+        {
+            var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (fields.Length < 8 || fields[1] != "00000000" || fields[7] != "00000000"
+                || !uint.TryParse(fields[3], System.Globalization.NumberStyles.HexNumber, null, out var flags)
+                || (flags & 0x201) != 1 // UP, not REJECT
+                || !uint.TryParse(fields[6], out var metric)) continue;
+            result[fields[0]] = Math.Min(result.GetValueOrDefault(fields[0], uint.MaxValue), metric);
+        }
+        return result;
+    }
+
+    internal static Dictionary<int, uint> WindowsMetrics(ReadOnlySpan<uint> table)
+    {
+        // MIB_IPFORWARDTABLE starts with a count followed by 14-DWORD IPv4 rows.
+        const int stride = 14;
+        Dictionary<int, uint> result = new();
+        if (table.IsEmpty || table[0] > (table.Length - 1) / stride) return result;
+        for (int i = 0; i < table[0]; i++)
+        {
+            var row = table.Slice(1 + i * stride, stride);
+            if (row[0] != 0 || row[1] != 0 || row[5] is not (3 or 4)) continue;
+            int index = (int)row[4];
+            result[index] = Math.Min(result.GetValueOrDefault(index, uint.MaxValue), row[9]);
+        }
+        return result;
+    }
+
+    [DllImport("iphlpapi.dll", ExactSpelling = true)]
+    private static extern uint GetIpForwardTable([Out] uint[] table, ref uint size, bool order);
 
     private static int? TryGetWindowsBestInterfaceIndex()
     {

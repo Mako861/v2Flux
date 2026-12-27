@@ -41,6 +41,14 @@
                     x:Name="menuRoutingAdvancedImportRules2"
                     Classes="v2f-btn-ghost"
                     Content="{x:Static resx:ResUI.menuRoutingAdvancedImportRules}" />
+                <Button
+                    x:Name="btnAutofitColumnWidth"
+                    Classes="v2f-icon-sq"
+                    ToolTip.Tip="{x:Static resx:ResUI.menuProfileAutofitColumnWidth}">
+                    <Button.Content>
+                        <PathIcon Width="16" Height="16" Data="{StaticResource SemiIconExpand}" />
+                    </Button.Content>
+                </Button>
             </StackPanel>
         </Grid>
 

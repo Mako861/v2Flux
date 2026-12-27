@@ -9,6 +9,7 @@ public class ProcessService : IDisposable
     private static readonly TimeSpan StopRetryWaitTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan DisposeFirstWaitTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan DisposeRetryWaitTimeout = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan DefaultStdinWriteTimeout = TimeSpan.FromSeconds(10);
 
     private readonly Process _process;
     private readonly Func<bool, string, Task>? _updateFunc;
@@ -124,11 +125,17 @@ public class ProcessService : IDisposable
         }
     }
 
-    public async Task StartAsync(string pwd = null, bool closeStdinAfterWrite = false)
+    public async Task StartAsync(
+        string pwd = null,
+        bool closeStdinAfterWrite = false,
+        CancellationToken cancellationToken = default,
+        TimeSpan? stdinTimeout = null)
     {
-        await _stopGate.WaitAsync().ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        await _stopGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             _process.Start();
             _pid = _process.Id;
             TryCaptureProcessName();
@@ -146,21 +153,36 @@ public class ProcessService : IDisposable
 
         if (_process.StartInfo.RedirectStandardInput)
         {
-            if (closeStdinAfterWrite)
+            var effectiveTimeout = stdinTimeout ?? DefaultStdinWriteTimeout;
+            using var ioCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            ioCts.CancelAfter(effectiveTimeout);
+            try
             {
-                if (!string.IsNullOrEmpty(pwd))
+                if (closeStdinAfterWrite)
                 {
-                    await _process.StandardInput.WriteAsync(pwd).ConfigureAwait(false);
+                    if (!string.IsNullOrEmpty(pwd))
+                    {
+                        await _process.StandardInput.WriteAsync(pwd.AsMemory(), ioCts.Token).ConfigureAwait(false);
+                    }
+                    await _process.StandardInput.FlushAsync(ioCts.Token).ConfigureAwait(false);
+                    _process.StandardInput.Close();
                 }
-                await _process.StandardInput.FlushAsync().ConfigureAwait(false);
-                _process.StandardInput.Close();
+                else
+                {
+                    // Don't hold the stop gate while writing to a pipe that the
+                    // child may never read.
+                    await Task.Delay(10, ioCts.Token).ConfigureAwait(false);
+                    await _process.StandardInput.WriteLineAsync((pwd ?? string.Empty).AsMemory(), ioCts.Token).ConfigureAwait(false);
+                }
             }
-            else
+            catch (OperationCanceledException)
             {
-                // Don't hold the stop gate while writing to a pipe that the
-                // child may never read.
-                await Task.Delay(10);
-                await _process.StandardInput.WriteLineAsync(pwd);
+                KillProcessTree(_pid >= 0 ? _pid : SafeId(), SafeProcessName());
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                throw new TimeoutException($"Process stdin write timed out after {effectiveTimeout.TotalSeconds:F1} s.");
             }
         }
     }

@@ -1,0 +1,185 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxProfileRulesWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:v2rayN.Desktop.Views.V2Flux"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
+    Title="{DynamicResource V2F_ActiveProfileRulesTitle}"
+    Width="960"
+    Height="700"
+    MinWidth="720"
+    MinHeight="500"
+    Background="{DynamicResource V2FluxBgBrush}"
+    WindowStartupLocation="CenterOwner"
+    x:CompileBindings="True">
+    <DockPanel Margin="18" LastChildFill="True">
+
+        <!-- Header -->
+        <Grid
+            Margin="0,0,0,12"
+            ColumnDefinitions="*,Auto"
+            ColumnSpacing="12"
+            DockPanel.Dock="Top">
+            <StackPanel Grid.Column="0" Spacing="3">
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_ActiveProfileRulesKicker}" />
+                <TextBlock
+                    FontSize="{StaticResource V2FluxFontDialogTitle}"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="{DynamicResource V2F_ActiveProfileRulesTitle}" />
+                <TextBlock
+                    x:Name="txtSummary"
+                    FontSize="12.5"
+                    Foreground="{DynamicResource V2FluxMutedBrush}" />
+            </StackPanel>
+            <Border
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Classes="v2f-pill">
+                <TextBlock
+                    x:Name="txtProfileBadge"
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxAccentBrush}"
+                    TextTrimming="CharacterEllipsis" />
+            </Border>
+        </Grid>
+
+        <!-- Filter Bar -->
+        <Grid
+            Margin="0,0,0,10"
+            ColumnDefinitions="*,200,Auto,Auto"
+            ColumnSpacing="10"
+            DockPanel.Dock="Top">
+            <TextBox
+                x:Name="txtSearch"
+                Grid.Column="0"
+                Height="36"
+                VerticalContentAlignment="Center"
+                PlaceholderText="{DynamicResource V2F_ActiveProfileRulesSearch}" />
+            <ComboBox
+                x:Name="cmbPolicyFilter"
+                Grid.Column="1"
+                Height="36"
+                HorizontalAlignment="Stretch"
+                VerticalContentAlignment="Center" />
+            <Button
+                x:Name="btnAutofitProfileRules"
+                Grid.Column="2"
+                Width="36"
+                Height="36"
+                Classes="v2f-icon-sq"
+                ToolTip.Tip="{x:Static resx:ResUI.menuProfileAutofitColumnWidth}">
+                <Button.Content>
+                    <PathIcon Width="16" Height="16" Data="{StaticResource SemiIconExpand}" />
+                </Button.Content>
+            </Button>
+            <TextBlock
+                x:Name="txtFilteredCount"
+                Grid.Column="3"
+                VerticalAlignment="Center"
+                FontSize="12.5"
+                Foreground="{DynamicResource V2FluxMutedBrush}" />
+        </Grid>
+
+        <!-- Optional warnings/skipped notes -->
+        <Border
+            x:Name="brdNotes"
+            Margin="0,0,0,10"
+            Padding="10,8"
+            Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="9"
+            DockPanel.Dock="Top"
+            IsVisible="False">
+            <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto">
+                <SelectableTextBlock
+                    x:Name="txtNotes"
+                    FontSize="12"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    TextWrapping="Wrap" />
+            </ScrollViewer>
+        </Border>
+
+        <!-- Footer -->
+        <Grid
+            Margin="0,12,0,0"
+            ColumnDefinitions="*,Auto,Auto"
+            ColumnSpacing="8"
+            DockPanel.Dock="Bottom">
+            <Button
+                x:Name="btnCopyRules"
+                Grid.Column="1"
+                Padding="14,7"
+                Classes="v2f-btn-accent"
+                Content="{DynamicResource V2F_CopyRulesList}" />
+            <Button
+                x:Name="btnClose"
+                Grid.Column="2"
+                Padding="16,7"
+                Classes="v2f-btn-ghost"
+                Content="{DynamicResource V2F_S104}" />
+        </Grid>
+
+        <!-- Read-only rules grid -->
+        <Border Classes="v2f-card" Padding="0" ClipToBounds="True">
+            <DataGrid
+                x:Name="gridProfileRules"
+                x:DataType="local:ProfileRuleRow"
+                AutoGenerateColumns="False"
+                Background="Transparent"
+                BorderThickness="0"
+                CanUserAddRows="False"
+                CanUserReorderColumns="False"
+                CanUserResizeColumns="True"
+                CanUserSortColumns="False"
+                GridLinesVisibility="Horizontal"
+                HeadersVisibility="Column"
+                IsReadOnly="True"
+                RowHeight="34"
+                ScrollViewer.AllowAutoHide="False"
+                SelectionMode="Single">
+                <DataGrid.Columns>
+                    <DataGridTextColumn
+                        Width="52"
+                        Binding="{Binding OrderText}"
+                        Header="#" />
+                    <DataGridTextColumn
+                        Width="180"
+                        Binding="{Binding Section}"
+                        Header="{DynamicResource V2F_ProfileRulesColSection}" />
+                    <DataGridTextColumn
+                        Width="190"
+                        Binding="{Binding Type}"
+                        Header="{DynamicResource V2F_S134}" />
+                    <DataGridTemplateColumn
+                        Width="*"
+                        Header="{DynamicResource V2F_S135}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="local:ProfileRuleRow">
+                                <TextBlock
+                                    Margin="8,0"
+                                    VerticalAlignment="Center"
+                                    FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,Monospace"
+                                    FontSize="12.5"
+                                    Text="{Binding Value}"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="NoWrap"
+                                    ToolTip.Tip="{Binding Value}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn
+                        Width="104"
+                        Binding="{Binding Policy}"
+                        Header="{DynamicResource V2F_S096}" />
+                    <DataGridTextColumn
+                        Width="96"
+                        Binding="{Binding Flags}"
+                        Header="{DynamicResource V2F_ProfileRulesColFlags}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+    </DockPanel>
+</Window>

@@ -12,6 +12,7 @@ namespace ServiceLib.V2Flux.Security;
 [SupportedOSPlatform("linux")]
 internal sealed class LinuxAppBoundBrokerClient : IMasterKeyProtector
 {
+    private static readonly TimeSpan BrokerIoTimeout = TimeSpan.FromSeconds(5);
     private readonly string _socketPath;
 
     public LinuxAppBoundBrokerClient(string socketPath = SecurityProtocol.LinuxBrokerSocketPath)
@@ -33,7 +34,9 @@ internal sealed class LinuxAppBoundBrokerClient : IMasterKeyProtector
             {
                 using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
                 socket.Connect(new UnixDomainSocketEndPoint(_socketPath));
-                return socket.Connected;
+                return socket.Connected
+                    && LinuxAppBoundBrokerServer.TryGetPeerCredentials(socket, out _, out var uid)
+                    && uid == 0;
             }
             catch
             {
@@ -50,10 +53,15 @@ internal sealed class LinuxAppBoundBrokerClient : IMasterKeyProtector
     {
         using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         socket.Connect(new UnixDomainSocketEndPoint(_socketPath));
+        if (!LinuxAppBoundBrokerServer.TryGetPeerCredentials(socket, out _, out var uid) || uid != 0)
+        {
+            throw new CryptographicException("Linux key broker is not owned by root (uid 0).");
+        }
         using var stream = new NetworkStream(socket, ownsSocket: false);
+        using var timeoutCts = new CancellationTokenSource(BrokerIoTimeout);
         var request = JsonSerializer.Serialize(new BrokerRequest(op, Convert.ToBase64String(payload)), SecurityJsonContext.Default.BrokerRequest);
-        SecurityProtocol.WriteFrame(stream, request);
-        var responseJson = SecurityProtocol.ReadFrame(stream);
+        SecurityProtocol.WriteFrameAsync(stream, request, timeoutCts.Token).GetAwaiter().GetResult();
+        var responseJson = SecurityProtocol.ReadFrameAsync(stream, timeoutCts.Token).GetAwaiter().GetResult();
         var response = JsonSerializer.Deserialize(responseJson, SecurityJsonContext.Default.BrokerResponse)
             ?? throw new CryptographicException("Empty response from Linux key broker.");
         if (!response.Ok || string.IsNullOrEmpty(response.PayloadBase64))
@@ -72,6 +80,8 @@ internal static class LinuxAppBoundBrokerServer
 {
     private const int SolSocket = 1;
     private const int SoPeerCred = 17;
+    private const int MaxConcurrentClients = 8;
+    private static readonly TimeSpan BrokerIoTimeout = TimeSpan.FromSeconds(5);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct UCred
@@ -88,6 +98,26 @@ internal static class LinuxAppBoundBrokerServer
     private static extern uint geteuid();
 
     internal static uint GetEffectiveUid() => geteuid();
+
+    internal static bool SupportsPeerCredentials(Architecture architecture)
+        => architecture is Architecture.X64 or Architecture.Arm64;
+
+    internal static bool TryGetPeerCredentials(Socket socket, out int pid, out uint uid)
+    {
+        pid = 0;
+        uid = uint.MaxValue;
+        if (!OperatingSystem.IsLinux() || !SupportsPeerCredentials(RuntimeInformation.ProcessArchitecture))
+            return false;
+        var optLen = Marshal.SizeOf<UCred>();
+        var fd = (int)socket.SafeHandle.DangerousGetHandle();
+        if (getsockopt(fd, SolSocket, SoPeerCred, out var cred, ref optLen) != 0 || optLen != Marshal.SizeOf<UCred>() || cred.Pid <= 0)
+        {
+            return false;
+        }
+        pid = cred.Pid;
+        uid = cred.Uid;
+        return true;
+    }
 
     internal static async Task<int> RunAsync(CancellationToken cancellationToken)
     {
@@ -125,40 +155,88 @@ internal static class LinuxAppBoundBrokerServer
         }
         listener.Listen(16);
 
-        while (!cancellationToken.IsCancellationRequested)
+        using var semaphore = new SemaphoreSlim(MaxConcurrentClients, MaxConcurrentClients);
+        var activeClients = new List<Task>();
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                Socket client;
+                try
+                {
+                    client = await listener.AcceptAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch
+                {
+                    continue;
+                }
+
+                activeClients.RemoveAll(t => t.IsCompleted);
+                if (!semaphore.Wait(0))
+                {
+                    client.Dispose();
+                    continue;
+                }
+
+                activeClients.Add(HandleClientAsync(client, brokerKey, allowedExePath, semaphore, cancellationToken));
+            }
+        }
+        finally
         {
             try
             {
-                using var client = await listener.AcceptAsync(cancellationToken).ConfigureAwait(false);
-                HandleClient(client, brokerKey, allowedExePath);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
+                await Task.WhenAll(activeClients).ConfigureAwait(false);
             }
             catch
             {
-                // Keep broker alive on malformed client connection.
+                // Individual client errors are isolated.
             }
         }
         return 0;
     }
 
-    private static void HandleClient(Socket client, byte[] brokerKey, string allowedExePath)
+    private static async Task HandleClientAsync(
+        Socket client,
+        byte[] brokerKey,
+        string allowedExePath,
+        SemaphoreSlim semaphore,
+        CancellationToken serverToken)
+    {
+        try
+        {
+            using var ioCts = CancellationTokenSource.CreateLinkedTokenSource(serverToken);
+            ioCts.CancelAfter(BrokerIoTimeout);
+            await HandleClientCoreAsync(client, brokerKey, allowedExePath, ioCts.Token).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Keep broker alive on malformed or timed-out client connection.
+        }
+        finally
+        {
+            client.Dispose();
+            semaphore.Release();
+        }
+    }
+
+    private static async Task HandleClientCoreAsync(Socket client, byte[] brokerKey, string allowedExePath, CancellationToken cancellationToken)
     {
         using var stream = new NetworkStream(client, ownsSocket: false);
-        var optLen = Marshal.SizeOf<UCred>();
-        var fd = (int)client.SafeHandle.DangerousGetHandle();
-        if (getsockopt(fd, SolSocket, SoPeerCred, out var cred, ref optLen) != 0 || cred.Pid <= 0)
+        if (!TryGetPeerCredentials(client, out var peerPid, out var peerUid))
         {
-            SecurityProtocol.WriteFrame(stream, JsonSerializer.Serialize(new BrokerResponse(false, Error: "peercred-failed"), SecurityJsonContext.Default.BrokerResponse));
+            var err = JsonSerializer.Serialize(new BrokerResponse(false, Error: "peercred-failed"), SecurityJsonContext.Default.BrokerResponse);
+            await SecurityProtocol.WriteFrameAsync(stream, err, cancellationToken).ConfigureAwait(false);
             return;
         }
 
         string? callerExe;
         try
         {
-            var procExe = $"/proc/{cred.Pid}/exe";
+            var procExe = $"/proc/{peerPid}/exe";
             callerExe = File.ResolveLinkTarget(procExe, returnFinalTarget: true)?.FullName;
         }
         catch
@@ -168,20 +246,22 @@ internal static class LinuxAppBoundBrokerServer
 
         if (callerExe is null || !string.Equals(NormalizePath(callerExe), allowedExePath, StringComparison.Ordinal))
         {
-            SecurityProtocol.WriteFrame(stream, JsonSerializer.Serialize(new BrokerResponse(false, Error: "unauthorized-caller"), SecurityJsonContext.Default.BrokerResponse));
+            var denied = JsonSerializer.Serialize(new BrokerResponse(false, Error: "unauthorized-caller"), SecurityJsonContext.Default.BrokerResponse);
+            await SecurityProtocol.WriteFrameAsync(stream, denied, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        var reqJson = SecurityProtocol.ReadFrame(stream);
+        var reqJson = await SecurityProtocol.ReadFrameAsync(stream, cancellationToken).ConfigureAwait(false);
         var req = JsonSerializer.Deserialize(reqJson, SecurityJsonContext.Default.BrokerRequest);
         if (req is null || string.IsNullOrEmpty(req.PayloadBase64))
         {
-            SecurityProtocol.WriteFrame(stream, JsonSerializer.Serialize(new BrokerResponse(false, Error: "invalid-request"), SecurityJsonContext.Default.BrokerResponse));
+            var invalid = JsonSerializer.Serialize(new BrokerResponse(false, Error: "invalid-request"), SecurityJsonContext.Default.BrokerResponse);
+            await SecurityProtocol.WriteFrameAsync(stream, invalid, cancellationToken).ConfigureAwait(false);
             return;
         }
 
         var payload = Convert.FromBase64String(req.PayloadBase64);
-        var aad = Encoding.UTF8.GetBytes($"v2Flux.LinuxBroker.v1|{cred.Uid}|{NormalizePath(callerExe)}");
+        var aad = Encoding.UTF8.GetBytes($"v2Flux.LinuxBroker.v1|{peerUid}|{NormalizePath(callerExe)}");
         byte[] result = req.Op switch
         {
             "protect" => SecurityProtocol.AesGcmWrap(brokerKey, payload, aad),
@@ -189,7 +269,8 @@ internal static class LinuxAppBoundBrokerServer
             _ => throw new CryptographicException("Unsupported broker operation."),
         };
 
-        SecurityProtocol.WriteFrame(stream, JsonSerializer.Serialize(new BrokerResponse(true, Convert.ToBase64String(result)), SecurityJsonContext.Default.BrokerResponse));
+        var ok = JsonSerializer.Serialize(new BrokerResponse(true, Convert.ToBase64String(result)), SecurityJsonContext.Default.BrokerResponse);
+        await SecurityProtocol.WriteFrameAsync(stream, ok, cancellationToken).ConfigureAwait(false);
     }
 
     private static byte[] LoadOrCreateBrokerKey()
@@ -198,12 +279,7 @@ internal static class LinuxAppBoundBrokerServer
         var dir = Path.GetDirectoryName(keyPath);
         if (!string.IsNullOrEmpty(dir))
         {
-            Directory.CreateDirectory(dir);
-            try
-            {
-                File.SetUnixFileMode(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            }
-            catch { }
+            FileAclHelper.EnsureOwnerOnlyDirectory(dir);
         }
         if (File.Exists(keyPath))
         {
@@ -214,8 +290,7 @@ internal static class LinuxAppBoundBrokerServer
             }
         }
         var fresh = RandomNumberGenerator.GetBytes(32);
-        File.WriteAllBytes(keyPath, fresh);
-        FileAclHelper.RestrictFileToCurrentUser(keyPath);
+        FileAclHelper.WriteAllBytesOwnerOnly(keyPath, fresh);
         return fresh;
     }
 
@@ -328,16 +403,12 @@ internal sealed class LinuxSecretServiceProtector : IMasterKeyProtector
         return writeExit == 0 ? fresh : null;
     }
 
-    private static string? FindSecretTool()
+    private static readonly string[] TrustedSecretToolPaths = ["/usr/bin/secret-tool", "/bin/secret-tool"];
+
+    internal static string? FindSecretTool(IEnumerable<string>? candidatePaths = null)
     {
-        var pathEnv = Environment.GetEnvironmentVariable("PATH");
-        if (string.IsNullOrWhiteSpace(pathEnv))
+        foreach (var candidate in candidatePaths ?? TrustedSecretToolPaths)
         {
-            return null;
-        }
-        foreach (var dir in pathEnv.Split(':', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var candidate = Path.Combine(dir, "secret-tool");
             if (File.Exists(candidate))
             {
                 return candidate;

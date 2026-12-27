@@ -6,7 +6,7 @@ namespace ServiceLib.V2Flux;
 /// </summary>
 public static class V2FluxHost
 {
-    private static IV2FluxHost _current = new NoopHost();
+    private static volatile IV2FluxHost _current = new NoopHost();
 
     public static IV2FluxHost Current
     {
@@ -70,8 +70,10 @@ public static class V2FluxHost
 
         public LoadedCoreConfig? GetLoadedMihomoConfig() => null;
         public LoadedCoreConfig? GetLoadedXrayConfig() => null;
+        public ActiveProfileRulesSnapshot? GetActiveProfileRules(ProfileItem? fallbackProfile = null) => null;
         public string? GetRunningMihomoYaml() => null;
         public void OnHotSwitchRolledBack() { }
+        public Task<bool> SetFindProcessModeAsync(string mode) => Task.FromResult(false);
         public bool IsCandidateRedundant(ProfileItem preNode) => false;
         public void DiscardCandidate(ProfileItem preNode) { }
     }

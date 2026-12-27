@@ -13,20 +13,24 @@ public sealed class ClashApiManager
 
     private static string? _controllerSecret;
     private const int MaxControllerErrorBodyLength = 240;
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(150);
     private static readonly Regex SensitiveControllerValueRegex = new(
         """
         (?i)(?<prefix>["']?(?:authorization|private[_-]?key|secret[_-]?key|pre[_-]?shared[_-]?key|preshared[_-]?key|api[_-]?key|apikey|password|passwd|pass|secret|token|auth|short[_-]?id|shortid|uuid|user|username|cookie)["']?\s*[:=]\s*)(?<value>(?:Bearer|Basic)\s+\S+|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}\]]+)
         """,
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        RegexTimeout);
     private static readonly Regex BearerTokenRegex = new(
         // Only a credential-like value (8+ chars) so ordinary text such as
         // "missing bearer token" is not mistaken for a secret.
         @"(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        RegexTimeout);
     private static readonly Regex UuidValueRegex = new(
         @"(?i)\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b",
-        RegexOptions.Compiled);
-    private static readonly Regex WhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        RegexTimeout);
+    private static readonly Regex WhitespaceRegex = new(@"\s+", RegexOptions.Compiled, RegexTimeout);
 
     /// <summary>Base HTTP URL of the active controller (for WebSocket consumers).</summary>
     public static string ControllerBaseUrl => ApiUrl;
@@ -92,9 +96,16 @@ public sealed class ClashApiManager
             }
         }
 
-        text = SensitiveControllerValueRegex.Replace(text, "${prefix}\"***\"");
-        text = BearerTokenRegex.Replace(text, "***");
-        text = UuidValueRegex.Replace(text, "***");
+        try
+        {
+            text = SensitiveControllerValueRegex.Replace(text, "${prefix}\"***\"");
+            text = BearerTokenRegex.Replace(text, "***");
+            text = UuidValueRegex.Replace(text, "***");
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return "<error redacted>";
+        }
 
         var cleaned = new StringBuilder(text.Length);
         foreach (var ch in text)
@@ -109,7 +120,15 @@ public sealed class ClashApiManager
             }
         }
 
-        var normalized = WhitespaceRegex.Replace(cleaned.ToString(), " ").Trim();
+        string normalized;
+        try
+        {
+            normalized = WhitespaceRegex.Replace(cleaned.ToString(), " ").Trim();
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return "<error redacted>";
+        }
         if (normalized.Length > MaxControllerErrorBodyLength)
         {
             normalized = normalized[..(MaxControllerErrorBodyLength - 3)] + "...";

@@ -22,7 +22,13 @@ public class KillSwitchTests
         await Assert.That(script).Contains("meta skuid 0 accept");
         await Assert.That(script).Contains("10.0.0.0/8");
         await Assert.That(script).Contains("192.168.0.0/16");
-        await Assert.That(script).Contains("udp dport { 67, 68 } accept");
+        await Assert.That(script).Contains("ip daddr 255.255.255.255 udp dport { 67, 68 } accept");
+        await Assert.That(script).Contains("ip6 daddr ff02::1:2 udp dport { 546, 547 } accept");
+        await Assert.That(script).DoesNotContain("\n    udp dport { 67, 68 } accept");
+        var v4DnsDrop = script.IndexOf("th dport { 53, 853 } drop", StringComparison.Ordinal);
+        var v4LanAccept = script.IndexOf("ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } accept", StringComparison.Ordinal);
+        await Assert.That(v4DnsDrop).IsGreaterThan(-1);
+        await Assert.That(v4DnsDrop).IsLessThan(v4LanAccept);
         await Assert.That(script).Contains("fc00::/7");
     }
 
@@ -54,7 +60,135 @@ public class KillSwitchTests
         await Assert.That(rules).Contains("pass out quick on lo0 all");
         await Assert.That(rules).Contains("pass out quick user root all");
         await Assert.That(rules).Contains("pass out quick to 192.168.0.0/16 all");
-        await Assert.That(rules).Contains("pass out quick proto udp from any port 68 to any port 67");
+        await Assert.That(rules).Contains("pass out quick proto udp from any port 68 to 255.255.255.255 port 67");
+        await Assert.That(rules).Contains("pass out quick proto udp from any port 546 to ff02::1:2 port 547");
+        await Assert.That(rules).DoesNotContain("to any port 67");
+        var dnsBlockIdx = rules.IndexOf("port { 53, 853 }", StringComparison.Ordinal);
+        var lanPassIdx = rules.IndexOf("pass out quick to 10.0.0.0/8 all", StringComparison.Ordinal);
+        await Assert.That(dnsBlockIdx).IsGreaterThan(-1);
+        await Assert.That(dnsBlockIdx).IsLessThan(lanPassIdx);
+    }
+
+    [Test]
+    public async Task MacOsPfGuardCheckRequiresFullOutputBeyond200Chars()
+    {
+        var rules = KillSwitchRuleBuilder.BuildPfRules(Options());
+
+        await Assert.That(rules.Length).IsGreaterThan(200);
+        await Assert.That(MacOsPfGuard.HasBlockDropOutRule(rules[..200])).IsFalse();
+        await Assert.That(MacOsPfGuard.HasBlockDropOutRule(rules)).IsTrue();
+        await Assert.That(MacOsPfGuard.HasBlockDropOutRule("pass out quick on lo0 all\n")).IsFalse();
+    }
+
+    [Test]
+    public async Task LinuxNftablesGuardWarmSudoCacheNeverSendsPasswordAndCleansTempFile()
+    {
+        const string secret = "s3cr3t-pw-marker";
+        var calls = new List<(string File, string Args, string? Stdin)>();
+        string? capturedScriptPath = null;
+        UnixFileMode? capturedMode = null;
+
+        var guard = new LinuxNftablesGuard(
+            (file, args, stdin, _) =>
+            {
+                calls.Add((file, args, stdin));
+                if (args.Contains("-f \"", StringComparison.Ordinal))
+                {
+                    var start = args.IndexOf("-f \"", StringComparison.Ordinal) + 4;
+                    var end = args.IndexOf('"', start);
+                    capturedScriptPath = args[start..end];
+                    if (!OperatingSystem.IsWindows())
+                    {
+                        capturedMode = File.GetUnixFileMode(capturedScriptPath);
+                    }
+                }
+                return Task.FromResult(EgressGuardResult.Success("ok"));
+            },
+            () => secret,
+            isPrivileged: false);
+
+        var result = await guard.ArmAsync(Options());
+
+        await Assert.That(result.Ok).IsTrue();
+        await Assert.That(result.Message).DoesNotContain(secret);
+        await Assert.That(calls.All(c => c.File == "sudo" && c.Args.StartsWith("-n nft ", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(calls.All(c => c.Stdin is null || !c.Stdin.Contains(secret, StringComparison.Ordinal))).IsTrue();
+        await Assert.That(capturedScriptPath).IsNotNull();
+        await Assert.That(File.Exists(capturedScriptPath!)).IsFalse();
+        if (!OperatingSystem.IsWindows())
+        {
+            await Assert.That(capturedMode).IsEqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    [Test]
+    public async Task LinuxNftablesGuardColdSudoCacheFallsBackToSudoKSAndSeparatesScriptFromStdin()
+    {
+        const string secret = "cold-pw-marker-99";
+        var calls = new List<(string File, string Args, string? Stdin)>();
+        string? capturedScriptPath = null;
+        string? capturedScriptContent = null;
+
+        var guard = new LinuxNftablesGuard(
+            (file, args, stdin, _) =>
+            {
+                calls.Add((file, args, stdin));
+                if (args.StartsWith("-n nft ", StringComparison.Ordinal))
+                {
+                    return Task.FromResult(EgressGuardResult.Failure("sudo: a password is required"));
+                }
+                if (args.Contains("-f \"", StringComparison.Ordinal))
+                {
+                    var start = args.IndexOf("-f \"", StringComparison.Ordinal) + 4;
+                    var end = args.IndexOf('"', start);
+                    capturedScriptPath = args[start..end];
+                    capturedScriptContent = File.ReadAllText(capturedScriptPath);
+                }
+                return Task.FromResult(EgressGuardResult.Success("ok"));
+            },
+            () => secret,
+            isPrivileged: false);
+
+        var result = await guard.ArmAsync(Options());
+
+        await Assert.That(result.Ok).IsTrue();
+        var fallback = calls.First(c => c.Args.StartsWith("-k -S -p \"\" nft -f ", StringComparison.Ordinal));
+        await Assert.That(fallback.Stdin).IsEqualTo(secret + "\n");
+        await Assert.That(capturedScriptContent).Contains("table inet v2flux");
+        await Assert.That(capturedScriptContent!).DoesNotContain(secret);
+        await Assert.That(File.Exists(capturedScriptPath!)).IsFalse();
+    }
+
+    [Test]
+    public async Task LinuxNftablesGuardRedactsPasswordIfEchoedInError()
+    {
+        const string secret = "echoed-pw-42";
+        var guard = new LinuxNftablesGuard(
+            (_, args, _, _) =>
+            {
+                if (args.StartsWith("-n nft list", StringComparison.Ordinal))
+                {
+                    return Task.FromResult(EgressGuardResult.Failure("sudo: a password is required"));
+                }
+                return Task.FromResult(EgressGuardResult.Failure($"nft: syntax error near '{secret}'"));
+            },
+            () => secret,
+            isPrivileged: false);
+
+        var result = await guard.ArmAsync(Options());
+
+        await Assert.That(result.Ok).IsFalse();
+        await Assert.That(result.Message).DoesNotContain(secret);
+        await Assert.That(result.Message).Contains("[REDACTED]");
+    }
+
+    [Test]
+    public async Task FirewallCommandSetsCLocale()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var res = await FirewallCommand.RunAsync("/bin/sh", "-c \"printf '%s' \\\"$LC_ALL\\\"\"");
+        await Assert.That(res.Ok).IsTrue();
+        await Assert.That(res.Message).IsEqualTo("C");
     }
 
     [Test]
@@ -84,8 +218,10 @@ public class KillSwitchTests
         await Assert.That(WfpConstant<uint>("FwpActionPermit")).IsEqualTo(0x1002u);
 
         var permit = WfpConstant<byte>("PermitWeight");
+        var lanDnsBlock = WfpConstant<byte>("LanDnsBlockWeight");
+        var lanPermit = WfpConstant<byte>("LanPermitWeight");
         var block = WfpConstant<byte>("BlockWeight");
-        await Assert.That(block < permit && permit <= 15).IsTrue();
+        await Assert.That(block < lanPermit && lanPermit < lanDnsBlock && lanDnsBlock < permit && permit <= 15).IsTrue();
     }
 
     [Test]

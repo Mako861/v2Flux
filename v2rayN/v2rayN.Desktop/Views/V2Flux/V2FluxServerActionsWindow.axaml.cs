@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using ServiceLib.ViewModels;
 
+using v2rayN.Desktop.Common;
+
 namespace v2rayN.Desktop.Views.V2Flux;
 
 public partial class V2FluxServerActionsWindow : Window
@@ -41,7 +43,7 @@ public partial class V2FluxServerActionsWindow : Window
         txtMeta.Text = string.Join(" · ", metaParts);
         RefreshProfileReadouts();
 
-        btnActivate.Click += async (_, _) =>
+        btnActivate.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             SelectTarget();
             Close();
@@ -49,9 +51,9 @@ public partial class V2FluxServerActionsWindow : Window
             {
                 await _vm.SetDefaultServer(_profile.IndexId);
             }
-        };
+        });
 
-        btnResetData.Click += async (_, _) =>
+        btnResetData.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (_vm is null || _profile is null)
             {
@@ -73,7 +75,7 @@ public partial class V2FluxServerActionsWindow : Window
             {
                 btnResetData.IsEnabled = true;
             }
-        };
+        });
 
         btnRealPing.Click += (_, _) => RunSpeedtestAndClose(ESpeedActionType.Realping);
         btnTcping.Click += (_, _) => RunSpeedtestAndClose(ESpeedActionType.Tcping);
@@ -153,7 +155,7 @@ public partial class V2FluxServerActionsWindow : Window
         Close();
         if (command is not null)
         {
-            Dispatcher.UIThread.Post(() => _ = command.Execute().Subscribe(_ => { }));
+            Dispatcher.UIThread.Post(() => command.ExecuteSafe("ServerActions"));
         }
     }
 }

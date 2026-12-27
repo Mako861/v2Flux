@@ -17,25 +17,47 @@ public sealed class ReloadCoordinator
                 return;
             }
             _running = true;
-            setBusy(true);
         }
 
+        var busySet = false;
         System.Runtime.ExceptionServices.ExceptionDispatchInfo? failure = null;
-        while (true)
+        try
         {
-            try { await reload(startup); }
-            catch (Exception ex) { failure ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex); }
-            startup = false;
+            // Invoke external callbacks outside _gate to avoid lock inversion
+            // and never leave _running stuck true if setBusy(true) throws.
+            setBusy(true);
+            busySet = true;
+
+            while (true)
+            {
+                try { await reload(startup); }
+                catch (Exception ex) { failure ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex); }
+                startup = false;
+                lock (_gate)
+                {
+                    if (_pending)
+                    {
+                        _pending = false;
+                        continue;
+                    }
+                    _running = false;
+                    break;
+                }
+            }
+        }
+        finally
+        {
             lock (_gate)
             {
-                if (_pending)
+                if (_running)
                 {
                     _pending = false;
-                    continue;
+                    _running = false;
                 }
-                _running = false;
+            }
+            if (busySet)
+            {
                 setBusy(false);
-                break;
             }
         }
         failure?.Throw();

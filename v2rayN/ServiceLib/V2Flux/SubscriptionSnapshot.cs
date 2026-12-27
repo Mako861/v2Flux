@@ -28,6 +28,23 @@ internal static class SubscriptionSnapshot
         });
     }
 
+    internal static Task RecordProfileTitleIfUnsetAsync(SubItem expected, string profileTitle)
+    {
+        var title = profileTitle?.Trim();
+        if (string.IsNullOrEmpty(title))
+        {
+            return Task.CompletedTask;
+        }
+        return SQLiteHelper.Instance.RunInTransactionAsync(db =>
+        {
+            var current = db.Find<SubItem>(expected.Id);
+            if (Matches(expected, current) && SubscriptionHeaderParser.ShouldApplyHeaderProfileTitle(current!, title))
+            {
+                db.Execute("UPDATE SubItem SET Remarks = ? WHERE Id = ?", title, expected.Id);
+            }
+        });
+    }
+
     internal static bool Matches(SubItem expected, SubItem? current)
     {
         return current is not null
@@ -35,6 +52,7 @@ internal static class SubscriptionSnapshot
             && current.SubItemType == expected.SubItemType
             && current.Enabled == expected.Enabled
             && current.Remarks == expected.Remarks
+            && current.RemarksUserSet == expected.RemarksUserSet
             && string.Equals(current.Url, expected.Url, StringComparison.Ordinal)
             && string.Equals(current.MoreUrl, expected.MoreUrl, StringComparison.Ordinal)
             && string.Equals(current.UserAgent, expected.UserAgent, StringComparison.Ordinal)

@@ -141,6 +141,71 @@ public class ThemeMigrationTests
             });
     }
 
+    [Test]
+    public async Task ConfigLoadMigratesLegacyDefaultTunMtuTo1500Once()
+    {
+        await WithConfigAsync(
+            """
+            {
+              "TunModeItem": { "Mtu": 9000 }
+            }
+            """,
+            async () =>
+            {
+                await Assert.That(ConfigTextHandler.Init()).IsTrue();
+                await Assert.That(ConfigTextHandler.Config.TunModeItem.Mtu).IsEqualTo(1500);
+                await Assert.That(ConfigTextHandler.Config.V2FluxItem.TunMtuDefaultApplied).IsTrue();
+            });
+    }
+
+    [Test]
+    public async Task ConfigLoadPreservesCustomTunMtuDuringMigration()
+    {
+        await WithConfigAsync(
+            """
+            {
+              "TunModeItem": { "Mtu": 1420 }
+            }
+            """,
+            async () =>
+            {
+                await Assert.That(ConfigTextHandler.Init()).IsTrue();
+                await Assert.That(ConfigTextHandler.Config.TunModeItem.Mtu).IsEqualTo(1420);
+                await Assert.That(ConfigTextHandler.Config.V2FluxItem.TunMtuDefaultApplied).IsTrue();
+            });
+    }
+
+    [Test]
+    public async Task ConfigLoadPreservesExplicit9000TunMtuAfterMigration()
+    {
+        await WithConfigAsync(
+            """
+            {
+              "V2FluxItem": { "TunMtuDefaultApplied": true },
+              "TunModeItem": { "Mtu": 9000 }
+            }
+            """,
+            async () =>
+            {
+                await Assert.That(ConfigTextHandler.Init()).IsTrue();
+                await Assert.That(ConfigTextHandler.Config.TunModeItem.Mtu).IsEqualTo(9000);
+                await Assert.That(ConfigTextHandler.Config.V2FluxItem.TunMtuDefaultApplied).IsTrue();
+            });
+    }
+
+    [Test]
+    public async Task ConfigLoadInitializesFreshTunMtuTo1500()
+    {
+        await WithConfigAsync(
+            "{}",
+            async () =>
+            {
+                await Assert.That(ConfigTextHandler.Init()).IsTrue();
+                await Assert.That(ConfigTextHandler.Config.TunModeItem.Mtu).IsEqualTo(1500);
+                await Assert.That(ConfigTextHandler.Config.V2FluxItem.TunMtuDefaultApplied).IsTrue();
+            });
+    }
+
     private static async Task WithConfigAsync(string json, Func<Task> test)
     {
         var configPath = Utils.GetConfigPath(Global.ConfigFileName);

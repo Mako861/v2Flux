@@ -45,11 +45,12 @@ public sealed class MacOsPfGuard : IEgressGuard
         // A loaded anchor that the main ruleset never evaluates is inert.
         // Verify both that our rules are present and that the stock main
         // ruleset reaches the anchor; otherwise report failure, not "armed".
-        var loaded = await RunPfAsync($"-a {Anchor} -s rules");
-        if (!loaded.Ok || !loaded.Message.Contains("block drop out", StringComparison.Ordinal))
+        var loaded = await RunPfAsync($"-a {Anchor} -s rules", int.MaxValue);
+        if (!loaded.Ok || !HasBlockDropOutRule(loaded.Message))
         {
             await RunPfAsync($"-a {Anchor} -F rules");
-            return EgressGuardResult.Failure("pf anchor rules were not applied: " + loaded.Message);
+            var summary = loaded.Message.Length > 200 ? loaded.Message[..200] : loaded.Message;
+            return EgressGuardResult.Failure("pf anchor rules were not applied: " + summary);
         }
         var mainRules = await RunPfAsync("-s rules", int.MaxValue);
         if (!mainRules.Ok || !KillSwitchRuleBuilder.IsPfAnchorReachable(Anchor, mainRules.Message))
@@ -78,6 +79,9 @@ public sealed class MacOsPfGuard : IEgressGuard
     }
 
     public Task<EgressGuardResult> RecoverStaleAsync() => DisarmAsync();
+
+    internal static bool HasBlockDropOutRule(string output)
+        => output.Contains("block drop out", StringComparison.Ordinal);
 
     private static async Task<EgressGuardResult> RunPfAsync(string arguments, int maxOutputChars = 200)
     {

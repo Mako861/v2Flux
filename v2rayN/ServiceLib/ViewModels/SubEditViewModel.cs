@@ -33,10 +33,13 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
 
     private readonly string _initialSubscriptionMode;
     private readonly int _initialAutoUpdateInterval;
+    private readonly string _initialRemarks;
     private readonly bool _isNewSub;
+    private bool _remarksResetRequested;
 
     public ReactiveCommand<RxVoid, RxVoid> SelectPrevProfileCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> SelectNextProfileCmd { get; }
+    public ReactiveCommand<RxVoid, RxVoid> ResetRemarksCmd { get; }
     public ReactiveCommand<RxVoid, RxVoid> SaveCmd { get; }
 
     public SubEditViewModel(SubItem subItem)
@@ -59,6 +62,16 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
                 NextProfile = profileItem.Remarks;
             }
         });
+        ResetRemarksCmd = ReactiveCommand.Create(() =>
+        {
+            _remarksResetRequested = true;
+            SelectedSource.RemarksUserSet = false;
+            var cachedTitle = TryGetCachedProfileTitle();
+            SelectedSource.Remarks = cachedTitle ?? string.Empty;
+            NoticeManager.Instance.Enqueue(cachedTitle is not null
+                ? $"Имя сброшено на заголовок подписки: {cachedTitle}"
+                : "Имя сброшено – подхватится из profile-title при следующем обновлении.");
+        });
         SaveCmd = ReactiveCommand.CreateFromTask(async () =>
         {
             await SaveSubAsync();
@@ -67,6 +80,7 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
         SelectedSource = subItem.Id.IsNullOrEmpty() ? subItem : JsonUtils.DeepCopy(subItem);
         _isNewSub = subItem.Id.IsNullOrEmpty();
         _initialAutoUpdateInterval = SelectedSource.AutoUpdateInterval;
+        _initialRemarks = SelectedSource.Remarks?.Trim() ?? string.Empty;
         SubItemType = subItem.Id.IsNullOrEmpty() ? ESubItemType.Subscription : subItem.SubItemType;
         CustomCoreType = SelectedSource.CustomCoreType?.ToString() ?? string.Empty;
         SubscriptionMode = DetectSubscriptionMode(SelectedSource);
@@ -81,10 +95,24 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
             .Subscribe(mode => IsCustomSubscription = mode == "Свой");
     }
 
+    private string? TryGetCachedProfileTitle()
+    {
+        if (string.IsNullOrEmpty(SelectedSource.Id))
+        {
+            return null;
+        }
+        if (_config.V2FluxItem?.SubMetadata?.TryGetValue(SelectedSource.Id, out var meta) == true
+            && !string.IsNullOrWhiteSpace(meta.ProfileTitle))
+        {
+            return meta.ProfileTitle.Trim();
+        }
+        return null;
+    }
+
     private async Task SaveSubAsync()
     {
-        var remarks = SelectedSource.Remarks;
-        if (remarks.IsNullOrEmpty())
+        var remarks = SelectedSource.Remarks?.Trim() ?? string.Empty;
+        if (SubItemType == ESubItemType.Group && remarks.IsNullOrEmpty())
         {
             NoticeManager.Instance.Enqueue(ResUI.PleaseFillRemarks);
             return;
@@ -125,6 +153,33 @@ public partial class SubEditViewModel : MyReactiveObject, ICloseable
         }
 
         SelectedSource.SubItemType = SubItemType;
+        if (SubItemType == ESubItemType.Subscription)
+        {
+            var cachedTitle = TryGetCachedProfileTitle();
+            if (remarks.Length == 0)
+            {
+                SelectedSource.RemarksUserSet = false;
+                SelectedSource.Remarks = cachedTitle
+                    ?? Utils.TryUri(SelectedSource.Url)?.IdnHost
+                    ?? "import_sub";
+            }
+            else
+            {
+                SelectedSource.Remarks = remarks;
+                if (_remarksResetRequested && string.Equals(remarks, cachedTitle, StringComparison.Ordinal))
+                {
+                    SelectedSource.RemarksUserSet = false;
+                }
+                else if (_isNewSub || !string.Equals(remarks, _initialRemarks, StringComparison.Ordinal))
+                {
+                    SelectedSource.RemarksUserSet = true;
+                }
+            }
+        }
+        else
+        {
+            SelectedSource.Remarks = remarks;
+        }
         SelectedSource.CustomCoreType = Enum.TryParse<ECoreType>(CustomCoreType, out var coreType) ? coreType : null;
         SelectedSource.PrevProfile = PrevProfile;
         SelectedSource.NextProfile = NextProfile;

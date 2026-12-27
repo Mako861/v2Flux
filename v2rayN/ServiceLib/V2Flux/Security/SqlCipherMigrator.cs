@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace ServiceLib.V2Flux.Security;
 
 /// <summary>
@@ -6,6 +8,10 @@ namespace ServiceLib.V2Flux.Security;
 public static class SqlCipherMigrator
 {
     private static ReadOnlySpan<byte> SqlitePlaintextHeader => "SQLite format 3\0"u8;
+    private static readonly Regex HexKeyRegex = new(
+        @"^x'[0-9A-Fa-f]{64}'$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant,
+        TimeSpan.FromMilliseconds(100));
 
     public static bool IsPlaintextSqliteFile(string dbPath)
     {
@@ -36,6 +42,10 @@ public static class SqlCipherMigrator
     /// </summary>
     public static bool EnsureEncrypted(string dbPath, string sqlCipherKey)
     {
+        if (string.IsNullOrWhiteSpace(sqlCipherKey) || !HexKeyRegex.IsMatch(sqlCipherKey))
+        {
+            throw new ArgumentException("SQLCipher key must be a 64-character hex literal x'...'.", nameof(sqlCipherKey));
+        }
         if (!IsPlaintextSqliteFile(dbPath))
         {
             return false;
@@ -48,11 +58,11 @@ public static class SqlCipherMigrator
             {
                 File.Delete(tmpPath);
             }
+            // Pre-create temp DB with owner-only permissions before SQLCipher writes to it.
+            FileAclHelper.CreateEmptyOwnerOnlyFile(tmpPath);
 
             var escapedTmp = tmpPath.Replace("'", "''", StringComparison.Ordinal);
-            var keySqlLiteral = sqlCipherKey.StartsWith("x'", StringComparison.OrdinalIgnoreCase) && sqlCipherKey.EndsWith('\'')
-                ? $"\"{sqlCipherKey}\""
-                : $"'{sqlCipherKey.Replace("'", "''", StringComparison.Ordinal)}'";
+            var keySqlLiteral = $"\"{sqlCipherKey}\"";
 
             // Export legacy plaintext DB to encrypted copy via SQLCipher.
             using (var legacyConn = new SQLiteConnection(new SQLiteConnectionString(dbPath, storeDateTimeAsTicks: false)))

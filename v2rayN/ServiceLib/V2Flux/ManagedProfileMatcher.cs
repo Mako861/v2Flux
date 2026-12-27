@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using ServiceLib.V2Flux.Security;
+
 namespace ServiceLib.V2Flux;
 
 internal static class ManagedProfileMatcher
@@ -44,10 +47,10 @@ internal static class ManagedProfileMatcher
                 || old.Address != $"{id:D}.json") continue;
             try
             {
-                var text = await File.ReadAllTextAsync(Utils.GetConfigPath(old.Address));
+                var text = V2FluxSecretFiles.ReadAllText(Utils.GetConfigPath(old.Address));
                 if (JsonNode.Parse(text) is JsonObject json) oldData.Add(old, WithoutName(json));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or CryptographicException)
             {
                 // A missing or unreadable old file cannot identify a renamed profile.
             }

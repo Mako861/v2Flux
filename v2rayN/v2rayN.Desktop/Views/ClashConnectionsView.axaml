@@ -13,6 +13,13 @@
     x:DataType="vms:ClashConnectionsViewModel"
     Design.DataContext="{x:Static dd:DesignData.ClashConnections}"
     mc:Ignorable="d">
+    <UserControl.Styles>
+        <Style Selector="DataGrid#lstConnections ScrollBar:horizontal">
+            <Setter Property="MinHeight" Value="14" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Setter Property="Background" Value="{DynamicResource V2FluxPanel2Brush}" />
+        </Style>
+    </UserControl.Styles>
 
     <DockPanel Margin="2">
         <WrapPanel
@@ -101,7 +108,8 @@
             GridLinesVisibility="All"
             HeadersVisibility="Column"
             IsReadOnly="True"
-            ItemsSource="{Binding ConnectionItems}">
+            ItemsSource="{Binding ConnectionItems}"
+            ScrollViewer.AllowAutoHide="False">
             <DataGrid.ContextMenu>
                 <ContextMenu>
                     <MenuItem x:Name="menuCopyRule" Header="{DynamicResource V2F_CopyRule}" />
@@ -227,8 +235,8 @@
         <!--  Floating overlay details card over the table  -->
         <Border
             x:Name="panelConnectionDetails"
-            Width="340"
-            MaxHeight="440"
+            Width="360"
+            MaxHeight="520"
             Margin="0,14,14,14"
             Padding="14,12"
             HorizontalAlignment="Right"
@@ -267,6 +275,63 @@
                     Margin="0,10,0,0"
                     DockPanel.Dock="Bottom"
                     Spacing="6">
+                    <Border Height="1" Margin="0,0,0,2" Background="{DynamicResource V2FluxBorderBrush}" />
+                    <TextBlock
+                        FontSize="11.5"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                        Text="{DynamicResource V2F_QuickRuleSection}" />
+                    <Grid ColumnDefinitions="*,90" ColumnSpacing="6">
+                        <ComboBox
+                            x:Name="cmbConnRulePlacement"
+                            Grid.Column="0"
+                            Height="30"
+                            HorizontalAlignment="Stretch"
+                            VerticalContentAlignment="Center"
+                            FontSize="11.5" />
+                        <ComboBox
+                            x:Name="cmbConnRulePolicy"
+                            Grid.Column="1"
+                            Height="30"
+                            HorizontalAlignment="Stretch"
+                            VerticalContentAlignment="Center"
+                            FontSize="11.5" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                        <Button
+                            x:Name="btnConnAddExactExe"
+                            Grid.Column="0"
+                            Padding="8,5"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Classes="v2f-btn-accent"
+                            Content="{DynamicResource V2F_AddExactExe}"
+                            FontSize="11.5" />
+                        <Button
+                            x:Name="btnConnAddProcessFolder"
+                            Grid.Column="1"
+                            Padding="8,5"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Classes="v2f-btn-ghost"
+                            Content="{DynamicResource V2F_AddThisFolder}"
+                            FontSize="11.5" />
+                    </Grid>
+                    <Border
+                        x:Name="brdConnRuleStatus"
+                        Padding="8,5"
+                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="7"
+                        IsVisible="False">
+                        <TextBlock
+                            x:Name="txtConnRuleStatus"
+                            FontSize="11.5"
+                            Foreground="{DynamicResource V2FluxAccentBrush}"
+                            TextWrapping="Wrap" />
+                    </Border>
+                    <Border Height="1" Margin="0,2,0,2" Background="{DynamicResource V2FluxBorderBrush}" />
                     <Button
                         x:Name="btnCopySelectedRule"
                         Padding="12,6"

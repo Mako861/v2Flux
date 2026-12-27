@@ -1,9 +1,11 @@
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using ServiceLib.Common;
+using ServiceLib.Handler.Data;
 using ServiceLib.Manager;
 using ServiceLib.V2Flux;
 using ServiceLib.V2Flux.Application;
 using v2rayN.Desktop.Views;
+using v2rayN.Desktop.Views.V2Flux;
 
 namespace v2rayN.Desktop.Common;
 
@@ -16,6 +18,28 @@ public static class V2FluxConfigDialogs
     public static Task ShowLoadedMihomoAsync(Window owner) => ShowLoadedAsync(owner, mihomo: true);
 
     public static Task ShowLoadedXrayAsync(Window owner) => ShowLoadedAsync(owner, mihomo: false);
+
+    public static async Task ShowActiveProfileRulesAsync(Window owner)
+    {
+        try
+        {
+            var activeProfile = await ConfigTextHandler.GetDefaultServer();
+            var snapshot = V2FluxHost.ConfigView.GetActiveProfileRules(activeProfile);
+            if (snapshot is null)
+            {
+                NoticeManager.Instance.SendMessageAndEnqueue(Loc.Get("V2F_ActiveProfileRulesEmpty"));
+                return;
+            }
+            var window = new V2FluxProfileRulesWindow(snapshot);
+            await window.ShowDialog(owner);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("V2FluxConfigDialogs.ShowActiveProfileRules", ex);
+            var detail = ex.Message.Length > 160 ? ex.Message[..160] : ex.Message;
+            NoticeManager.Instance.SendMessageAndEnqueue(Loc.Format("V2F_ConfigOpenFailed", ex.GetType().Name, detail));
+        }
+    }
 
     public static async Task ShowPreviewAsync(
         Window owner,
@@ -60,7 +84,7 @@ public static class V2FluxConfigDialogs
                         : Loc.Get("V2F_XrayStopped")));
                 return;
             }
-            var status = config.HotReloaded ? "hot-reload" : Loc.Get("V2F_LoadedAtStart");
+            var status = config.HotReloaded ? Loc.Get("V2F_HotReloadLabel") : Loc.Get("V2F_LoadedAtStart");
             var mode = string.IsNullOrWhiteSpace(config.Mode)
                 ? string.Empty
                 : Loc.Format("V2F_ConfigMode", config.Mode);

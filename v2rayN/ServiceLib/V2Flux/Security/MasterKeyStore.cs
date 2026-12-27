@@ -22,13 +22,11 @@ internal static class ExternalMachineSalt
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir))
         {
-            Directory.CreateDirectory(dir);
-            FileAclHelper.RestrictDirectoryToCurrentUser(dir);
+            FileAclHelper.EnsureOwnerOnlyDirectory(dir);
         }
         var fresh = RandomNumberGenerator.GetBytes(32);
         var tmp = path + ".tmp";
-        File.WriteAllBytes(tmp, fresh);
-        FileAclHelper.RestrictFileToCurrentUser(tmp);
+        FileAclHelper.WriteAllBytesOwnerOnly(tmp, fresh);
         File.Move(tmp, path, overwrite: true);
         FileAclHelper.RestrictFileToCurrentUser(path);
         return fresh;

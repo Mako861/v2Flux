@@ -70,7 +70,7 @@
                                 FontSize="11"
                                 FontWeight="Medium"
                                 Foreground="{DynamicResource V2FluxMutedBrush}"
-                                Text="v0.1.9" />
+                                Text="v0.1.10" />
                         </Border>
                     </StackPanel>
 
@@ -144,6 +144,7 @@
                                     <MenuItem x:Name="miV2FluxDiagLog" Header="{DynamicResource V2F_S387}" />
                                     <MenuItem x:Name="miV2FluxShowMihomo" Header="{DynamicResource V2F_S394}" />
                                     <MenuItem x:Name="miV2FluxShowXray" Header="{DynamicResource V2F_S395}" />
+                                    <MenuItem x:Name="miV2FluxShowSubRules" Header="{DynamicResource V2F_ActiveProfileRules}" />
                                     <MenuItem x:Name="miV2FluxConfigEditor" Header="{DynamicResource V2F_S396}" />
                                     <Separator />
                                     <MenuItem x:Name="miV2FluxOpenFolder" Header="{DynamicResource V2F_S397}" />

@@ -6,6 +6,7 @@
     xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
     d:DesignHeight="680"
     d:DesignWidth="1120"
     x:CompileBindings="False"
@@ -268,11 +269,15 @@
                         <Border Width="1" Height="22" Margin="4,0" Background="{DynamicResource V2FluxBorderBrush}" />
                         <Button
                             x:Name="btnAddFromFile"
-                            Classes="v2f-btn-ghost"
+                            Classes="v2f-btn-accent"
                             Padding="12,6"
                             Content="{DynamicResource V2F_RulesFromFileMenu}">
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                    <MenuItem
+                                        x:Name="btnPickRunningProcess"
+                                        Header="{DynamicResource V2F_PickRunningProcess}" />
+                                    <Separator />
                                     <MenuItem
                                         x:Name="btnPickApp"
                                         Header="{DynamicResource V2F_S125}" />
@@ -298,6 +303,16 @@
                             Height="34"
                             VerticalContentAlignment="Center"
                             PlaceholderText="{DynamicResource V2F_S132}" />
+                        <Button
+                            x:Name="btnAutofitRules"
+                            Classes="v2f-icon-sq"
+                            Width="34"
+                            Height="34"
+                            ToolTip.Tip="{x:Static resx:ResUI.menuProfileAutofitColumnWidth}">
+                            <Button.Content>
+                                <PathIcon Width="16" Height="16" Data="{StaticResource SemiIconExpand}" />
+                            </Button.Content>
+                        </Button>
                         <Button
                             x:Name="btnMoreRules"
                             Classes="v2f-icon-sq"

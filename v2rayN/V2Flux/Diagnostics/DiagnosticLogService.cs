@@ -187,10 +187,17 @@ public static partial class DiagnosticSanitizer
         return host.Contains('.') && host.Any(char.IsLetter) && Uri.CheckHostName(host) == UriHostNameType.Dns;
     }
 
+    // Keep an exact allowlist: arbitrary tokens ending in "Exception" may be credentials.
+    private static bool IsKnownDiagnosticName(string token) => token is
+        nameof(InvalidOperationException) or nameof(ArgumentNullException) or nameof(ArgumentOutOfRangeException)
+        or nameof(OperationCanceledException) or nameof(ObjectDisposedException) or nameof(UnauthorizedAccessException)
+        or nameof(TaskCanceledException) or nameof(DirectoryNotFoundException) or nameof(NotSupportedException)
+        or nameof(NullReferenceException) or "NetworkInterfaceWatcher";
+
     private static bool IsEncodedKey(string token)
     {
         var value = token.TrimEnd('=');
-        return value.Length >= 20 && value.Any(char.IsAsciiLetter)
+        return !IsKnownDiagnosticName(token) && value.Length >= 20 && value.Any(char.IsAsciiLetter)
             && value.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '+' or '/' or '-' or '_');
     }
 
@@ -220,7 +227,12 @@ public static partial class DiagnosticSanitizer
             return "<ip>" + match.Value[token.Length..];
         });
         value = Replace(HostPortRegex(), value, "<endpoint>", count => counters.Domains += count);
-        value = Replace(KeyRegex(), value, "<key>", count => counters.Keys += count);
+        value = KeyRegex().Replace(value, match =>
+        {
+            if (IsKnownDiagnosticName(match.Value)) return match.Value;
+            counters.Keys++;
+            return "<key>";
+        });
         return Replace(DomainRegex(), value, "<domain>", count => counters.Domains += count);
     }
 
@@ -254,13 +266,11 @@ public static partial class DiagnosticSanitizer
 
     private static string Replace(Regex regex, string value, string replacement, Action<int> addCount)
     {
-        var count = regex.Matches(value).Count;
-        if (count > 0)
+        return regex.Replace(value, match =>
         {
-            addCount(count);
-            value = regex.Replace(value, replacement);
-        }
-        return value;
+            addCount(1);
+            return match.Result(replacement);
+        });
     }
 
     private sealed class Counters

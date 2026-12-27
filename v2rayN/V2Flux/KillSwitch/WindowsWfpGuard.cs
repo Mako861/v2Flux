@@ -37,8 +37,11 @@ public sealed class WindowsWfpGuard : IEgressGuard
     private const uint FwpActionPermit = FwpActionFlagTerminating | 0x2;
 
     // FWP_UINT8 weights select non-overlapping ranges (0–15). Within our
-    // sublayer WFP evaluates a matching permit before the catch-all block.
+    // sublayer WFP evaluates loopback/app/DHCP permits before LAN DNS/DoT blocks,
+    // which in turn outrank general LAN permits and the catch-all block.
     private const byte PermitWeight = 0x0F;
+    private const byte LanDnsBlockWeight = 0x0D;
+    private const byte LanPermitWeight = 0x0B;
     private const byte BlockWeight = 0x01;
     private const uint FwpUint8 = 1;
     private const uint FwpUint16 = 2;
@@ -230,14 +233,35 @@ public sealed class WindowsWfpGuard : IEgressGuard
         AddAddressPermit(LayerConnectV6, "::1", 128, subLayerKey);
         if (options.AllowLan)
         {
-            AddAddressPermit(LayerConnectV4, "10.0.0.0", 8, subLayerKey);
-            AddAddressPermit(LayerConnectV4, "172.16.0.0", 12, subLayerKey);
-            AddAddressPermit(LayerConnectV4, "192.168.0.0", 16, subLayerKey);
-            AddAddressPermit(LayerConnectV4, "169.254.0.0", 16, subLayerKey);
-            AddAddressPermit(LayerConnectV4, "224.0.0.0", 4, subLayerKey);
-            AddAddressPermit(LayerConnectV6, "fc00::", 7, subLayerKey);
-            AddAddressPermit(LayerConnectV6, "fe80::", 10, subLayerKey);
-            AddAddressPermit(LayerConnectV6, "ff02::", 16, subLayerKey);
+            // Block DNS/DoT to LAN routers before allowing general LAN traffic.
+            foreach (var (layer, address, prefix) in new[]
+            {
+                (LayerConnectV4, "10.0.0.0", (byte)8),
+                (LayerConnectV4, "172.16.0.0", (byte)12),
+                (LayerConnectV4, "192.168.0.0", (byte)16),
+                (LayerConnectV4, "169.254.0.0", (byte)16),
+                (LayerConnectV6, "fc00::", (byte)7),
+                (LayerConnectV6, "fe80::", (byte)10),
+            })
+            {
+                foreach (var protocol in new[] { ProtocolType.Udp, ProtocolType.Tcp })
+                {
+                    foreach (var port in new ushort[] { 53, 853 })
+                    {
+                        AddAddressFilter(layer, address, prefix, subLayerKey, FwpActionBlock, LanDnsBlockWeight,
+                            BuildProtocolPortConditions(protocol, port));
+                    }
+                }
+            }
+
+            AddAddressFilter(LayerConnectV4, "10.0.0.0", 8, subLayerKey, FwpActionPermit, LanPermitWeight);
+            AddAddressFilter(LayerConnectV4, "172.16.0.0", 12, subLayerKey, FwpActionPermit, LanPermitWeight);
+            AddAddressFilter(LayerConnectV4, "192.168.0.0", 16, subLayerKey, FwpActionPermit, LanPermitWeight);
+            AddAddressFilter(LayerConnectV4, "169.254.0.0", 16, subLayerKey, FwpActionPermit, LanPermitWeight);
+            AddAddressFilter(LayerConnectV4, "224.0.0.0", 4, subLayerKey, FwpActionPermit, LanPermitWeight);
+            AddAddressFilter(LayerConnectV6, "fc00::", 7, subLayerKey, FwpActionPermit, LanPermitWeight);
+            AddAddressFilter(LayerConnectV6, "fe80::", 10, subLayerKey, FwpActionPermit, LanPermitWeight);
+            AddAddressFilter(LayerConnectV6, "ff02::", 16, subLayerKey, FwpActionPermit, LanPermitWeight);
         }
 
         foreach (var (layer, address, prefix, conditions) in BuildDhcpPermits(options))
@@ -264,13 +288,16 @@ public sealed class WindowsWfpGuard : IEgressGuard
         ];
     }
 
-    private static FwpmFilterCondition0[] BuildDhcpConditions(ushort port) =>
+    private static FwpmFilterCondition0[] BuildDhcpConditions(ushort port)
+        => BuildProtocolPortConditions(ProtocolType.Udp, port);
+
+    private static FwpmFilterCondition0[] BuildProtocolPortConditions(ProtocolType protocol, ushort port) =>
     [
         new()
         {
             fieldKey = CondIpProtocol,
             matchType = FwpMatchEqual,
-            conditionValue = new FwpConditionValue0 { type = FwpUint8, value = (IntPtr)(byte)ProtocolType.Udp },
+            conditionValue = new FwpConditionValue0 { type = FwpUint8, value = (IntPtr)(byte)protocol },
         },
         new()
         {
@@ -281,6 +308,9 @@ public sealed class WindowsWfpGuard : IEgressGuard
     ];
 
     private void AddAddressPermit(Guid layer, string address, byte prefix, Guid subLayerKey, params FwpmFilterCondition0[] conditions)
+        => AddAddressFilter(layer, address, prefix, subLayerKey, FwpActionPermit, PermitWeight, conditions);
+
+    private void AddAddressFilter(Guid layer, string address, byte prefix, Guid subLayerKey, uint action, byte weight, params FwpmFilterCondition0[] conditions)
     {
         var bytes = IPAddress.Parse(address).GetAddressBytes();
         var isV4 = layer == LayerConnectV4;
@@ -306,7 +336,7 @@ public sealed class WindowsWfpGuard : IEgressGuard
                 matchType = FwpMatchEqual,
                 conditionValue = new FwpConditionValue0 { type = isV4 ? FwpV4AddrMask : FwpV6AddrMask, value = mem },
             };
-            AddPermit(layer, subLayerKey, [addressCondition, .. conditions]);
+            AddFilter(layer, subLayerKey, action, weight, [addressCondition, .. conditions]);
         }
         finally
         {

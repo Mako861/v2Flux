@@ -2,6 +2,7 @@ using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Threading;
 using ServiceLib.V2Flux;
 using V2Flux.Core;
+using V2Flux.Integration;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views.V2Flux;
@@ -21,32 +22,77 @@ public partial class V2FluxRulesView
             return;
         }
 
+        AddRule(rule);
+    }
+
+    private async Task OpenPickProcessDialogAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+        var dialog = new V2FluxPickProcessWindow(AddAndSaveProcessRuleAsync);
+        await dialog.ShowDialog(owner);
+    }
+
+    private async Task<(bool Added, string Message)> AddAndSaveProcessRuleAsync(UserRule rule)
+    {
         if (_rawMode)
         {
             LoadFromText(GetRawText());
             SetRawMode(false);
         }
 
-        var entry = new UserRuleEntry
+        if (!V2FluxProcessRuleActions.TryInsertRule(_entries, rule, out var line, out var duplicateMessage, out var insertedEntry)
+            || insertedEntry is null)
         {
-            Kind = UserRuleEntryKind.Rule,
-            Rule = rule,
-            Error = UserRulesDocument.Validate(rule),
-        };
-        _entries.Insert(0, entry);
+            return (false, duplicateMessage!);
+        }
+
         _search = string.Empty;
         txtSearch.Text = string.Empty;
         RebuildRows();
-        if (_rows.Count > 0)
+
+        var newRow = _rows.FirstOrDefault(x => ReferenceEquals(x.Entry, insertedEntry));
+        if (newRow is not null)
         {
-            gridRules.SelectedItem = _rows[0];
-            gridRules.ScrollIntoView(_rows[0], null);
+            gridRules.SelectedItem = newRow;
+            gridRules.ScrollIntoView(newRow, null);
+            Dispatcher.UIThread.Post(() =>
+            {
+                gridRules.SelectedItem = newRow;
+                gridRules.ScrollIntoView(newRow, null);
+            }, DispatcherPriority.Loaded);
         }
-        ShowUndo(Loc.Format("V2F_Added", PickedPathRuleBuilder.ToLine(rule)), () =>
+
+        var serialized = SerializeDocument();
+        var globalRules = _globalRules;
+        _saving = true;
+        btnSave.IsEnabled = false;
+        try
         {
-            _entries.Remove(entry);
-            RebuildRows();
-        });
+            var result = await SaveDraftAsync(serialized, globalRules);
+            if (result.Outcome is RuleSaveOutcome.Applied or RuleSaveOutcome.Unconfirmed or RuleSaveOutcome.RestartRequired or RuleSaveOutcome.Inactive or RuleSaveOutcome.ApplyFailed)
+            {
+
+                SetRawText(serialized);
+                ClearUndo();
+                UpdateLoadedButtons();
+            }
+            else if (result.Outcome is RuleSaveOutcome.WriteFailed or RuleSaveOutcome.Conflict)
+            {
+                _entries.Remove(insertedEntry);
+                RebuildRows();
+            }
+            if (result.Outcome == RuleSaveOutcome.Conflict)
+                return (false, Loc.Get("V2F_RulesConflict"));
+            return V2FluxProcessRuleActions.FormatSaveOutcome(result, line, globalRules);
+        }
+        finally
+        {
+            _saving = false;
+            btnSave.IsEnabled = true;
+        }
     }
 
     private async Task OpenAddRuleDialogAsync()
@@ -188,23 +234,26 @@ public partial class V2FluxRulesView
 
     private void ShowUndo(string message, Action undo)
     {
-        _undoLastAction = undo;
-        txtUndoMessage.Text = message;
-        barUndo.IsVisible = true;
+        Draft.Undo.Push((message, undo));
+        RefreshUndo();
+    }
+
+    private void RefreshUndo()
+    {
+        barUndo.IsVisible = !_rawMode && Draft.Undo.Count > 0;
+        txtUndoMessage.Text = Draft.Undo.TryPeek(out var entry) ? entry.Message : string.Empty;
     }
 
     private void RunUndo()
     {
-        var action = _undoLastAction;
-        ClearUndo();
-        action?.Invoke();
+        if (Draft.Undo.TryPop(out var entry)) entry.Action();
+        RefreshUndo();
     }
 
     private void ClearUndo()
     {
-        _undoLastAction = null;
-        barUndo.IsVisible = false;
-        txtUndoMessage.Text = string.Empty;
+        Draft.Undo.Clear();
+        RefreshUndo();
     }
 
     private void RebuildRows()

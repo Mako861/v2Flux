@@ -15,11 +15,25 @@ public class StatisticsManager
     private static readonly string _tag = "StatisticsHandler";
     public List<ServerStatItem> ServerStat => _lstServerStat;
 
+    public static bool ShouldPollCoreStats(Config config)
+    {
+        if (config.GuiItem.EnableStatistics)
+        {
+            return true;
+        }
+        if (!config.GuiItem.DisplayRealTimeSpeed)
+        {
+            return false;
+        }
+        return config.V2FluxItem?.HideHomeTraffic != true
+            && config.V2FluxItem?.MinimalHomeMode != true;
+    }
+
     public async Task Init(Config config, Func<ServerSpeedItem, Task> updateFunc)
     {
         _config = config;
         _updateFunc = updateFunc;
-        if (config.GuiItem.EnableStatistics || _config.GuiItem.DisplayRealTimeSpeed)
+        if (ShouldPollCoreStats(config))
         {
             await InitData();
 
@@ -29,9 +43,9 @@ public class StatisticsManager
     }
 
     /// <summary>
-    /// Applies EnableStatistics / DisplayRealTimeSpeed changes without an
-    /// application restart: stops the old collectors and starts new ones when
-    /// either option is enabled.
+    /// Applies EnableStatistics / DisplayRealTimeSpeed / traffic card visibility
+    /// changes without an application restart: stops the old collectors and starts
+    /// new ones only when stats collection or visible real-time speed requires them.
     /// </summary>
     public async Task Reconfigure(Config config)
     {
@@ -43,7 +57,7 @@ public class StatisticsManager
         {
             return;
         }
-        if (config.GuiItem.EnableStatistics || config.GuiItem.DisplayRealTimeSpeed)
+        if (ShouldPollCoreStats(config))
         {
             await InitData();
             _statisticsXray = new StatisticsXrayService(config, UpdateServerStatHandler);

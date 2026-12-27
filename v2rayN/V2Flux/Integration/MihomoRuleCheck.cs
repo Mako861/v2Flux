@@ -1,124 +1,105 @@
+using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text.Json;
 using V2Flux.Core;
 
 namespace V2Flux.Integration;
 
-// A successful PUT confirms acceptance. Read back the live table before
-// reporting that the editor's rules were installed at their intended position.
+// A successful PUT confirms acceptance. Read back the full live table before
+// reporting that the generated rules (including system rules, subscription
+// rules, user rules, and final MATCH) are installed in exact order.
 internal sealed record MihomoRuleCheck(int Count, int Start, IReadOnlyList<UserRule> Rules)
 {
-    private IReadOnlyList<UserRule> Subscription { get; init; } = [];
-    private IReadOnlyList<UserRule> ExpectedOrder { get; init; } = [];
+    internal IReadOnlyList<MihomoExpectedRule> ExpectedRules { get; init; } = [];
 
-    internal static MihomoRuleCheck Create(MihomoGenerationInput input, int count)
+    internal static MihomoRuleCheck Create(MihomoGenerationInput input, IReadOnlyList<MihomoExpectedRule> expectedRules)
     {
         var global = input.Mode == MihomoMode.Global;
         var rules = global ? input.GlobalUserRules : input.UserRules;
-        var lines = input.ConvertedRules.Lines;
         var active = rules?.Where(rule => rule.Enabled).ToArray() ?? [];
-
-        if (global)
-        {
-            // Global mode keeps user rules contiguous right before MATCH.
-            return new(count, count - 1 - active.Length, active)
-            {
-                Subscription = [],
-                ExpectedOrder = active
-            };
-        }
-
-        var upRules = active.Where(rule => rule.Placement == UserRulePlacement.Top).ToArray();
-        var downRules = active.Where(rule => rule.Placement == UserRulePlacement.Bottom).ToArray();
-        var hasUpMarker = lines.Contains(XrayRuleConverter.UserUpRulesInsertion);
-        var hasDownMarker = lines.Contains(XrayRuleConverter.UserDownRulesInsertion);
-        var hasLegacyMarker = lines.Contains(XrayRuleConverter.UserRulesInsertion);
-
-        var expected = new List<UserRule>();
         var firstUserStart = -1;
-        void AppendExpectedUser(IReadOnlyList<UserRule> block)
+        for (var i = 0; i < expectedRules.Count; i++)
         {
-            if (block.Count > 0 && firstUserStart < 0)
+            if (expectedRules[i].IsUserRule)
             {
-                firstUserStart = expected.Count;
-            }
-            expected.AddRange(block);
-        }
-
-        if (!hasUpMarker && !hasLegacyMarker)
-        {
-            AppendExpectedUser(upRules);
-        }
-        foreach (var line in lines)
-        {
-            if (line == XrayRuleConverter.UserUpRulesInsertion)
-            {
-                AppendExpectedUser(upRules);
-            }
-            else if (line == XrayRuleConverter.UserDownRulesInsertion)
-            {
-                AppendExpectedUser(downRules);
-            }
-            else if (line == XrayRuleConverter.UserRulesInsertion)
-            {
-                if (!hasUpMarker)
-                {
-                    AppendExpectedUser(upRules);
-                }
-            }
-            else if (!line.StartsWith('#'))
-            {
-                expected.Add(ReadRule(line));
+                firstUserStart = i;
+                break;
             }
         }
-        if (!hasDownMarker)
+        var startIndex = firstUserStart >= 0 ? firstUserStart : Math.Max(0, expectedRules.Count - 1);
+        return new(expectedRules.Count, startIndex, active)
         {
-            AppendExpectedUser(downRules);
-        }
-
-        var firstIndex = count - 1 - expected.Count;
-        var startIndex = firstUserStart >= 0 ? firstIndex + firstUserStart : Math.Max(0, count - 1);
-        return new(count, startIndex, active)
-        {
-            Subscription = lines.Where(line => !line.StartsWith('#')).Select(ReadRule).ToArray(),
-            ExpectedOrder = expected
+            ExpectedRules = expectedRules
         };
     }
 
-    // Logical expressions and regexes can contain commas in the middle.
-    private static UserRule ReadRule(string line)
+    private static readonly HttpClient SharedRulesClient = new(new SocketsHttpHandler
     {
-        if (line.EndsWith(",no-resolve", StringComparison.Ordinal)) line = line[..^11];
-        var first = line.IndexOf(',');
-        var last = line.LastIndexOf(',');
-        return new(line[..first], line[(first + 1)..last], line[(last + 1)..]);
+        UseProxy = false,
+        AllowAutoRedirect = false,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+    })
+    {
+        Timeout = Timeout.InfiniteTimeSpan,
+    };
+
+    internal static async Task<JsonDocument> FetchLiveRulesAsync(int port, string secret, CancellationToken token = default)
+    {
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(4));
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/rules");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
+        using var response = await SharedRulesClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsByteArrayAsync(timeoutCts.Token);
+        return JsonDocument.Parse(body);
     }
 
     internal async Task<bool> VerifyAsync(int port, string secret, CancellationToken token = default)
     {
-        using var handler = new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false };
-        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(4) };
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secret);
-        var body = await client.GetByteArrayAsync($"http://127.0.0.1:{port}/rules", token);
-        using var json = JsonDocument.Parse(body);
-        return Matches(json.RootElement.GetProperty("rules"));
+        using var json = await FetchLiveRulesAsync(port, secret, token);
+        return json.RootElement.TryGetProperty("rules", out var rules) && Matches(rules);
     }
 
     internal bool Matches(JsonElement table)
     {
-        var expectedList = ExpectedOrder.Count > 0 || Rules.Count == 0
-            ? ExpectedOrder
-            : Subscription.Concat(Rules).ToArray();
-        var first = Count - 1 - expectedList.Count;
-        if (table.GetArrayLength() != Count || first < 0 || Start < first || (Rules.Count > 0 && Start >= Count))
+        if (table.ValueKind != JsonValueKind.Array)
         {
             return false;
         }
-        for (var i = 0; i < expectedList.Count; i++)
+        if (Count <= 0 || ExpectedRules.Count != Count || table.GetArrayLength() != Count)
         {
-            var live = table[first + i];
-            var expected = expectedList[i];
-            if (live.GetProperty("proxy").GetString() != expected.Policy)
+            return false;
+        }
+        if (Start < 0 || (Rules.Count > 0 && Start >= Count))
+        {
+            return false;
+        }
+
+        for (var i = 0; i < ExpectedRules.Count; i++)
+        {
+            var live = table[i];
+            var expected = ExpectedRules[i];
+            if (live.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+            if (!live.TryGetProperty("type", out var typeEl) || typeEl.ValueKind != JsonValueKind.String)
+            {
+                return false;
+            }
+            var liveType = typeEl.GetString();
+            if (string.IsNullOrWhiteSpace(liveType))
+            {
+                return false;
+            }
+            if (!live.TryGetProperty("proxy", out var proxyEl) || proxyEl.ValueKind != JsonValueKind.String)
+            {
+                return false;
+            }
+            var liveProxy = proxyEl.GetString();
+            if (liveProxy is null || !PoliciesMatch(expected.Policy, liveProxy))
             {
                 return false;
             }
@@ -127,18 +108,168 @@ internal sealed record MihomoRuleCheck(int Count, int Start, IReadOnlyList<UserR
             {
                 return false;
             }
-
-            // Mihomo canonicalizes network ranges and ports on load.
-            if (expected.Type.StartsWith("PROCESS-") || expected.Type.StartsWith("DOMAIN"))
+            if (!TypesMatch(expected.Type, liveType))
             {
-                var type = expected.Type.Replace("-", "");
-                if (!string.Equals(type, live.GetProperty("type").GetString(), StringComparison.OrdinalIgnoreCase)
-                    || !string.Equals(expected.Value, live.GetProperty("payload").GetString(), StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
+                return false;
+            }
+
+            var livePayload = live.TryGetProperty("payload", out var payloadEl) && payloadEl.ValueKind == JsonValueKind.String
+                ? payloadEl.GetString() ?? string.Empty
+                : string.Empty;
+            if (!PayloadsMatch(expected.Type, expected.Payload, livePayload))
+            {
+                return false;
             }
         }
+        return true;
+    }
+
+    private static bool PoliciesMatch(string expected, string live)
+    {
+        if (UserRulesDocument.TryNormalizePolicy(expected, out var normalizedExpected))
+        {
+            return UserRulesDocument.TryNormalizePolicy(live, out var normalizedLive)
+                && string.Equals(normalizedExpected, normalizedLive, StringComparison.Ordinal);
+        }
+        return string.Equals(expected, live, StringComparison.Ordinal);
+    }
+
+    private static bool TypesMatch(string expectedType, string liveType)
+    {
+        var expected = expectedType.Replace("-", "", StringComparison.Ordinal);
+        var live = liveType.Replace("-", "", StringComparison.Ordinal);
+        if (string.Equals(expected, live, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        // Mihomo reports IP-CIDR6 as "IPCIDR" and SRC-IP-CIDR6 as "SrcIPCIDR".
+        if (string.Equals(expected, "IPCIDR6", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(live, "IPCIDR", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        if (string.Equals(expected, "SRCIPCIDR6", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(live, "SRCIPCIDR", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        return false;
+    }
+
+    private static bool PayloadsMatch(string ruleType, string expectedPayload, string livePayload)
+    {
+        var normalizedType = ruleType.ToUpperInvariant();
+        var expected = expectedPayload.Trim();
+        var live = livePayload.Trim();
+
+        switch (normalizedType)
+        {
+            case "MATCH":
+                return live.Length == 0;
+            case "IP-CIDR":
+            case "IP-CIDR6":
+            case "SRC-IP-CIDR":
+            case "SRC-IP-CIDR6":
+                return TryParseCanonicalCidr(expected, out var expFamily, out var expNet, out var expPrefix)
+                    && TryParseCanonicalCidr(live, out var liveFamily, out var liveNet, out var livePrefix)
+                    && expFamily == liveFamily
+                    && expPrefix == livePrefix
+                    && expNet.AsSpan().SequenceEqual(liveNet);
+            case "DST-PORT":
+            case "SRC-PORT":
+            case "IN-PORT":
+                return string.Equals(NormalizePort(expected), NormalizePort(live), StringComparison.Ordinal);
+            case "DOMAIN-REGEX":
+            case "PROCESS-PATH-REGEX":
+            case "PROCESS-NAME-REGEX":
+                return string.Equals(expected, live, StringComparison.Ordinal);
+            case "AND":
+            case "OR":
+            case "NOT":
+                return live.Length > 0 && string.Equals(expected, live, StringComparison.OrdinalIgnoreCase);
+            default:
+                return string.Equals(expected, live, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private static string NormalizePort(string value)
+    {
+        var dash = value.IndexOf('-');
+        if (dash > 0 && dash == value.LastIndexOf('-'))
+        {
+            var left = value[..dash].Trim();
+            var right = value[(dash + 1)..].Trim();
+            if (left.Length > 0 && string.Equals(left, right, StringComparison.Ordinal))
+            {
+                return left;
+            }
+        }
+        return value;
+    }
+
+    private static bool TryParseCanonicalCidr(string value, out AddressFamily family, out byte[] maskedBytes, out int prefixLength)
+    {
+        family = AddressFamily.Unknown;
+        maskedBytes = [];
+        prefixLength = 0;
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+        var slash = value.IndexOf('/');
+        string ipText;
+        if (slash < 0)
+        {
+            ipText = value;
+            prefixLength = -1;
+        }
+        else
+        {
+            if (slash != value.LastIndexOf('/'))
+            {
+                return false;
+            }
+            ipText = value[..slash].Trim();
+            if (!int.TryParse(value[(slash + 1)..].Trim(), out prefixLength))
+            {
+                return false;
+            }
+        }
+
+        if (!IPAddress.TryParse(ipText, out var address))
+        {
+            return false;
+        }
+
+        // Normalize IPv4-mapped IPv6 addresses only when input was actually IPv6.
+        var bytes = address.GetAddressBytes();
+        var maxBits = bytes.Length * 8;
+        if (prefixLength < 0)
+        {
+            prefixLength = maxBits;
+        }
+        if (prefixLength > maxBits)
+        {
+            return false;
+        }
+
+        var fullBytes = prefixLength / 8;
+        var remBits = prefixLength % 8;
+        for (var i = fullBytes; i < bytes.Length; i++)
+        {
+            if (i == fullBytes && remBits > 0)
+            {
+                bytes[i] &= (byte)((0xFF << (8 - remBits)) & 0xFF);
+            }
+            else
+            {
+                bytes[i] = 0;
+            }
+        }
+
+        family = address.AddressFamily;
+        maskedBytes = bytes;
         return true;
     }
 }

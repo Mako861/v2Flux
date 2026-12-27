@@ -143,13 +143,21 @@ public static partial class ConfigTextHandler
         config.TunModeItem ??= new TunModeItem
         {
             EnableTun = false,
-            Mtu = 9000,
+            Mtu = 1500,
             IcmpRouting = Global.TunIcmpRoutingPolicies.First(),
             // v2Flux replaces the stock pre-core with Mihomo; the legacy
             // sing-box protect path is not used.
             EnableLegacyProtect = false,
         };
         config.V2FluxItem ??= new();
+        if (!config.V2FluxItem.TunMtuDefaultApplied)
+        {
+            config.V2FluxItem.TunMtuDefaultApplied = true;
+            if (config.TunModeItem.Mtu is <= 0 or 9000)
+            {
+                config.TunModeItem.Mtu = 1500;
+            }
+        }
         if (!config.V2FluxItem.GlobalRulesDefaultSeeded)
         {
             // Seed the built-in Russian bypass once; a user-cleared set stays empty.

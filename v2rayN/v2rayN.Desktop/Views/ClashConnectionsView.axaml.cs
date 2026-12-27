@@ -1,9 +1,11 @@
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using ServiceLib.V2Flux;
+using V2Flux.Core;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views;
@@ -13,6 +15,7 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
     private static Config _config;
     private static readonly string _tag = "ClashConnectionsView";
     private bool _killingProcess;
+    private bool _addingRule;
     private TopLevel? _hookedTopLevel;
 
     public ClashConnectionsView()
@@ -26,10 +29,19 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
         menuCopyRule.Click += CopyRule_Click;
         btnKillProcess.Click += KillProcess_Click;
         menuKillProcess.Click += KillProcess_Click;
+        btnConnAddExactExe.Click += AddExactExeRule_Click;
+        btnConnAddProcessFolder.Click += AddProcessFolderRule_Click;
         btnCloseDetails.Click += (_, _) => ClearSelection();
+        lstConnections.SelectionChanged += (_, _) => ClearQuickRuleStatus();
         KeyDown += ClashConnectionsView_KeyDown;
         AttachedToVisualTree += OnAttachedToVisualTree;
         DetachedFromVisualTree += OnDetachedFromVisualTree;
+
+        cmbConnRulePolicy.ItemsSource = new[] { "PROXY", "DIRECT", "REJECT" };
+        cmbConnRulePolicy.SelectedIndex = 0;
+        RefreshQuickRulePlacementChoices();
+        cmbConnRulePlacement.SelectedIndex = 1;
+        Loc.Watch(this, RefreshQuickRulePlacementChoices);
 
         this.WhenActivated(disposables =>
         {
@@ -62,19 +74,7 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
     }
 
     private void AutofitColumnWidth()
-    {
-        try
-        {
-            foreach (var it in lstConnections.Columns)
-            {
-                it.Width = new DataGridLength(1, DataGridLengthUnitType.Auto);
-            }
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog("ClashConnectionsView", ex);
-        }
-    }
+        => V2FluxGridUtils.AutofitColumns(lstConnections);
 
     private async void CopyRule_Click(object? sender, RoutedEventArgs e)
     {
@@ -146,6 +146,99 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
         }
     }
 
+    private void RefreshQuickRulePlacementChoices()
+    {
+        var selected = cmbConnRulePlacement.SelectedIndex >= 0 ? cmbConnRulePlacement.SelectedIndex : 1;
+        cmbConnRulePlacement.ItemsSource = new[]
+        {
+            Loc.Get("V2F_PlacementTop"),
+            Loc.Get("V2F_PlacementBottom")
+        };
+        cmbConnRulePlacement.SelectedIndex = Math.Clamp(selected, 0, 1);
+    }
+
+    private UserRulePlacement SelectedQuickRulePlacement =>
+        cmbConnRulePlacement.SelectedIndex == 0 ? UserRulePlacement.Top : UserRulePlacement.Bottom;
+
+    private string SelectedQuickRulePolicy =>
+        cmbConnRulePolicy.SelectedItem as string ?? "PROXY";
+
+    private async void AddExactExeRule_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.SelectedSource is not { } selected)
+        {
+            return;
+        }
+        var rule = V2FluxProcessRuleActions.BuildExactExeRule(
+            selected.ProcessPath, selected.Process, SelectedQuickRulePolicy, SelectedQuickRulePlacement);
+        await ApplyQuickRuleAsync(rule);
+    }
+
+    private async void AddProcessFolderRule_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.SelectedSource is not { } selected)
+        {
+            return;
+        }
+        var rule = V2FluxProcessRuleActions.BuildProcessFolderRule(
+            selected.ProcessPath, SelectedQuickRulePolicy, SelectedQuickRulePlacement);
+        await ApplyQuickRuleAsync(rule);
+    }
+
+    private void ClearQuickRuleStatus()
+    {
+        brdConnRuleStatus.IsVisible = false;
+        txtConnRuleStatus.Text = string.Empty;
+    }
+
+    private void ShowQuickRuleStatus(string message, bool added)
+    {
+        txtConnRuleStatus.Text = message;
+        var brushKey = added ? "V2FluxAccentBrush" : "V2FluxMutedBrush";
+        if (this.TryFindResource(brushKey, ActualThemeVariant, out var value) && value is IBrush brush)
+        {
+            txtConnRuleStatus.Foreground = brush;
+        }
+        brdConnRuleStatus.IsVisible = true;
+    }
+
+    private async Task ApplyQuickRuleAsync(UserRule? rule)
+    {
+        if (_addingRule)
+        {
+            return;
+        }
+        if (rule is null)
+        {
+            var noPath = Loc.Get("V2F_RuleNoPathNotice");
+            ShowQuickRuleStatus(noPath, added: false);
+            NoticeManager.Instance.SendMessageAndEnqueue(noPath);
+            return;
+        }
+
+        _addingRule = true;
+        btnConnAddExactExe.IsEnabled = false;
+        btnConnAddProcessFolder.IsEnabled = false;
+        try
+        {
+            var (added, message) = await V2FluxProcessRuleActions.SaveAndApplyRuleAsync(rule);
+            ShowQuickRuleStatus(message, added);
+            NoticeManager.Instance.SendMessageAndEnqueue(message);
+        }
+        catch (Exception ex)
+        {
+            var message = Loc.Format("V2F_SaveException", ex.GetType().Name);
+            ShowQuickRuleStatus(message, added: false);
+            NoticeManager.Instance.SendMessageAndEnqueue(message);
+        }
+        finally
+        {
+            _addingRule = false;
+            btnConnAddExactExe.IsEnabled = true;
+            btnConnAddProcessFolder.IsEnabled = true;
+        }
+    }
+
     private void ClashConnectionsView_KeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && ViewModel?.SelectedSource is not null)
@@ -181,7 +274,8 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
 
     private void OnTopLevelPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!IsVisible || ViewModel?.SelectedSource is null)
+        if (!IsVisible || ViewModel?.SelectedSource is null
+            || cmbConnRulePlacement.IsDropDownOpen || cmbConnRulePolicy.IsDropDownOpen)
         {
             return;
         }

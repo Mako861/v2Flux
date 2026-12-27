@@ -2,6 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using ServiceLib.ViewModels;
 
+using v2rayN.Desktop.Common;
+
 namespace v2rayN.Desktop.Views.V2Flux;
 
 public partial class V2FluxServerListActionsWindow : Window
@@ -46,7 +48,7 @@ public partial class V2FluxServerListActionsWindow : Window
         Close();
         if (command is not null)
         {
-            Dispatcher.UIThread.Post(() => _ = command.Execute().Subscribe(_ => { }));
+            Dispatcher.UIThread.Post(() => command.ExecuteSafe("ServerListActions"));
         }
     }
 }

@@ -7,6 +7,8 @@ public class SubItem : ServiceLib.V2Flux.ObservableEntityBase
 
     public string Remarks { get => field; set => SetProperty(ref field, value); }
 
+    public bool RemarksUserSet { get => field; set => SetProperty(ref field, value); }
+
     public ESubItemType SubItemType { get => field; set => SetProperty(ref field, value); }
 
     public string Url { get => field; set => SetProperty(ref field, value); }

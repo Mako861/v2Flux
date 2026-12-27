@@ -123,6 +123,12 @@ public class SubscriptionHandler
                             await SubscriptionSnapshot.RecordAutoUpdateIntervalIfUnsetAsync(item, headerMinutes);
                             item.AutoUpdateInterval = headerMinutes;
                         }
+                        if (SubscriptionHeaderParser.ShouldApplyHeaderProfileTitle(item, meta.ProfileTitle))
+                        {
+                            var title = meta.ProfileTitle!.Trim();
+                            await SubscriptionSnapshot.RecordProfileTitleIfUnsetAsync(item, title);
+                            item.Remarks = title;
+                        }
                         await ConfigTextHandler.SaveConfig();
                     }
                     ManagedSubscriptionDownload.NotifyAdaptation(processor.RequiresAdaptation, true,

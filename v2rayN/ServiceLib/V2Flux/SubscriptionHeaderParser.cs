@@ -94,6 +94,11 @@ public static class SubscriptionHeaderParser
             && !item.AutoUpdateIntervalUserSet
             && item.AutoUpdateInterval != headerMinutes;
 
+    public static bool ShouldApplyHeaderProfileTitle(SubItem item, string? headerTitle)
+        => !string.IsNullOrWhiteSpace(headerTitle)
+            && !item.RemarksUserSet
+            && !string.Equals(item.Remarks, headerTitle.Trim(), StringComparison.Ordinal);
+
     public static string FormatQuota(SubHeaderMetadata meta)
     {
         if (meta.TotalBytes <= 0)

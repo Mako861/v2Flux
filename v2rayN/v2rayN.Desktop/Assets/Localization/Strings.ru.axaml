@@ -441,6 +441,7 @@
     <sys:String x:Key="V2F_RuleApplyFailed">Правила сохранены ({0}), но применить их не удалось: {1}.</sys:String>
     <sys:String x:Key="V2F_RuleInactive">Правила сохранены ({0}). Они действуют только в режиме {1}.</sys:String>
     <sys:String x:Key="V2F_RuleApplied">Mihomo подтвердил загрузку правил ({0}). Они действуют для новых соединений.</sys:String>
+    <sys:String x:Key="V2F_RuleUnconfirmed">Сохранено ({0}). Активные правила не подтверждены.</sys:String>
     <sys:String x:Key="V2F_RuleRestart">Правила сохранены ({0}). Ядра перезапускаются…</sys:String>
     <sys:String x:Key="V2F_MihomoMissing">Загруженный конфиг Mihomo недоступен: нет ни снимка в памяти, ни файла configPre.json. Перезапустите профиль.</sys:String>
     <sys:String x:Key="V2F_MihomoStopped">Загруженного конфига Mihomo сейчас нет: managed-профиль не запущен. Запустите VPN и повторите.</sys:String>
@@ -560,6 +561,7 @@
     <sys:String x:Key="V2F_ExportDone">Правила v2Flux экспортированы.</sys:String>
     <sys:String x:Key="V2F_ExportFailed">Не удалось экспортировать правила: {0}</sys:String>
     <sys:String x:Key="V2F_ImportRules">Импорт правил v2Flux</sys:String>
+    <sys:String x:Key="V2F_RulesConflict">Правила изменены в другом окне. Черновик сохранён в редакторе. Заменить внешние изменения?</sys:String>
     <sys:String x:Key="V2F_ConfirmReplace">Заменить текущий набор правил содержимым файла?</sys:String>
     <sys:String x:Key="V2F_CheckImport">Правила импортированы. Проверьте таблицу и нажмите «Сохранить и применить».</sys:String>
     <sys:String x:Key="V2F_ImportDone">Правила v2Flux импортированы. Нажмите «Сохранить и применить».</sys:String>
@@ -693,7 +695,7 @@
     <sys:String x:Key="V2F_ThemesDark">ТЁМНЫЕ</sys:String>
     <sys:String x:Key="V2F_ThemesLight">СВЕТЛЫЕ</sys:String>
     <sys:String x:Key="V2F_RulesConfigMenu">Конфиг ▾</sys:String>
-    <sys:String x:Key="V2F_RulesFromFileMenu">Приложение / папка ▾</sys:String>
+    <sys:String x:Key="V2F_RulesFromFileMenu">+ Добавить приложение / папку ▾</sys:String>
     <sys:String x:Key="V2F_RulesMoreTip">Импорт и экспорт</sys:String>
     <sys:String x:Key="V2F_ConnectionDetailsTitle">Детали соединения</sys:String>
     <sys:String x:Key="V2F_RulesHelpBtn">Справка</sys:String>
@@ -704,4 +706,46 @@
     <sys:String x:Key="V2F_MinimalModeTip">Переключить минимальный режим главной страницы</sys:String>
     <sys:String x:Key="V2F_SwitchServerTip">Нажмите, чтобы выбрать другой сервер</sys:String>
     <sys:String x:Key="V2F_DragSortingHint">Перетащите на нужную позицию</sys:String>
+    <sys:String x:Key="V2F_PickRunningProcess">Выбрать из запущенных процессов…</sys:String>
+    <sys:String x:Key="V2F_PickProcessTitle">Выбор запущенного процесса</sys:String>
+    <sys:String x:Key="V2F_PickProcessSearch">Поиск по имени или пути процесса…</sys:String>
+    <sys:String x:Key="V2F_AddExactExe">Добавить точный exe</sys:String>
+    <sys:String x:Key="V2F_AddThisFolder">Добавить эту папку</sys:String>
+    <sys:String x:Key="V2F_RuleAddedNotice">Правило добавлено: {0}</sys:String>
+    <sys:String x:Key="V2F_RuleDuplicateNotice">Такое правило уже есть: {0}</sys:String>
+    <sys:String x:Key="V2F_RuleNoPathNotice">Не удалось определить путь к процессу.</sys:String>
+    <sys:String x:Key="V2F_RefreshList">Обновить</sys:String>
+    <sys:String x:Key="V2F_QuickRuleSection">Быстрое добавление в правила</sys:String>
+    <sys:String x:Key="V2F_HideSystemProcesses">Скрывать системные процессы (C:\Windows)</sys:String>
+    <sys:String x:Key="V2F_ProcessCount">Показано: {0}</sys:String>
+    <sys:String x:Key="V2F_RuleAddedAppliedNotice">Правило добавлено и применено в Mihomo: {0}</sys:String>
+    <sys:String x:Key="V2F_RuleAddedRestartNotice">Правило добавлено, ядро перезапускается: {0}</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRules">Правила активной конфигурации</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesKicker">АКТИВНАЯ КОНФИГУРАЦИЯ</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesTitle">Правила из активной конфигурации</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesEmpty">Нет правил активной v2Flux-конфигурации (выберите v2Flux-профиль).</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesSearch">Поиск по секции, типу, значению или действию…</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesRunning">Активный план</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesPreview">Из файла профиля</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesSummary">Правил: {0} • Пропущено: {1} • Предупреждений: {2}</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesShown">Показано: {0} из {1}</sys:String>
+    <sys:String x:Key="V2F_ProfileRulesColSection">Секция</sys:String>
+    <sys:String x:Key="V2F_ProfileRulesColFlags">Флаги</sys:String>
+    <sys:String x:Key="V2F_PolicyFilterAll">Все действия</sys:String>
+    <sys:String x:Key="V2F_PolicyFilterMarkers">Маркеры вставки</sys:String>
+    <sys:String x:Key="V2F_CopyRulesList">Скопировать список</sys:String>
+    <sys:String x:Key="V2F_CopiedRulesList">Список правил скопирован ({0})</sys:String>
+    <sys:String x:Key="V2F_ModeRules">Правила</sys:String>
+    <sys:String x:Key="V2F_ModeGlobal">Глобально</sys:String>
+    <sys:String x:Key="V2F_HotReloadLabel">обновлено без перезапуска</sys:String>
+    <sys:String x:Key="V2F_ClearField">Очистить</sys:String>
+    <sys:String x:Key="V2F_TunStackHelpTip">Справка по сетевым стекам TUN</sys:String>
+    <sys:String x:Key="V2F_TunStackHelpTitle">Сетевой стек TUN</sys:String>
+    <sys:String x:Key="V2F_TunStackHelpBody" xml:space="preserve">Сетевой стек определяет, как Mihomo обрабатывает IP-пакеты из виртуального интерфейса TUN.&#10;&#10;## system&#10;&#10;Использует встроенный TCP/IP-стек операционной системы.&#10;- Плюсы: минимальное потребление ОЗУ и CPU, максимальная скорость, отличная стабильность на Windows.&#10;- Минусы: иногда зависит от настроек брандмауэра ОС.&#10;- Когда выбирать: основной рекомендуемый вариант по умолчанию для большинства пользователей.&#10;&#10;## gvisor&#10;&#10;Полностью пользовательский (user-space) сетевой стек от Google.&#10;- Плюсы: полная изоляция от сетевого стека ОС, хорошая совместимость в сложных корпоративных или виртуальных сетях.&#10;- Минусы: заметно выше нагрузка на CPU и расход ОЗУ на высоких скоростях.&#10;- Когда выбирать: если со стеком system возникают ошибки маршрутизации, потери пакетов или конфликты с драйверами/фаерволом.&#10;&#10;## mixed&#10;&#10;Комбинированный режим: TCP обрабатывается через system, а UDP – через gvisor.&#10;- Плюсы: высокая скорость TCP как у system и предсказуемая обработка UDP (игры, голос, WebRTC) как у gvisor.&#10;- Минусы: чуть выше расход памяти, чем у чистого system.&#10;- Когда выбирать: если TCP работает отлично, но с UDP/звонками/играми наблюдаются проблемы.</sys:String>
+    <sys:String x:Key="V2F_ResetSubName">Сбросить имя подписки</sys:String>
+    <sys:String x:Key="V2F_HelpPingTitle">Как работает Ping</sys:String>
+    <sys:String x:Key="V2F_HelpPingBody" xml:space="preserve">Замер пинга в v2Flux показывает реальную задержку до интернета через выбранный сервер, а не просто «отклик IP».&#10;&#10;• Кнопка «Проверить пинг» на Главной отправляет лёгкий HTTP-запрос на проверочный адрес (по умолчанию gstatic.com/generate_204) прямо через активное соединение и считает время до ответа.&#10;• Проверка списка серверов временно поднимает тестовый контур и отправляет такой же реальный запрос через каждый выбранный сервер. Если сервер не ответил за отведённый таймаут, отображается ошибка или таймаут.&#10;• В отличие от обычного системного ping, который проверяет только доступность адреса сервера, этот замер включает полный маршрут: шифрование, прохождение через туннель и ответ удалённого сайта.</sys:String>
+    <sys:String x:Key="V2F_SettingsSearch">Поиск по настройкам…</sys:String>
+    <sys:String x:Key="V2F_SettingsApplied">Настройки применены</sys:String>
+    <sys:String x:Key="V2F_SettingsSavedReady">Настройки сохранены</sys:String>
 </ResourceDictionary>

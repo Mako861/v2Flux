@@ -24,13 +24,22 @@ internal sealed class TunTransitionCoordinator
     private readonly Func<bool> _hasPrivileges;
     private readonly Func<bool> _isWindows;
     private readonly TaskCompletionSource _preflightTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly object _stateLock = new();
 
     private bool _preflightRunning;
+    private bool _preflightReady;
     private bool _toggleBusy;
     private bool _reloadPending;
+    private Task? _activeLoopTask;
 
     internal long Revision => _intent.Current.Revision;
-    internal bool PreflightReady { get; private set; }
+    internal bool PreflightReady
+    {
+        get
+        {
+            lock (_stateLock) return _preflightReady;
+        }
+    }
 
     internal TunTransitionCoordinator(
         Config config,
@@ -69,7 +78,11 @@ internal sealed class TunTransitionCoordinator
     internal void RequestIntent(bool desired) => _intent.TryRequest(desired);
 
     internal bool CanReloadExistingTunnel(long expectedRevision)
-        => _intent.CanReloadExistingTunnel(_config.TunModeItem.EnableTun, _toggleBusy, expectedRevision);
+    {
+        bool busy;
+        lock (_stateLock) busy = _toggleBusy;
+        return _intent.CanReloadExistingTunnel(_config.TunModeItem.EnableTun, busy, expectedRevision);
+    }
 
     /// <summary>Request ON/OFF for explicit profile activation, unless a newer switch intent superseded it.</summary>
     internal async Task<bool> SetDesiredAsync(bool desired, long expectedRevision)
@@ -78,7 +91,10 @@ internal sealed class TunTransitionCoordinator
         {
             return false;
         }
-        if (desired) _reloadPending = true;
+        if (desired)
+        {
+            lock (_stateLock) _reloadPending = true;
+        }
         _setTunUi(desired);
         await RunTransitionLoopAsync();
         return _config.TunModeItem.EnableTun == desired && _intent.Current.Desired == desired;
@@ -86,12 +102,33 @@ internal sealed class TunTransitionCoordinator
 
     internal async Task RunTransitionLoopAsync()
     {
-        if (_toggleBusy || (!_reloadPending && _config.TunModeItem.EnableTun == _intent.Current.Desired))
+        TaskCompletionSource tcs;
+        while (true)
         {
-            return;
+            Task? active;
+            lock (_stateLock)
+            {
+                if (_activeLoopTask is { } running)
+                {
+                    active = running;
+                }
+                else
+                {
+                    if (!_reloadPending && _config.TunModeItem.EnableTun == _intent.Current.Desired)
+                    {
+                        return;
+                    }
+                    _toggleBusy = true;
+                    tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    _activeLoopTask = tcs.Task;
+                    break;
+                }
+            }
+            await active;
         }
-        _toggleBusy = true;
+
         _beginBusy(_intent.Current.Desired ? V2FluxText.TunBusyEnabling : V2FluxText.TunBusyDisabling);
+        var reload = false;
         try
         {
             while (_config.TunModeItem.EnableTun != _intent.Current.Desired)
@@ -104,12 +141,17 @@ internal sealed class TunTransitionCoordinator
         }
         finally
         {
-            var reload = _reloadPending && _intent.Current.Desired
-                && _config.TunModeItem.EnableTun && _hasPrivileges();
-            _reloadPending = false;
-            _toggleBusy = false;
+            lock (_stateLock)
+            {
+                reload = _reloadPending && _intent.Current.Desired
+                    && _config.TunModeItem.EnableTun && _hasPrivileges();
+                _reloadPending = false;
+                _toggleBusy = false;
+                _activeLoopTask = null;
+            }
             if (reload) _publishReload();
             _endBusy();
+            tcs.TrySetResult();
         }
     }
 
@@ -128,7 +170,10 @@ internal sealed class TunTransitionCoordinator
         {
             case TunDeactivationStatus.Cancelled:
                 RestoreUi(request, true);
-                if (_intent.Current.Desired && !_isPairAlive()) _reloadPending = true;
+                if (_intent.Current.Desired && !_isPairAlive())
+                {
+                    lock (_stateLock) _reloadPending = true;
+                }
                 break;
             case TunDeactivationStatus.Failed:
                 RestoreUi(request, _config.TunModeItem.EnableTun);
@@ -146,7 +191,7 @@ internal sealed class TunTransitionCoordinator
         switch (result)
         {
             case TunActivationResult.Ready:
-                _reloadPending = true;
+                lock (_stateLock) _reloadPending = true;
                 _notify(V2FluxText.TunEnabled);
                 break;
             case TunActivationResult.SaveFailed:
@@ -165,7 +210,7 @@ internal sealed class TunTransitionCoordinator
 
     internal void MarkPreflightReady()
     {
-        PreflightReady = true;
+        lock (_stateLock) _preflightReady = true;
         _preflightTcs.TrySetResult();
     }
 
@@ -192,15 +237,22 @@ internal sealed class TunTransitionCoordinator
     /// </summary>
     internal async Task<TunActivationResult> EnsureStartupPrivilegesAsync()
     {
-        if (_config.TunModeItem.EnableTun != true || _preflightRunning)
+        if (_config.TunModeItem.EnableTun != true)
         {
             return TunActivationResult.Superseded;
         }
-        if (_hasPrivileges())
+        lock (_stateLock)
         {
-            return TunActivationResult.Ready;
+            if (_preflightRunning)
+            {
+                return TunActivationResult.Superseded;
+            }
+            if (_hasPrivileges())
+            {
+                return TunActivationResult.Ready;
+            }
+            _preflightRunning = true;
         }
-        _preflightRunning = true;
         try
         {
             if (!_isWindows()) await WaitForPreflightAsync();
@@ -211,7 +263,7 @@ internal sealed class TunTransitionCoordinator
         }
         finally
         {
-            _preflightRunning = false;
+            lock (_stateLock) _preflightRunning = false;
         }
     }
 }

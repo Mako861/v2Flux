@@ -49,7 +49,7 @@ public class PreviewBeforeStartTests
             var config = TestConfig();
             config.V2FluxItem = new V2FluxItem
             {
-                TunOnly = false,
+                TunOnly = false, DirectXrayEgress = false,
                 RoutingMode = "rule",
                 UserRulesText = "DOMAIN,user-rule.test,DIRECT",
                 GlobalRulesText = "DOMAIN,global-rule.test,DIRECT",
@@ -109,7 +109,7 @@ public class PreviewBeforeStartTests
     }
 
     [Test]
-    public async Task PreviewBeforeStartGlobalVariantAppliesGlobalRulesAndOmitsSubscriptionRules()
+    public async Task PreviewBeforeStartGlobalVariantCountsOnlyAllowedSubscriptionRules()
     {
         var oldConfig = ConfigState.Instance.Current;
         var source = Path.Combine(Path.GetTempPath(), $"v2flux-preview-global-{Guid.NewGuid():N}.json");
@@ -119,7 +119,7 @@ public class PreviewBeforeStartTests
         {
             await File.WriteAllTextAsync(source, SourcePayload);
             var config = TestConfig();
-            config.V2FluxItem = new V2FluxItem { TunOnly = false, RoutingMode = "rule" };
+            config.V2FluxItem = new V2FluxItem { TunOnly = false, DirectXrayEgress = false, RoutingMode = "rule" };
             ConfigState.Instance.SetCurrent(config);
             var node = ManagedNode("preview-global", source);
 
@@ -131,7 +131,7 @@ public class PreviewBeforeStartTests
 
             await Assert.That(yaml).IsNotNull();
             await Assert.That(yaml!).Contains("# mode: Global");
-            await Assert.That(yaml).Contains("Global mode: 2 subscription lines not emitted");
+            await Assert.That(yaml).Contains("# subscription-rules: 1 lines (Global mode: 1 subscription lines not emitted)");
             await Assert.That(yaml).Contains("#region v2Flux global rules");
             await Assert.That(yaml).Contains("DOMAIN,global-preview.test,DIRECT");
             await Assert.That(yaml).DoesNotContain("DOMAIN,sub.example.test");
@@ -297,7 +297,10 @@ public class PreviewBeforeStartTests
     public async Task PreStartPreviewYamlPassesMihomoValidationWhenAvailable()
     {
         var executable = OperatingSystem.IsWindows() ? "mihomo.exe" : "mihomo";
-        var binary = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../_ai_tmp/bin", executable));
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../"));
+        var upstreamBinary = Path.Combine(root, "upstream", "mihomo", executable);
+        var fallbackBinary = Path.Combine(root, "_ai_tmp", "bin", executable);
+        var binary = File.Exists(upstreamBinary) ? upstreamBinary : fallbackBinary;
         Skip.When(!File.Exists(binary), "Mihomo validation binary not installed.");
 
         var oldConfig = ConfigState.Instance.Current;
@@ -328,6 +331,53 @@ public class PreviewBeforeStartTests
             File.Delete(source);
             File.Delete(temp);
         }
+    }
+
+    [Test]
+    public async Task ParseConvertedLinesPreservesSectionsRegexCommasFlagsAndMarkers()
+    {
+        var lines = new[]
+        {
+            "#region 0.1 DNS",
+            $"IP-CIDR,1.1.1.1/32,{V2Flux.Core.MihomoConfigGenerator.ProxyName},no-resolve",
+            "#endregion 0.1 DNS",
+            V2Flux.Core.XrayRuleConverter.UserUpRulesInsertion,
+            "# regular comment ignored",
+            "#region Apps",
+            @"DOMAIN-REGEX,^(a|b){1,2}\.example\.com$,DIRECT",
+            V2Flux.Core.XrayRuleConverter.UserDownRulesInsertion,
+            "#endregion Apps",
+            "GEOSITE,category-ads-all,REJECT",
+        };
+
+        var parsed = ConfigViewService.ParseConvertedLines(lines);
+        await Assert.That(parsed.Count).IsEqualTo(5);
+
+        await Assert.That(parsed[0].Order).IsEqualTo(1);
+        await Assert.That(parsed[0].Section).IsEqualTo("0.1 DNS");
+        await Assert.That(parsed[0].Type).IsEqualTo("IP-CIDR");
+        await Assert.That(parsed[0].Value).IsEqualTo("1.1.1.1/32");
+        await Assert.That(parsed[0].Policy).IsEqualTo("PROXY");
+        await Assert.That(parsed[0].Flags).IsEqualTo("no-resolve");
+        await Assert.That(parsed[0].IsMarker).IsFalse();
+
+        await Assert.That(parsed[1].IsMarker).IsTrue();
+        await Assert.That(parsed[1].Value).IsEqualTo("USER_UP_RULES");
+        await Assert.That(parsed[1].Section).IsEqualTo(string.Empty);
+
+        await Assert.That(parsed[2].Order).IsEqualTo(2);
+        await Assert.That(parsed[2].Section).IsEqualTo("Apps");
+        await Assert.That(parsed[2].Type).IsEqualTo("DOMAIN-REGEX");
+        await Assert.That(parsed[2].Value).IsEqualTo(@"^(a|b){1,2}\.example\.com$");
+        await Assert.That(parsed[2].Policy).IsEqualTo("DIRECT");
+
+        await Assert.That(parsed[3].IsMarker).IsTrue();
+        await Assert.That(parsed[3].Value).IsEqualTo("USER_DOWN_RULES");
+        await Assert.That(parsed[3].Section).IsEqualTo("Apps");
+
+        await Assert.That(parsed[4].Order).IsEqualTo(3);
+        await Assert.That(parsed[4].Section).IsEqualTo(string.Empty);
+        await Assert.That(parsed[4].Policy).IsEqualTo("REJECT");
     }
 
     private static ProfileItem ManagedNode(string indexId, string address, string remarks = "preview profile") => new()

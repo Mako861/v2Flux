@@ -5,6 +5,15 @@ internal static class CoreReadiness
     private const string _tag = "CoreHandler";
     private static readonly TimeSpan TunReadyTimeout = TimeSpan.FromSeconds(30);
     private const int TunReadyPollMs = 75;
+    private static readonly HttpClient SharedControllerClient = new(new SocketsHttpHandler
+    {
+        UseProxy = false,
+        AllowAutoRedirect = false,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+    })
+    {
+        Timeout = Timeout.InfiniteTimeSpan,
+    };
 
     /// <summary>
     /// Waits until the managed TUN adapter really exists. A successful core
@@ -141,6 +150,11 @@ internal static class CoreReadiness
             {
                 if (!rootToken.IsCancellationRequested)
                 {
+                    if (!await DelayRetryAsync(50, rootToken, token))
+                    {
+                        Logging.SaveLog($"WaitForProxyPort Timeout waiting for proxy port {port} to be ready.");
+                        return false;
+                    }
                     continue;
                 }
                 token.ThrowIfCancellationRequested();
@@ -150,24 +164,38 @@ internal static class CoreReadiness
             catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionRefused)
             {
                 // Connection refused, proxy not ready yet, wait 50ms before retrying
-                try
+                if (!await DelayRetryAsync(50, rootToken, token))
                 {
-                    await Task.Delay(50, rootToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    token.ThrowIfCancellationRequested();
                     Logging.SaveLog($"WaitForProxyPort Timeout waiting for proxy port {port} to be ready.");
                     return false;
                 }
             }
             catch
             {
-                // Ignore other exceptions and continue
+                // Avoid busy-spinning on unexpected connect errors.
+                if (!await DelayRetryAsync(50, rootToken, token))
+                {
+                    Logging.SaveLog($"WaitForProxyPort Timeout waiting for proxy port {port} to be ready.");
+                    return false;
+                }
             }
         }
         token.ThrowIfCancellationRequested();
         return false;
+    }
+
+    private static async Task<bool> DelayRetryAsync(int delayMs, CancellationToken rootToken, CancellationToken callerToken)
+    {
+        try
+        {
+            await Task.Delay(delayMs, rootToken);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            callerToken.ThrowIfCancellationRequested();
+            return false;
+        }
     }
 
     /// <summary>
@@ -180,8 +208,8 @@ internal static class CoreReadiness
         {
             return false;
         }
-        using var handler = new HttpClientHandler { UseProxy = false };
-        using var client = new HttpClient(handler) { Timeout = timeout };
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeoutCts.CancelAfter(timeout);
         using var request = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/version");
         if (!string.IsNullOrEmpty(secret))
         {
@@ -189,7 +217,7 @@ internal static class CoreReadiness
         }
         try
         {
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+            using var response = await SharedControllerClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
             return response.IsSuccessStatusCode;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

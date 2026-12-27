@@ -82,6 +82,7 @@ public class DiagnosticsTests
     }
 
     [Test]
+    [NotInParallel("RuntimeConfigFiles")]
     public async Task ExportWritesUniqueAllowlistFilesWithoutCanariesFromLogsOrConfigs()
     {
         const string logMarker = "ordinary raw log marker that no sanitizer would remove";

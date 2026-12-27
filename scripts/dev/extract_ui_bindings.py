@@ -8,7 +8,7 @@ from collections import defaultdict
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DESKTOP_DIR = REPO_ROOT / "v2rayN" / "v2rayN.Desktop"
-OUT_MD = REPO_ROOT.parent / "docs" / "ui-binding-manifest.md"
+OUT_MD = REPO_ROOT.parent / "tools" / "generated" / "ui-binding-manifest.md"
 
 RE_BIND_CMD = re.compile(r"this\.BindCommand\s*\([^)]*?vm\s*=>\s*vm\.([A-Za-z0-9_]+)\s*,\s*v\s*=>\s*v\.([A-Za-z0-9_]+)", re.S)
 RE_BIND = re.compile(r"this\.Bind\s*\([^)]*?vm\s*=>\s*vm\.([A-Za-z0-9_]+)\s*,\s*v\s*=>\s*v\.([A-Za-z0-9_.]+)", re.S)
@@ -122,6 +122,7 @@ def main() -> None:
         emit_list("XAML Binding", e["xaml_binds"])
         lines.append("")
 
+    OUT_MD.parent.mkdir(parents=True, exist_ok=True)
     OUT_MD.write_text("\n".join(lines), encoding="utf-8")
     print(f"Wrote {OUT_MD}")
     print(dict(totals))

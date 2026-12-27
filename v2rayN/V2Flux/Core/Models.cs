@@ -67,7 +67,7 @@ public enum MihomoMode
 public sealed record TunSettings(
     string Stack = "system",
     bool StrictRoute = true,
-    int Mtu = 9000,
+    int Mtu = 1500,
     string DnsMode = "fake-ip",
     IReadOnlyList<string>? RouteExcludeAddress = null,
     string Device = "v2flux_tun",
@@ -75,7 +75,8 @@ public sealed record TunSettings(
     bool AutoRoute = true,
     bool IPv6 = false,
     string? TunDnsMode = null,
-    bool DirectDnsForDirectRules = true);
+    bool DirectDnsForDirectRules = true,
+    int UdpTimeoutSeconds = 60);
 
 public enum UserRulePlacement
 {

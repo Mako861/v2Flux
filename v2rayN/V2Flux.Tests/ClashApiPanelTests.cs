@@ -632,6 +632,7 @@ public class ClashApiPanelTests
         public LoadedCoreConfig? GetLoadedXrayConfig() => null;
         public string? GetRunningMihomoYaml() => null;
         public void OnHotSwitchRolledBack() { }
+        public Task<bool> SetFindProcessModeAsync(string mode) => Task.FromResult(false);
         public bool IsCandidateRedundant(ProfileItem preNode) => false;
         public void DiscardCandidate(ProfileItem preNode) { }
         public Task ShowErrorAsync(string message) => Task.CompletedTask;

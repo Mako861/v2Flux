@@ -36,14 +36,14 @@ public partial class MainWindow
 
         foreach (var (item, key, _) in items)
         {
-            item.Click += async (_, _) =>
+            item.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
             {
                 _config.UiItem.CurrentTheme = key;
                 V2FluxTheme.Apply(key);
                 UpdateMarks();
                 btnThemeMenu.Flyout?.Hide();
                 await ConfigTextHandler.SaveConfig();
-            };
+            });
         }
 
         void ApplyFontSize(int size)
@@ -64,17 +64,17 @@ public partial class MainWindow
             await ConfigTextHandler.SaveConfig();
         }
 
-        miFontSmaller.Click += async (_, _) =>
+        miFontSmaller.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             var baseSize = _config.UiItem.CurrentFontSize > 0 ? _config.UiItem.CurrentFontSize : 14;
             await SetFontSizeAsync(Math.Max(10, baseSize - 1));
-        };
-        miFontLarger.Click += async (_, _) =>
+        });
+        miFontLarger.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             var baseSize = _config.UiItem.CurrentFontSize > 0 ? _config.UiItem.CurrentFontSize : 14;
             await SetFontSizeAsync(Math.Min(24, baseSize + 1));
-        };
-        miFontDefault.Click += async (_, _) => await SetFontSizeAsync(0);
+        });
+        miFontDefault.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetFontSizeAsync(0));
 
         Loc.Watch(this, () =>
         {
@@ -165,11 +165,18 @@ public partial class MainWindow
                 windowChromeBorder.Padding = isMax ? OffScreenMargin : new Thickness(0);
             }
         };
+        Closed += (_, _) =>
+        {
+            _minimalTransitionCts?.Cancel();
+            _minimalTransitionCts?.Dispose();
+            _minimalTransitionCts = null;
+            RestoreLayeredWindow(TryGetPlatformHandle()?.Handle ?? IntPtr.Zero);
+        };
     }
 
     private void InitV2FluxMenu()
     {
-        miV2FluxDisarmKs.Click += async (_, _) =>
+        miV2FluxDisarmKs.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             try
             {
@@ -187,21 +194,21 @@ public partial class MainWindow
                 StatusBarViewModel.Instance.RefreshKillSwitchStatus();
                 StatusBarViewModel.Instance.RefreshHealth();
             }
-        };
+        });
         miV2FluxDiagLog.Click += MenuV2FluxDiagnosticLog_Click;
-        miV2FluxShowMihomo.Click += async (_, _) => await V2FluxConfigDialogs.ShowLoadedMihomoAsync(this);
-        miV2FluxShowXray.Click += async (_, _) => await V2FluxConfigDialogs.ShowLoadedXrayAsync(this);
+        miV2FluxShowMihomo.Click += (_, _) => V2FluxUiAction.Dispatch(() => V2FluxConfigDialogs.ShowLoadedMihomoAsync(this));
+        miV2FluxShowXray.Click += (_, _) => V2FluxUiAction.Dispatch(() => V2FluxConfigDialogs.ShowLoadedXrayAsync(this));
+        miV2FluxShowSubRules.Click += (_, _) => V2FluxUiAction.Dispatch(() => V2FluxConfigDialogs.ShowActiveProfileRulesAsync(this));
         miV2FluxConfigEditor.Click += MenuFullConfigTemplate_Click;
-        miV2FluxExit.Click += async (_, _) =>
-        {
-            if (V2FluxHost.Guard.IsHardKillSwitchArmed)
+        miV2FluxExit.Click += (_, _) => V2FluxUiAction.Dispatch(() =>
+            V2FluxUiAction.ExitAsync(async () =>
             {
-                NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_KillExiting"));
-                await V2FluxHost.Guard.OnAppClosingAsync();
-            }
-            await AppManager.Instance.AppExitAsync(false);
-            AppManager.Instance.Shutdown(true);
-        };
+                if (V2FluxHost.Guard.IsHardKillSwitchArmed)
+                {
+                    NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_KillExiting"));
+                    await V2FluxHost.Guard.OnAppClosingAsync();
+                }
+            }, () => AppManager.Instance.AppExitAsync(false), () => AppManager.Instance.Shutdown(true)));
     }
 
     private void EnsureChildViews()
@@ -227,6 +234,7 @@ public partial class MainWindow
             };
             _homeView.OpenSubscriptionWorkflowRequested += () => MenuSubscriptionWorkflow_Click(null, new RoutedEventArgs());
             _homeView.MinimalModeChanged += ApplyMinimalWindowMode;
+            _homeView.MinimalModeTransitionRequested = TransitionMinimalWindowModeAsync;
         }
     }
 
@@ -256,7 +264,78 @@ public partial class MainWindow
         return new PixelPoint(x, y);
     }
 
+    private CancellationTokenSource? _minimalTransitionCts;
+    private PixelPoint? _savedFullPosition;
+    private PixelPoint? _minimalAutoPosition;
+    private bool _minimalAddedLayered;
+    private IntPtr _minimalOriginalExStyle;
+    private const double MinimalFadeOutMs = 130.0;
+    private const double MinimalFadeInMs = 210.0;
+    private const int GwlExStyle = -20;
+    private static readonly IntPtr WsExLayered = new(0x00080000);
+    private const uint LwaAlpha = 0x00000002;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr GetWindowLongPtrW(IntPtr hWnd, int nIndex);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr SetWindowLongPtrW(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);
+
+    internal static double EaseInOutSine(double t)
+    {
+        var c = Math.Clamp(t, 0.0, 1.0);
+        return -(Math.Cos(Math.PI * c) - 1.0) / 2.0;
+    }
+
+    internal static byte ComputeDissolveAlpha(double progress, bool fadeIn)
+    {
+        var eased = EaseInOutSine(progress);
+        var factor = fadeIn ? eased : 1.0 - eased;
+        return (byte)Math.Clamp((int)Math.Round(factor * 255.0), 0, 255);
+    }
+
+    private async Task WaitAnimationFrameAsync(CancellationToken token)
+    {
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var reg = token.Register(() => tcs.TrySetCanceled(token));
+        RequestAnimationFrame(_ => tcs.TrySetResult());
+        await tcs.Task;
+    }
+
+    internal static PixelPoint ClampPositionToWorkingArea(
+        PixelPoint pos,
+        int pxW,
+        int pxH,
+        PixelRect? workingArea)
+    {
+        var x = pos.X;
+        var y = pos.Y;
+        if (workingArea is { } area)
+        {
+            x = pxW >= area.Width ? area.X : Math.Clamp(x, area.X, area.Right - pxW);
+            y = pxH >= area.Height ? area.Y : Math.Clamp(y, area.Y, area.Bottom - pxH);
+        }
+        return new PixelPoint(x, y);
+    }
+
     internal void ApplyMinimalWindowMode(bool minimal)
+    {
+        _minimalTransitionCts?.Cancel();
+        _minimalTransitionCts?.Dispose();
+        _minimalTransitionCts = null;
+
+        var hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        RestoreLayeredWindow(hwnd);
+        windowChromeBorder.RenderTransform = null;
+        windowChromeBorder.Opacity = 1.0;
+
+        ApplyMinimalWindowModeImmediate(minimal);
+    }
+
+    private void ApplyMinimalWindowModeImmediate(bool minimal)
     {
         navTabsScroll.IsVisible = !minimal;
         btnV2FluxMenu.IsVisible = !minimal;
@@ -277,8 +356,10 @@ public partial class MainWindow
         }
 
         var oldPos = Position;
-        var oldPxW = (int)Math.Round((Bounds.Width > 0 ? Bounds.Width : Width) * scale);
-        var oldPxH = (int)Math.Round((Bounds.Height > 0 ? Bounds.Height : Height) * scale);
+        var oldW = ClientSize.Width > 0 ? ClientSize.Width : (Bounds.Width > 0 ? Bounds.Width : Width);
+        var oldH = ClientSize.Height > 0 ? ClientSize.Height : (Bounds.Height > 0 ? Bounds.Height : Height);
+        var oldPxW = (int)Math.Round(oldW * scale);
+        var oldPxH = (int)Math.Round(oldH * scale);
         if (WindowState == WindowState.Maximized && workingArea is { } maxArea)
         {
             oldPos = maxArea.Position;
@@ -286,15 +367,30 @@ public partial class MainWindow
             oldPxH = maxArea.Height;
         }
 
+        double targetW;
+        double targetH;
+        double finalMinW;
+        double finalMinH;
+        var restoreMaximized = false;
+        PixelPoint targetPos;
+
         if (minimal)
         {
             if (!_isMinimalWindowMode)
             {
                 _savedFullWindowState = WindowState;
-                if (WindowState == WindowState.Normal && Width >= 860 && Height >= 600)
+                if (WindowState == WindowState.Normal)
                 {
-                    _savedFullWidth = Width;
-                    _savedFullHeight = Height;
+                    _savedFullPosition = oldPos;
+                    if (oldW >= 860 && oldH >= 600)
+                    {
+                        _savedFullWidth = oldW;
+                        _savedFullHeight = oldH;
+                    }
+                }
+                else
+                {
+                    _savedFullPosition = null;
                 }
                 if (WindowState == WindowState.Maximized)
                 {
@@ -306,40 +402,194 @@ public partial class MainWindow
             {
                 SelectNavTabCore(0);
             }
-            const double minModeW = 460;
-            const double minModeH = 580;
-            MinWidth = 420;
-            MinHeight = 520;
-            Width = minModeW;
-            Height = minModeH;
-            Position = ComputeCenteredPosition(
-                oldPos,
-                oldPxW,
-                oldPxH,
-                (int)Math.Round(minModeW * scale),
-                (int)Math.Round(minModeH * scale),
-                workingArea);
-        }
-        else if (_isMinimalWindowMode)
-        {
-            _isMinimalWindowMode = false;
-            var targetW = Math.Max(860, _savedFullWidth);
-            var targetH = Math.Max(600, _savedFullHeight);
-            MinWidth = 860;
-            MinHeight = 600;
-            Width = targetW;
-            Height = targetH;
-            Position = ComputeCenteredPosition(
+            targetW = 460;
+            targetH = 580;
+            finalMinW = 420;
+            finalMinH = 520;
+            targetPos = ComputeCenteredPosition(
                 oldPos,
                 oldPxW,
                 oldPxH,
                 (int)Math.Round(targetW * scale),
                 (int)Math.Round(targetH * scale),
                 workingArea);
-            if (_savedFullWindowState == WindowState.Maximized)
+            _minimalAutoPosition = targetPos;
+        }
+        else if (_isMinimalWindowMode)
+        {
+            _isMinimalWindowMode = false;
+            targetW = Math.Max(860, _savedFullWidth);
+            targetH = Math.Max(600, _savedFullHeight);
+            finalMinW = 860;
+            finalMinH = 600;
+            restoreMaximized = _savedFullWindowState == WindowState.Maximized;
+
+            var targetPxW = (int)Math.Round(targetW * scale);
+            var targetPxH = (int)Math.Round(targetH * scale);
+            var userDraggedMini = _minimalAutoPosition is { } autoPos
+                && (Math.Abs(oldPos.X - autoPos.X) > 4 || Math.Abs(oldPos.Y - autoPos.Y) > 4);
+
+            targetPos = !userDraggedMini && _savedFullPosition is { } savedPos
+                ? ClampPositionToWorkingArea(savedPos, targetPxW, targetPxH, workingArea)
+                : ComputeCenteredPosition(oldPos, oldPxW, oldPxH, targetPxW, targetPxH, workingArea);
+            _minimalAutoPosition = null;
+        }
+        else
+        {
+            return;
+        }
+
+        // Let Avalonia apply client size and position natively (avoids Win32 outer-rect shrink from DWM borders).
+        MinWidth = finalMinW;
+        MinHeight = finalMinH;
+        Width = targetW;
+        Height = targetH;
+        Position = targetPos;
+        mainSectionHost.Opacity = 1.0;
+
+        if (restoreMaximized)
+        {
+            WindowState = WindowState.Maximized;
+        }
+    }
+
+    private void EnsureLayeredWindow(IntPtr hwnd)
+    {
+        if (!OperatingSystem.IsWindows() || hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+        var exStyle = GetWindowLongPtrW(hwnd, GwlExStyle);
+        if (!_minimalAddedLayered && (exStyle.ToInt64() & WsExLayered.ToInt64()) == 0)
+        {
+            _minimalOriginalExStyle = exStyle;
+            _minimalAddedLayered = true;
+            SetWindowLongPtrW(hwnd, GwlExStyle, new IntPtr(exStyle.ToInt64() | WsExLayered.ToInt64()));
+        }
+        SetLayeredWindowAttributes(hwnd, 0, 255, LwaAlpha);
+    }
+
+    private void RestoreLayeredWindow(IntPtr hwnd)
+    {
+        if (!OperatingSystem.IsWindows() || hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+        SetLayeredWindowAttributes(hwnd, 0, 255, LwaAlpha);
+        if (_minimalAddedLayered)
+        {
+            _minimalAddedLayered = false;
+            SetWindowLongPtrW(hwnd, GwlExStyle, _minimalOriginalExStyle);
+        }
+    }
+
+    private async Task TransitionMinimalWindowModeAsync(bool minimal, Action applyHomeLayout)
+    {
+        _minimalTransitionCts?.Cancel();
+        _minimalTransitionCts?.Dispose();
+        _minimalTransitionCts = null;
+
+        var hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        var canAnimate = OperatingSystem.IsWindows()
+            && IsVisible
+            && IsLoaded
+            && hwnd != IntPtr.Zero
+            && WindowState != WindowState.Minimized;
+
+        if (!canAnimate)
+        {
+            applyHomeLayout();
+            ApplyMinimalWindowMode(minimal);
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _minimalTransitionCts = cts;
+        var token = cts.Token;
+
+        try
+        {
+            EnsureLayeredWindow(hwnd);
+            windowChromeBorder.RenderTransformOrigin = RelativePoint.Center;
+            var outScale = new Avalonia.Media.ScaleTransform(1.0, 1.0);
+            var endOutScale = minimal ? 0.96 : 1.025;
+            windowChromeBorder.RenderTransform = outScale;
+
+            // Phase 1: Smooth VSync-locked fade-out + directional scale-out (no resize/relayout -> zero DWM stretching).
+            var fadeOutWatch = System.Diagnostics.Stopwatch.StartNew();
+            while (!token.IsCancellationRequested && IsVisible)
             {
-                WindowState = WindowState.Maximized;
+                var progress = Math.Clamp(fadeOutWatch.Elapsed.TotalMilliseconds / MinimalFadeOutMs, 0.0, 1.0);
+                var eased = EaseInOutSine(progress);
+                var curScale = 1.0 + ((endOutScale - 1.0) * eased);
+                outScale.ScaleX = curScale;
+                outScale.ScaleY = curScale;
+                windowChromeBorder.Opacity = 1.0 - eased;
+                SetLayeredWindowAttributes(hwnd, 0, ComputeDissolveAlpha(progress, fadeIn: false), LwaAlpha);
+                if (progress >= 1.0)
+                {
+                    break;
+                }
+                await WaitAnimationFrameAsync(token);
             }
+
+            if (token.IsCancellationRequested || !ReferenceEquals(_minimalTransitionCts, cts))
+            {
+                return;
+            }
+
+            // Phase 2: Atomic swap while invisible (alpha = 0, Opacity = 0).
+            SetLayeredWindowAttributes(hwnd, 0, 0, LwaAlpha);
+            windowChromeBorder.Opacity = 0.0;
+            applyHomeLayout();
+            ApplyMinimalWindowModeImmediate(minimal);
+
+            // Wait two VSync frames so Avalonia and DXGI finish presenting the crisp final window size.
+            await WaitAnimationFrameAsync(token);
+            await WaitAnimationFrameAsync(token);
+
+            if (token.IsCancellationRequested || !ReferenceEquals(_minimalTransitionCts, cts))
+            {
+                return;
+            }
+
+            // Phase 3: Smooth VSync-locked fade-in + subtle directional scale settle.
+            var startInScale = minimal ? 1.04 : 0.955;
+            var inScale = new Avalonia.Media.ScaleTransform(startInScale, startInScale);
+            windowChromeBorder.RenderTransform = inScale;
+
+            var fadeInWatch = System.Diagnostics.Stopwatch.StartNew();
+            while (!token.IsCancellationRequested && IsVisible)
+            {
+                var progress = Math.Clamp(fadeInWatch.Elapsed.TotalMilliseconds / MinimalFadeInMs, 0.0, 1.0);
+                var eased = EaseInOutSine(progress);
+                var curScale = startInScale + ((1.0 - startInScale) * eased);
+                inScale.ScaleX = curScale;
+                inScale.ScaleY = curScale;
+                windowChromeBorder.Opacity = eased;
+                SetLayeredWindowAttributes(hwnd, 0, ComputeDissolveAlpha(progress, fadeIn: true), LwaAlpha);
+                if (progress >= 1.0)
+                {
+                    break;
+                }
+                await WaitAnimationFrameAsync(token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer transition superseded this one.
+        }
+        finally
+        {
+            if (ReferenceEquals(_minimalTransitionCts, cts))
+            {
+                _minimalTransitionCts = null;
+                windowChromeBorder.RenderTransform = null;
+                windowChromeBorder.Opacity = 1.0;
+                mainSectionHost.Opacity = 1.0;
+                RestoreLayeredWindow(hwnd);
+            }
+            cts.Dispose();
         }
     }
 
@@ -356,6 +606,7 @@ public partial class MainWindow
         {
             _monitoringView = new V2FluxMonitoringView();
             _monitoringView.AttachViews(_msgView, _clashConnectionsView, _clashProxiesView, ViewModel.ClashConnectionsViewModel);
+            _monitoringView.ActiveTabChanged += _ => UpdateConnectionsProcessLookup();
             _monitoringView.ExportDiagLogRequested += () => MenuV2FluxDiagnosticLog_Click(null, new RoutedEventArgs());
         }
         return _monitoringView;
@@ -408,6 +659,10 @@ public partial class MainWindow
                 SelectNavTabCore(targetIndex);
             }
         }
+        catch (Exception ex)
+        {
+            ServiceLib.Common.Logging.SaveLog($"MainWindow.TryLeaveSettingsTabAsync: {ex.GetType().Name}");
+        }
         finally
         {
             _promptingLeaveSettings = false;
@@ -449,6 +704,20 @@ public partial class MainWindow
                 mainSectionHost.Content = _homeView;
                 break;
         }
+        UpdateConnectionsProcessLookup();
+    }
+
+    private bool _connectionsProcessLookupActive;
+
+    private void UpdateConnectionsProcessLookup()
+    {
+        var active = _activeNavIndex == 2 && _monitoringView?.ActiveTabIndex == 1;
+        if (active == _connectionsProcessLookupActive)
+        {
+            return;
+        }
+        _connectionsProcessLookupActive = active;
+        _ = ServiceLib.V2Flux.Application.ConnectionService.SetProcessLookupActiveAsync(active);
     }
 
     private V2FluxSettingsView CreateSettingsView()

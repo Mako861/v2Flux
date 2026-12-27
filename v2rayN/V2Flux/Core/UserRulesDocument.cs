@@ -91,7 +91,7 @@ public static class UserRulesDocument
                 if (body.StartsWith("off:", StringComparison.OrdinalIgnoreCase))
                 {
                     var rest = body[4..].Trim();
-                    if (TryParseRule(rest, out var disabledRule, out var disabledError))
+                    if (TryParseRule(rest, out var disabledRule, out var disabledError, proxyName))
                     {
                         disabledRule = disabledRule with { Enabled = false, Placement = currentPlacement };
                         result.Add(new UserRuleEntry
@@ -110,7 +110,7 @@ public static class UserRulesDocument
                     {
                         Kind = UserRuleEntryKind.Invalid,
                         Raw = line,
-                        Error = string.Format(V2FluxText.Get("RuleErrorDisabled"), disabledError),
+                    Error = string.Format(V2FluxText.Get("RuleErrorDisabled"), disabledError),
                         LineNumber = lineNumber,
                     });
                     continue;
@@ -131,7 +131,7 @@ public static class UserRulesDocument
                 continue;
             }
 
-            if (TryParseRule(line, out var rule, out var error))
+            if (TryParseRule(line, out var rule, out var error, proxyName))
             {
                 rule = rule with { Placement = currentPlacement };
                 result.Add(new UserRuleEntry
@@ -213,7 +213,7 @@ public static class UserRulesDocument
         }
         // Regex values may contain commas (e.g. ^a{1,2}$); other matchers use a
         // simple comma-separated raw syntax where a comma is ambiguous.
-        if (value.Any(char.IsControl) || (!RuleValueUtil.IsRegexType(type) && value.Contains(',')))
+        if (XrayRuleConverter.HasUnsafeLineCharacters(rule.Value!) || (!RuleValueUtil.IsRegexType(type) && value.Contains(',')))
         {
             return V2FluxText.Get("RuleErrorCharacters");
         }
@@ -236,7 +236,8 @@ public static class UserRulesDocument
 
         return type switch
         {
-            "IP-CIDR" or "SRC-IP-CIDR" => ValidateCidr(value, AddressFamily.InterNetwork),
+            "IP-CIDR" => ValidateCidr(value, AddressFamily.InterNetwork),
+            "SRC-IP-CIDR" => ValidateCidr(value, value.Contains(':') ? AddressFamily.InterNetworkV6 : AddressFamily.InterNetwork),
             "IP-CIDR6" => ValidateCidr(value, AddressFamily.InterNetworkV6),
             "DST-PORT" or "SRC-PORT" => ValidatePort(value),
             "NETWORK" => value.ToLowerInvariant() is "tcp" or "udp" ? null : V2FluxText.Get("RuleErrorNetwork"),
@@ -270,7 +271,7 @@ public static class UserRulesDocument
         }
     }
 
-    internal static bool TryParseRule(string line, out UserRule rule, out string error)
+    internal static bool TryParseRule(string line, out UserRule rule, out string error, string? proxyName = null)
     {
         rule = null!;
         error = string.Empty;
@@ -325,9 +326,12 @@ public static class UserRulesDocument
 
         if (value.Length == 0)
         {
-            error = V2FluxText.Get("RuleErrorEmptyType");
+            error = V2FluxText.Get("RuleErrorEmpty");
             return false;
         }
+        if (!string.IsNullOrWhiteSpace(proxyName) && string.Equals(proxyName, policyText, StringComparison.OrdinalIgnoreCase)
+            && !TryNormalizePolicy(policyText, out _))
+            policyText = "PROXY";
         if (!TryNormalizePolicy(policyText, out var policy))
         {
             error = V2FluxText.Get("RuleErrorPolicy") + policyText;
@@ -379,7 +383,8 @@ public static class UserRulesDocument
         {
             return V2FluxText.Get("RuleErrorCidr");
         }
-        if (!IPAddress.TryParse(parts[0], out var address) || address.AddressFamily != family)
+        if (parts[0].Contains('%') || !IPAddress.TryParse(parts[0], out var address) || address.AddressFamily != family
+            || (family == AddressFamily.InterNetwork && parts[0] != address.ToString()))
         {
             return family == AddressFamily.InterNetwork ? V2FluxText.Get("RuleErrorIPv4") : V2FluxText.Get("RuleErrorIPv6");
         }

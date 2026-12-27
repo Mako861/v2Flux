@@ -63,17 +63,17 @@ public partial class V2FluxMsgView : ReactiveUserControl<MsgViewModel>
         }, DispatcherPriority.Render);
     }
 
-    private async void menuMsgViewCopy_Click(object? sender, RoutedEventArgs e)
+    private void menuMsgViewCopy_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         var data = txtMsg.SelectedText.TrimEx();
         await AvaUtils.SetClipboardData(this, data);
-    }
+    });
 
-    private async void menuMsgViewCopyAll_Click(object? sender, RoutedEventArgs e)
+    private void menuMsgViewCopyAll_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         var data = txtMsg.Text.TrimEx();
         await AvaUtils.SetClipboardData(this, data);
-    }
+    });
 
     private void menuMsgViewClear_Click(object? sender, RoutedEventArgs e)
     {

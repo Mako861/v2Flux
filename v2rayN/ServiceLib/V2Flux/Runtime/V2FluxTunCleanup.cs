@@ -5,6 +5,8 @@ namespace ServiceLib.V2Flux.Runtime;
 
 internal static class V2FluxTunCleanup
 {
+    private static readonly TimeSpan RemoveTimeout = TimeSpan.FromSeconds(10);
+
     internal static string DeviceId(string name)
     {
         var guid = new Guid(MD5.HashData(Encoding.UTF8.GetBytes(name)));
@@ -12,27 +14,39 @@ internal static class V2FluxTunCleanup
     }
 
     [SupportedOSPlatform("windows")]
-    internal static async Task<bool> RemoveTunDevicesAsync()
+    internal static async Task<bool> RemoveTunDevicesAsync(CancellationToken cancellationToken = default, TimeSpan? timeout = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var targets = TunInterfaceProbe.GetPresentAdaptersInManagedApi(
             [V2FluxConstants.TunDeviceName, "wintunsingbox_tun", "xray_tun"]);
         if (targets.Length == 0)
         {
             return false;
         }
-        await Task.WhenAll(targets.Select(RemoveAsync));
+        var effectiveTimeout = timeout ?? RemoveTimeout;
+        await Task.WhenAll(targets.Select(name => RemoveAsync(name, cancellationToken, effectiveTimeout)));
         return true;
     }
 
     [SupportedOSPlatform("windows")]
-    private static async Task RemoveAsync(string name)
+    private static async Task RemoveAsync(string name, CancellationToken cancellationToken, TimeSpan timeout)
     {
         const int noSuchDevice = unchecked((int)0xE000020B);
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(timeout);
         try
         {
             await Cli.Wrap(Path.Combine(Environment.SystemDirectory, "pnputil.exe"))
                 .WithArguments(["/remove-device", DeviceId(name)])
-                .ExecuteAsync();
+                .ExecuteAsync(timeoutCts.Token);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            Logging.SaveLog($"{nameof(V2FluxTunCleanup)}: pnputil timed out removing {name} after {timeout.TotalSeconds:F0} s");
         }
         catch (CommandExecutionException ex) when (ex.ExitCode == noSuchDevice)
         {

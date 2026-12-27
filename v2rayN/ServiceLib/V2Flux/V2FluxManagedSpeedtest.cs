@@ -4,6 +4,7 @@ using ServiceLib.Enums;
 using ServiceLib.Manager;
 using ServiceLib.Models.Dto;
 using ServiceLib.Models.Entities;
+using ServiceLib.V2Flux.Security;
 
 namespace ServiceLib.V2Flux;
 
@@ -35,7 +36,7 @@ public static class V2FluxManagedSpeedtest
             {
                 continue;
             }
-            var protocol = ob["protocol"]?.GetValue<string>() ?? string.Empty;
+            var protocol = TryReadString(ob["protocol"]) ?? string.Empty;
             if (NonProxyProtocols.Contains(protocol))
             {
                 continue;
@@ -47,9 +48,9 @@ public static class V2FluxManagedSpeedtest
             }
 
             // Flat settings (Xray 26.12+)
-            if (settings["address"] is JsonValue flatAddrNode && flatAddrNode.TryGetValue<string>(out var flatAddrRaw))
+            if (TryReadString(settings["address"]) is { } flatAddrRaw)
             {
-                var addr = flatAddrRaw?.Trim();
+                var addr = flatAddrRaw.Trim();
                 var p = TryReadInt(settings["port"]);
                 if (!string.IsNullOrEmpty(addr) && p > 0)
                 {
@@ -62,7 +63,7 @@ public static class V2FluxManagedSpeedtest
             // VLESS / VMess
             if (settings["vnext"] is JsonArray vnext && vnext.Count > 0 && vnext[0] is JsonObject v0)
             {
-                var addr = v0["address"]?.GetValue<string>()?.Trim();
+                var addr = TryReadString(v0["address"])?.Trim();
                 var p = TryReadInt(v0["port"]);
                 if (!string.IsNullOrEmpty(addr) && p > 0)
                 {
@@ -75,7 +76,7 @@ public static class V2FluxManagedSpeedtest
             // Trojan / Shadowsocks / SOCKS / HTTP
             if (settings["servers"] is JsonArray servers && servers.Count > 0 && servers[0] is JsonObject s0)
             {
-                var addr = s0["address"]?.GetValue<string>()?.Trim();
+                var addr = TryReadString(s0["address"])?.Trim();
                 var p = TryReadInt(s0["port"]);
                 if (!string.IsNullOrEmpty(addr) && p > 0)
                 {
@@ -88,7 +89,7 @@ public static class V2FluxManagedSpeedtest
             // Direct address/port (e.g. WireGuard peers[0].endpoint)
             if (settings["peers"] is JsonArray peers && peers.Count > 0 && peers[0] is JsonObject p0)
             {
-                var ep = p0["endpoint"]?.GetValue<string>()?.Trim();
+                var ep = TryReadString(p0["endpoint"])?.Trim();
                 if (!string.IsNullOrEmpty(ep))
                 {
                     var lastColon = ep.LastIndexOf(':');
@@ -247,13 +248,13 @@ public static class V2FluxManagedSpeedtest
                 {
                     continue;
                 }
-                var tag = ob["tag"]?.GetValue<string>();
+                var tag = TryReadString(ob["tag"]);
                 if (!string.IsNullOrEmpty(tag))
                 {
                     localTags.Add(tag);
                 }
 
-                var protocol = ob["protocol"]?.GetValue<string>() ?? string.Empty;
+                var protocol = TryReadString(ob["protocol"]) ?? string.Empty;
                 if (primaryTag is null && !NonProxyProtocols.Contains(protocol))
                 {
                     primaryTag = !string.IsNullOrEmpty(tag) ? tag : $"ob_{i}";
@@ -280,8 +281,8 @@ public static class V2FluxManagedSpeedtest
                     continue;
                 }
                 var clone = (JsonObject)ob.DeepClone();
-                var protocol = clone["protocol"]?.GetValue<string>() ?? string.Empty;
-                var origTag = clone["tag"]?.GetValue<string>();
+                var protocol = TryReadString(clone["protocol"]) ?? string.Empty;
+                var origTag = TryReadString(clone["tag"]);
                 if (string.IsNullOrEmpty(origTag))
                 {
                     origTag = !assignedPrimary && !NonProxyProtocols.Contains(protocol)
@@ -295,7 +296,7 @@ public static class V2FluxManagedSpeedtest
                 clone["tag"] = prefix + origTag;
 
                 if (clone["proxySettings"] is JsonObject proxySettings
-                    && proxySettings["tag"]?.GetValue<string>() is { Length: > 0 } psTag
+                    && TryReadString(proxySettings["tag"]) is { Length: > 0 } psTag
                     && localTags.Contains(psTag))
                 {
                     proxySettings["tag"] = prefix + psTag;
@@ -303,7 +304,7 @@ public static class V2FluxManagedSpeedtest
 
                 if (clone["streamSettings"] is JsonObject streamSettings
                     && streamSettings["sockopt"] is JsonObject sockopt
-                    && sockopt["dialerProxy"]?.GetValue<string>() is { Length: > 0 } dpTag
+                    && TryReadString(sockopt["dialerProxy"]) is { Length: > 0 } dpTag
                     && localTags.Contains(dpTag))
                 {
                     sockopt["dialerProxy"] = prefix + dpTag;
@@ -368,12 +369,7 @@ public static class V2FluxManagedSpeedtest
         var json = root.ToJsonString();
         if (!string.IsNullOrWhiteSpace(outputPath))
         {
-            var dir = Path.GetDirectoryName(outputPath);
-            if (!string.IsNullOrEmpty(dir))
-            {
-                Directory.CreateDirectory(dir);
-            }
-            File.WriteAllText(outputPath, json);
+            FileAclHelper.WriteAllBytesOwnerOnly(outputPath, Encoding.UTF8.GetBytes(json));
         }
 
         ret.Success = true;
@@ -421,11 +417,14 @@ public static class V2FluxManagedSpeedtest
         }
     }
 
+    private static string? TryReadString(JsonNode? node)
+        => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
     private static int AllocateFreePort(ref int nextPort, HashSet<int> usedPorts)
     {
         for (var p = nextPort; p < Global.MaxPort; p++)
         {
-            if (usedPorts.Contains(p))
+            if (usedPorts.Contains(p) || !PortUtils.CanBindLoopbackPort(p))
             {
                 continue;
             }
@@ -438,7 +437,7 @@ public static class V2FluxManagedSpeedtest
 
     private static void FlattenLegacyOutbound(JsonObject outbound)
     {
-        var protocol = outbound["protocol"]?.GetValue<string>()?.ToLowerInvariant();
+        var protocol = TryReadString(outbound["protocol"])?.ToLowerInvariant();
         if (outbound["settings"] is not JsonObject settings)
         {
             return;

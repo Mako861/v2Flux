@@ -53,20 +53,21 @@ internal static class ManagedConfigInputs
         return new TunSettings(
             Stack: string.IsNullOrWhiteSpace(item.Stack) ? "system" : item.Stack,
             StrictRoute: true,
-            Mtu: item.Mtu > 0 ? item.Mtu : 9000,
+            Mtu: item.Mtu > 0 ? item.Mtu : 1500,
             DnsMode: enhancedMode,
             RouteExcludeAddress: null,
             AutoRoute: true,
             IPv6: item.EnableIPv6Address,
             TunDnsMode: "hijack",
-            DirectDnsForDirectRules: v2flux?.DirectDnsForDirectRules ?? true);
+            DirectDnsForDirectRules: v2flux?.DirectDnsForDirectRules ?? true,
+            UdpTimeoutSeconds: 60);
     }
 
     internal static string TunFingerprint(TunSettings tun)
         => string.Join('|',
             tun.Stack, tun.StrictRoute, tun.Mtu, tun.DnsMode, tun.TunDnsMode ?? string.Empty,
             tun.RouteExcludeAddress is null ? string.Empty : string.Join(",", tun.RouteExcludeAddress),
-            tun.Device, tun.FakeIpRange, tun.AutoRoute, tun.IPv6, tun.DirectDnsForDirectRules);
+            tun.Device, tun.FakeIpRange, tun.AutoRoute, tun.IPv6, tun.DirectDnsForDirectRules, tun.UdpTimeoutSeconds);
 
     internal static string ResolveXrayProcessPath()
     {
@@ -133,9 +134,15 @@ internal static class ManagedConfigInputs
         builder.Append("rules=").Append(string.Join('\u001e', state.Converted.Lines)).Append('\n');
         builder.Append("catch=").Append(state.Converted.CatchAllPolicy).Append('\n');
         builder.Append("incomplete=").Append(state.Converted.Report.Incomplete).Append('\n');
-        builder.Append("user=").Append(RuleSignature(userRules)).Append('\n');
-        builder.Append("global=").Append(RuleSignature(globalRules)).Append('\n');
-        builder.Append("globalReject=").Append(includeSubscriptionRejectInGlobal).Append('\n');
+        if (mode == MihomoMode.Global)
+        {
+            builder.Append("global=").Append(RuleSignature(globalRules)).Append('\n');
+            builder.Append("globalReject=").Append(includeSubscriptionRejectInGlobal).Append('\n');
+        }
+        else
+        {
+            builder.Append("user=").Append(RuleSignature(userRules)).Append('\n');
+        }
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
     }
 

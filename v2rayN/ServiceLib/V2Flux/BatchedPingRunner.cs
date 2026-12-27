@@ -7,8 +7,8 @@ public sealed record PingBatchProgress(int Completed, int Total);
 public sealed record PingBatchItemResult<T>(T Item, int ElapsedMs, bool Succeeded);
 
 /// <summary>
-/// Runs ping probes in bounded batches (default max 10 concurrent) and starts
-/// each item's Stopwatch strictly after acquiring a SemaphoreSlim slot so queue
+/// Runs ping probes with bounded concurrency (default max 10 concurrent) and starts
+/// each item's Stopwatch strictly when a worker takes the item so queue
 /// wait time never inflates measured latency.
 /// </summary>
 public static class BatchedPingRunner
@@ -27,21 +27,31 @@ public static class BatchedPingRunner
             return [];
         }
 
-        var limit = Math.Clamp(maxConcurrency, 1, DefaultMaxConcurrency);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxConcurrency);
+        var limit = maxConcurrency;
         var results = new PingBatchItemResult<T>[items.Count];
         var completed = 0;
         var total = items.Count;
 
-        using var semaphore = new SemaphoreSlim(limit, limit);
-        var tasks = new Task[total];
-
-        for (var i = 0; i < total; i++)
+        var nextIndex = -1;
+        var workerCount = Math.Min(limit, total);
+        var workers = new Task[workerCount];
+        for (var worker = 0; worker < workerCount; worker++)
         {
-            var index = i;
-            var item = items[index];
-            tasks[index] = Task.Run(async () =>
+            workers[worker] = RunWorkerAsync();
+        }
+
+        await Task.WhenAll(workers).ConfigureAwait(false);
+        return results;
+
+        async Task RunWorkerAsync()
+        {
+            while (true)
             {
-                await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                var index = Interlocked.Increment(ref nextIndex);
+                if (index >= total) return;
+                var item = items[index];
                 var sw = new Stopwatch();
                 var succeeded = false;
                 try
@@ -52,16 +62,12 @@ public static class BatchedPingRunner
                 finally
                 {
                     sw.Stop();
-                    semaphore.Release();
                 }
 
                 results[index] = new PingBatchItemResult<T>(item, (int)sw.ElapsedMilliseconds, succeeded);
                 var done = Interlocked.Increment(ref completed);
                 progress?.Report(new PingBatchProgress(done, total));
-            }, cancellationToken);
+            }
         }
-
-        await Task.WhenAll(tasks).ConfigureAwait(false);
-        return results;
     }
 }

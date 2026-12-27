@@ -42,6 +42,7 @@ public partial class V2FluxSubEditWindow : WindowBase<SubEditViewModel>
 
             this.BindCommand(ViewModel, vm => vm.SelectPrevProfileCmd, v => v.btnSelectPrevProfile).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.SelectNextProfileCmd, v => v.btnSelectNextProfile).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.ResetRemarksCmd, v => v.btnResetSubName).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.SaveCmd, v => v.btnSave).DisposeWith(disposables);
         });
     }

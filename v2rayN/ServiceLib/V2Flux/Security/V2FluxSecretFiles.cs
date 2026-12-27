@@ -64,8 +64,7 @@ public static class V2FluxSecretFiles
             Buffer.BlockCopy(ciphertext, 0, output, HeaderSize + NonceSize + TagSize, ciphertext.Length);
 
             var tmp = path + ".tmp";
-            File.WriteAllBytes(tmp, output);
-            FileAclHelper.RestrictFileToCurrentUser(tmp);
+            FileAclHelper.WriteAllBytesOwnerOnly(tmp, output);
             File.Move(tmp, path, overwrite: true);
             FileAclHelper.RestrictFileToCurrentUser(path);
         }
@@ -172,6 +171,40 @@ public static class V2FluxSecretFiles
             {
                 Logging.SaveLog($"V2FluxSecretFiles: failed to migrate legacy profile file: {ex.GetType().Name}");
             }
+        }
+
+        // Also migrate orphaned app-generated {guid}.json files left inside guiConfigs/
+        // even if they are no longer referenced by a DB row.
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(normalizedDir, "*.json", SearchOption.TopDirectoryOnly))
+            {
+                var name = Path.GetFileName(file);
+                var stem = Path.GetFileNameWithoutExtension(name);
+                if (!Guid.TryParseExact(stem, "D", out var id)
+                    || !string.Equals(name, $"{id:D}.json", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                var fullPath = Path.GetFullPath(file);
+                if (!fullPath.StartsWith(normalizedDir, comparison) || !seen.Add(fullPath) || IsEncryptedFile(fullPath))
+                {
+                    continue;
+                }
+                try
+                {
+                    WriteEncryptedCopy(fullPath, fullPath, fileKeyOverride);
+                    migrated++;
+                }
+                catch (Exception ex)
+                {
+                    Logging.SaveLog($"V2FluxSecretFiles: failed to migrate orphan profile file: {ex.GetType().Name}");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog($"V2FluxSecretFiles: could not enumerate legacy profile files: {ex.GetType().Name}");
         }
 
         return migrated;

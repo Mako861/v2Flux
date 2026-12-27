@@ -69,6 +69,7 @@ public partial class V2FluxUserRulesWindow : Window
         btnPickApp.Click += async (_, _) => await PickPathRuleAsync(folderMode: false);
         btnPickFolder.Click += async (_, _) => await PickPathRuleAsync(folderMode: true);
         btnDuplicate.Click += (_, _) => DuplicateSelected();
+        btnAutofitColumnWidth.Click += (_, _) => V2FluxGridUtils.AutofitColumns(gridRules);
         btnRaw.Click += (_, _) =>
         {
             tabs.SelectedIndex = 1;
@@ -210,8 +211,7 @@ public partial class V2FluxUserRulesWindow : Window
         txtRawCaret.Text = Loc.Format("V2F_Caret", caret.Line, caret.Column);
     }
 
-    private IBrush? ThemeBrush(string key)
-        => Application.Current?.TryFindResource(key, ActualThemeVariant, out var value) == true ? value as IBrush : null;
+    private IBrush? ThemeBrush(string key) => V2FluxBrushes.Resolve(this, key);
 
     private string GetRawText() => txtRawEditor?.Text ?? string.Empty;
 

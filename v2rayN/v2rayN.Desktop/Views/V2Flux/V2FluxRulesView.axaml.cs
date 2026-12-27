@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Text;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using ServiceLib.V2Flux;
 using V2Flux.Core;
 using V2Flux.Integration;
@@ -13,16 +14,18 @@ namespace v2rayN.Desktop.Views.V2Flux;
 
 public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
 {
-    private readonly List<UserRuleEntry> _entries = [];
+    private readonly RuleDraft[] _drafts = [new(), new()];
+    private RuleDraft Draft => _drafts[_globalRules ? 1 : 0];
+    private List<UserRuleEntry> _entries => Draft.Entries;
     private readonly ObservableCollection<RuleRow> _rows = [];
     private bool _globalRules;
-    private bool _rawMode;
+    private bool _rawMode => Draft.Raw;
     private bool _saving;
     private bool _forceShowV2Flux;
     private bool _forceShowV2RayN;
     private bool _updatingRoutingCombo;
     private string _search = string.Empty;
-    private Action? _undoLastAction;
+    private readonly DispatcherTimer _rawTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
 
     public IReadOnlyList<string> RuleTypes { get; } = UserRuleTextParser.SupportedTypes
         .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
@@ -49,6 +52,8 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
     {
         InitializeComponent();
 
+        _rawTimer.Tick += (_, _) => RefreshRawStatus();
+        txtRawEditor.Document = Draft.Document;
         RefreshPlacementChoices();
         gridRules.ItemsSource = _rows;
         RulesRawEditorTheme.Style(txtRawEditor);
@@ -75,24 +80,26 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
             RefreshRawStatus();
         };
 
-        btnAddRule.Click += async (_, _) => await OpenAddRuleDialogAsync();
-        btnRulesHelp.Click += async (_, _) =>
+        btnAddRule.Click += (_, _) => V2FluxUiAction.Dispatch(() => OpenAddRuleDialogAsync());
+        btnRulesHelp.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (TopLevel.GetTopLevel(this) is Window owner)
             {
                 await new V2FluxDocWindow(Loc.Get("V2F_RulesHelpTitle"), Loc.Get("V2F_RulesHelpBody")).ShowDialog(owner);
             }
-        };
-        btnPickApp.Click += async (_, _) => await PickPathRuleAsync(folderMode: false);
-        btnPickFolder.Click += async (_, _) => await PickPathRuleAsync(folderMode: true);
+        });
+        btnPickRunningProcess.Click += (_, _) => V2FluxUiAction.Dispatch(() => OpenPickProcessDialogAsync());
+        btnPickApp.Click += (_, _) => V2FluxUiAction.Dispatch(() => PickPathRuleAsync(folderMode: false));
+        btnPickFolder.Click += (_, _) => V2FluxUiAction.Dispatch(() => PickPathRuleAsync(folderMode: true));
         btnDuplicate.Click += (_, _) => DuplicateSelected();
+        btnAutofitRules.Click += (_, _) => V2FluxGridUtils.AutofitColumns(gridRules);
         btnUndoLast.Click += (_, _) => RunUndo();
-        btnImportRules.Click += async (_, _) => await ImportRulesAsync();
-        btnExportRules.Click += async (_, _) => await ExportRulesAsync();
+        btnImportRules.Click += (_, _) => V2FluxUiAction.Dispatch(() => ImportRulesAsync());
+        btnExportRules.Click += (_, _) => V2FluxUiAction.Dispatch(() => ExportRulesAsync());
 
         btnPreview.Click += BtnPreview_Click;
-        btnLoadedMihomo.Click += async (_, _) => await ShowLoadedConfigAsync(mihomo: true);
-        btnLoadedXray.Click += async (_, _) => await ShowLoadedConfigAsync(mihomo: false);
+        btnLoadedMihomo.Click += (_, _) => V2FluxUiAction.Dispatch(() => ShowLoadedConfigAsync(mihomo: true));
+        btnLoadedXray.Click += (_, _) => V2FluxUiAction.Dispatch(() => ShowLoadedConfigAsync(mihomo: false));
         btnReset.Click += (_, _) => ReloadCurrentRuleSet();
         btnSave.Click += BtnSave_Click;
 
@@ -135,6 +142,9 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
         ReloadCurrentRuleSet();
         UpdateLoadedButtons();
         RefreshRawCaret();
+
+        AttachedToVisualTree += OnAttachedToVisualTree;
+        DetachedFromVisualTree += OnDetachedFromVisualTree;
 
         Loc.Watch(this, () =>
         {
@@ -214,25 +224,92 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
         {
             return;
         }
+        _rawTimer.Stop();
         _globalRules = globalRules;
+        txtRawEditor.Document = Draft.Document;
         btnSetRules.Classes.Set("active", !_globalRules);
         btnSetGlobal.Classes.Set("active", _globalRules);
-        ClearUndo();
-        ReloadCurrentRuleSet();
+        ShowEditorMode();
+        RebuildRows();
+        RefreshUndo();
+        txtError.Text = string.Empty;
+        SyncDraft();
+        RefreshRawStatus();
+    }
+
+    private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        RuleSaveService.Instance.RulesSaved -= OnExternalRulesSaved;
+        RuleSaveService.Instance.RulesSaved += OnExternalRulesSaved;
+
+        SyncDraft();
+        RefreshRawStatus();
+        UpdateLoadedButtons();
+    }
+
+    private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        _rawTimer.Stop();
+        RuleSaveService.Instance.RulesSaved -= OnExternalRulesSaved;
+    }
+
+    private void OnExternalRulesSaved(bool globalRules)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_saving && _globalRules == globalRules && TopLevel.GetTopLevel(this) is not null)
+            {
+                SyncDraft();
+                UpdateLoadedButtons();
+            }
+        });
+    }
+
+    private static string Persisted(bool globalRules)
+    {
+        var settings = ConfigTextHandler.Config.V2FluxItem;
+        return (globalRules ? settings?.GlobalRulesText : settings?.UserRulesText) ?? string.Empty;
+    }
+
+    private void SyncDraft()
+    {
+        var persisted = Persisted(_globalRules);
+        if (Draft.ShouldReload(persisted))
+            ReloadCurrentRuleSet();
+        else if (Draft.Baseline != persisted)
+            txtError.Text = Loc.Get("V2F_RulesConflict");
     }
 
     private void ReloadCurrentRuleSet()
     {
-        var settings = ConfigTextHandler.Config.V2FluxItem;
-        LoadFromText((_globalRules ? settings?.GlobalRulesText : settings?.UserRulesText) ?? string.Empty);
-        SetRawText(SerializeDocument());
+        Draft.Reset(Persisted(_globalRules));
+        RebuildRows();
+        ClearUndo();
         txtError.Text = string.Empty;
-        UpdateStatus();
         RefreshRawStatus();
+    }
+
+    private async Task<RuleSaveResult> SaveDraftAsync(string text, bool globalRules)
+    {
+        var draft = Draft;
+        var expected = Persisted(globalRules);
+        if (expected != draft.Baseline && expected != text &&
+            await UI.ShowYesNo(Loc.Get("V2F_RulesConflict")) != ButtonResult.Yes)
+            return new(RuleSaveOutcome.Conflict);
+
+        var result = await RuleSaveService.Instance.SaveAsync(text, globalRules,
+            () => Persisted(globalRules) == expected);
+        if (result.Outcome is not (RuleSaveOutcome.Invalid or RuleSaveOutcome.WriteFailed or RuleSaveOutcome.Conflict))
+        {
+            draft.Baseline = text;
+            draft.CleanText = text;
+        }
+        return result;
     }
 
     private void LoadFromText(string text)
     {
+        ClearUndo();
         _entries.Clear();
         _entries.AddRange(UserRulesDocument.Parse(text, MihomoConfigGenerator.ProxyName));
         RebuildRows();

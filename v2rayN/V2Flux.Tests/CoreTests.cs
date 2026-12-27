@@ -643,6 +643,12 @@ public class CoreTests
         const string path = @"F:\SteamLibrary\steamapps\common\MechaBREAK";
         const string expected = @"F:\\SteamLibrary\\steamapps\\common\\MechaBREAK";
         var rules = UserRuleTextParser.Parse($"{type},{path},PROXY", MihomoConfigGenerator.ProxyName);
+        if (type == "PROCESS-NAME-REGEX")
+        {
+            // A full path in a name matcher is also rejected by the editor.
+            await Assert.That(rules).IsEmpty();
+            return;
+        }
         await Assert.That(rules.Single().Value).IsEqualTo(expected);
         var yaml = MihomoConfigGenerator.Generate(new(AdaptedPlan(), ConvertRules("[]"), rules));
         await Assert.That(yaml).Contains($"{type},{expected},{MihomoConfigGenerator.ProxyName}");

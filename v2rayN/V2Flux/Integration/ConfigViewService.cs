@@ -54,7 +54,10 @@ internal sealed class ConfigViewService(PlanStore planStore)
                 Guid.NewGuid().ToString("N"),
                 protectPort,
                 RandomNumberGenerator.GetBytes(16),
-                item.SourceHash));
+                item.SourceHash,
+                Config.V2FluxItem?.DirectXrayEgress != false
+                    ? PhysicalInterfaceDetector.DetectDefaultInterface(V2FluxConstants.TunDeviceName)
+                    : null));
             var (converted, serverDomains) = ManagedConfigInputs.ConvertRouting(item.Source, adapted.Plan, adapted.OutboundProtocols);
             var profileName = string.IsNullOrWhiteSpace(node.Remarks) ? item.Remarks : node.Remarks;
             return BuildPreviewConfig(adapted.Plan, converted, serverDomains, profileName,
@@ -69,23 +72,20 @@ internal sealed class ConfigViewService(PlanStore planStore)
 
     public string? BuildPreviewMihomoConfig(string? userRulesText, string? globalRulesText)
     {
-        lock (planStore.SyncRoot)
+        try
         {
-            try
+            if (planStore.RunningSnapshot() is not { } state)
             {
-                if (!planStore.TryGetRunning(out var state))
-                {
-                    return null;
-                }
-                return BuildPreviewConfig(state.Plan, state.Converted, state.ServerDomainsOrIps,
-                    state.ProfileName, beforeStart: false, state.ControllerPort, state.ControllerSecret,
-                    Config, userRulesText, globalRulesText);
-            }
-            catch (Exception ex)
-            {
-                Logging.SaveLog($"ConfigViewService.{nameof(BuildPreviewMihomoConfig)}: {ex.GetType().Name}");
                 return null;
             }
+            return BuildPreviewConfig(state.Plan, state.Converted, state.ServerDomainsOrIps,
+                state.ProfileName, beforeStart: false, state.ControllerPort, state.ControllerSecret,
+                Config, userRulesText, globalRulesText);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog($"ConfigViewService.{nameof(BuildPreviewMihomoConfig)}: {ex.GetType().Name}");
+            return null;
         }
     }
 
@@ -168,8 +168,8 @@ internal sealed class ConfigViewService(PlanStore planStore)
             headerLines.Add("# v2Flux preview config: what will be applied (not the currently loaded config)");
         }
         headerLines.Add($"# mode: {mode}");
-        headerLines.Add(BuildConversionHeader(converted, mode.ToString()));
-        headerLines.Add($"# user-rules: {rules.Count(x => x.Enabled)}");
+        headerLines.Add(BuildConversionHeader(converted, mode, app.V2FluxItem?.GlobalIncludeSubscriptionReject != false));
+        headerLines.Add($"# user-rules: {(mode == MihomoMode.Global ? globalRules : rules).Count(x => x.Enabled)}");
         foreach (var skipped in converted.Report.Skipped)
             headerLines.Add($"# skip: {CommentLine(skipped)}");
         foreach (var warning in converted.Report.Warnings)
@@ -179,153 +179,294 @@ internal sealed class ConfigViewService(PlanStore planStore)
     }
 
 
+    public ActiveProfileRulesSnapshot? GetActiveProfileRules(ProfileItem? fallbackProfile = null)
+    {
+        if (planStore.RunningSnapshot() is { } state)
+        {
+            return BuildRulesSnapshot(
+                string.IsNullOrWhiteSpace(state.ProfileName) ? "v2Flux" : state.ProfileName,
+                fromRunningPlan: true,
+                state.Converted);
+        }
+
+        if (fallbackProfile is null
+            || !ManagedProfilePolicy.IsManagedProfile(fallbackProfile)
+            || string.IsNullOrWhiteSpace(fallbackProfile.Address))
+        {
+            return null;
+        }
+
+        try
+        {
+            var sourcePath = ManagedConfigInputs.ResolveSourcePath(fallbackProfile.Address);
+            if (!File.Exists(sourcePath))
+            {
+                return null;
+            }
+            var item = XrayPayloadParser.Parse(ServiceLib.V2Flux.Security.V2FluxSecretFiles.ReadAllText(sourcePath)).FirstOrDefault();
+            if (item is null)
+            {
+                return null;
+            }
+            var (bridgePort, protectPort, _) = ResolvePreviewPorts();
+            var adapted = XrayConfigAdapter.Adapt(item.Source, new AdapterOptions(
+                bridgePort,
+                "rules-view-" + Guid.NewGuid().ToString("N"),
+                Guid.NewGuid().ToString("N"),
+                protectPort,
+                RandomNumberGenerator.GetBytes(16),
+                item.SourceHash,
+                Config.V2FluxItem?.DirectXrayEgress != false
+                    ? PhysicalInterfaceDetector.DetectDefaultInterface(V2FluxConstants.TunDeviceName)
+                    : null));
+            var (converted, _) = ManagedConfigInputs.ConvertRouting(item.Source, adapted.Plan, adapted.OutboundProtocols);
+            var profileName = string.IsNullOrWhiteSpace(fallbackProfile.Remarks) ? item.Remarks : fallbackProfile.Remarks;
+            return BuildRulesSnapshot(
+                string.IsNullOrWhiteSpace(profileName) ? "v2Flux" : profileName,
+                fromRunningPlan: false,
+                converted);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog($"ConfigViewService.{nameof(GetActiveProfileRules)}: {ex.GetType().Name}");
+            return null;
+        }
+    }
+
+    private static ActiveProfileRulesSnapshot BuildRulesSnapshot(
+        string profileName,
+        bool fromRunningPlan,
+        ConvertedRules converted)
+        => new(
+            profileName,
+            fromRunningPlan,
+            converted.Report.Incomplete,
+            ParseConvertedLines(converted.Lines),
+            converted.Report.Skipped.Select(CommentLine).ToList(),
+            converted.Report.Warnings.Select(CommentLine).ToList());
+
+    internal static IReadOnlyList<SubscriptionRuleEntry> ParseConvertedLines(IReadOnlyList<string> lines)
+    {
+        var result = new List<SubscriptionRuleEntry>(lines.Count);
+        var regions = new Stack<string>();
+        var order = 0;
+
+        foreach (var rawLine in lines)
+        {
+            var line = rawLine?.Trim() ?? string.Empty;
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            if (line == XrayRuleConverter.UserUpRulesInsertion)
+            {
+                result.Add(new(0, CurrentSection(regions), "MARKER", "USER_UP_RULES", string.Empty, string.Empty, IsMarker: true));
+                continue;
+            }
+            if (line == XrayRuleConverter.UserDownRulesInsertion)
+            {
+                result.Add(new(0, CurrentSection(regions), "MARKER", "USER_DOWN_RULES", string.Empty, string.Empty, IsMarker: true));
+                continue;
+            }
+            if (line == XrayRuleConverter.UserRulesInsertion)
+            {
+                result.Add(new(0, CurrentSection(regions), "MARKER", "USER_RULES", string.Empty, string.Empty, IsMarker: true));
+                continue;
+            }
+
+            if (line.StartsWith("#region", StringComparison.OrdinalIgnoreCase))
+            {
+                var title = line.Length > 7 ? line[7..].Trim() : string.Empty;
+                regions.Push(CommentLine(title));
+                continue;
+            }
+            if (line.StartsWith("#endregion", StringComparison.OrdinalIgnoreCase))
+            {
+                if (regions.Count > 0)
+                {
+                    regions.Pop();
+                }
+                continue;
+            }
+            if (line.StartsWith('#'))
+            {
+                continue;
+            }
+
+            var flags = string.Empty;
+            if (line.EndsWith(",no-resolve", StringComparison.OrdinalIgnoreCase))
+            {
+                flags = "no-resolve";
+                line = line[..^11];
+            }
+
+            var firstComma = line.IndexOf(',');
+            var lastComma = line.LastIndexOf(',');
+            if (firstComma <= 0 || lastComma <= firstComma)
+            {
+                continue;
+            }
+
+            var type = line[..firstComma].Trim();
+            var value = line[(firstComma + 1)..lastComma].Trim();
+            var rawPolicy = line[(lastComma + 1)..].Trim();
+            var policy = string.Equals(rawPolicy, MihomoConfigGenerator.ProxyName, StringComparison.OrdinalIgnoreCase)
+                ? "PROXY"
+                : rawPolicy;
+
+            order++;
+            result.Add(new(order, CurrentSection(regions), type, value, policy, flags, IsMarker: false));
+        }
+
+        return result;
+
+        static string CurrentSection(Stack<string> stack) => stack.Count > 0 ? stack.Peek() : string.Empty;
+    }
+
     public LoadedCoreConfig? GetLoadedMihomoConfig()
     {
-        lock (planStore.SyncRoot)
+        if (planStore.RunningSnapshot() is not { } state)
         {
-            if (!planStore.TryGetRunning(out var state))
+            // A failed hot-switch can invalidate the in-memory plan while the
+            // old Mihomo/TUN pair is still alive. Never leave the user without
+            // any way to inspect the configuration: fall back to the runtime
+            // file and say clearly that it may be stale after a hot-reload.
+            if (!CoreManager.Instance.IsManagedCoreRunning)
             {
-                // A failed hot-switch can invalidate the in-memory plan while the
-                // old Mihomo/TUN pair is still alive. Never leave the user without
-                // any way to inspect the configuration: fall back to the runtime
-                // file and say clearly that it may be stale after a hot-reload.
-                if (!CoreManager.Instance.IsManagedCoreRunning)
-                {
-                    return null;
-                }
-                var fallbackPath = Utils.GetBinConfigPath(Global.CorePreConfigFileName);
-                if (!File.Exists(fallbackPath))
-                {
-                    fallbackPath = Path.Combine(Utils.GetBinConfigPath(), "v2flux-archive", "latest-configPre.yaml");
-                }
-                if (!File.Exists(fallbackPath))
-                {
-                    return null;
-                }
-                return new LoadedCoreConfig(
-                    "Mihomo",
-                    MaskSecrets(File.ReadAllText(fallbackPath)),
-                    "файл конфигурации (снимок в памяти недоступен)",
-                    new DateTimeOffset(File.GetLastWriteTimeUtc(fallbackPath), TimeSpan.Zero),
-                    null,
-                    [
-                        "Снимок конфигурации в памяти недоступен; показан файл configPre.json с диска. После hot-reload он может быть устаревшим.",
-                        "Секреты (пароли, ключи, controller secret) в показе скрыты."
-                    ],
-                    fallbackPath,
-                    null,
-                    null,
-                    false);
+                return null;
             }
-            var yaml = state.GeneratedMihomoYaml;
-            var capturedAt = state.MihomoReloadedAtUtc ?? state.LoadedAtUtc;
-            if (string.IsNullOrWhiteSpace(yaml))
+            var fallbackPath = Utils.GetBinConfigPath(Global.CorePreConfigFileName);
+            if (!File.Exists(fallbackPath))
             {
-                var path = Utils.GetBinConfigPath(Global.CorePreConfigFileName);
-                if (!File.Exists(path))
-                {
-                    return null;
-                }
-                yaml = File.ReadAllText(path);
-                capturedAt = new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
+                fallbackPath = Path.Combine(Utils.GetBinConfigPath(), "v2flux-archive", "latest-configPre.yaml");
             }
-            var notes = new List<string>
+            if (!File.Exists(fallbackPath))
             {
-                state.MihomoHotReloaded
-                    ? "Mihomo получил этот конфиг последним hot-reload (PUT /configs); TUN не пересоздавался."
-                    : "Это конфигурация, с которой Mihomo запущен (или на которую переключён) в текущей managed-паре.",
-                "Секреты (пароли, ключи, controller secret) в показе скрыты.",
-            };
-            notes.AddRange(BuildConversionNotes(state.Converted, state.Mode));
+                return null;
+            }
             return new LoadedCoreConfig(
                 "Mihomo",
-                MaskSecrets(yaml),
-                BuildConfigOrigin(state),
-                capturedAt,
-                state.Mode,
-                notes,
-                Utils.GetBinConfigPath(Global.CorePreConfigFileName),
-                state.ProfileName,
-                PlanHash(state),
-                state.MihomoHotReloaded);
+                MaskSecrets(File.ReadAllText(fallbackPath)),
+                "файл конфигурации (снимок в памяти недоступен)",
+                new DateTimeOffset(File.GetLastWriteTimeUtc(fallbackPath), TimeSpan.Zero),
+                null,
+                [
+                    "Снимок конфигурации в памяти недоступен; показан файл configPre.json с диска. После hot-reload он может быть устаревшим.",
+                    "Секреты (пароли, ключи, controller secret) в показе скрыты."
+                ],
+                fallbackPath,
+                null,
+                null,
+                false);
         }
+        var yaml = state.GeneratedMihomoYaml;
+        var capturedAt = state.MihomoReloadedAtUtc ?? state.LoadedAtUtc;
+        if (string.IsNullOrWhiteSpace(yaml))
+        {
+            var path = Utils.GetBinConfigPath(Global.CorePreConfigFileName);
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+            yaml = File.ReadAllText(path);
+            capturedAt = new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
+        }
+        var notes = new List<string>();
+        if (state.RulesConfirmationPending)
+        {
+            notes.Add("Последнее обновление правил отправлено в Mihomo, но активные правила не подтверждены. Ниже показан последний подтверждённый снимок.");
+        }
+        notes.Add(state.MihomoHotReloaded
+            ? "Mihomo получил этот конфиг последним hot-reload (PUT /configs); TUN не пересоздавался."
+            : "Это конфигурация, с которой Mihomo запущен (или на которую переключён) в текущей managed-паре.");
+        notes.Add("Секреты (пароли, ключи, controller secret) в показе скрыты.");
+        notes.AddRange(BuildConversionNotes(state.Converted, state.Mode));
+        return new LoadedCoreConfig(
+            "Mihomo",
+            MaskSecrets(yaml),
+            BuildConfigOrigin(state),
+            capturedAt,
+            state.Mode,
+            notes,
+            Utils.GetBinConfigPath(Global.CorePreConfigFileName),
+            state.ProfileName,
+            PlanHash(state),
+            state.MihomoHotReloaded);
     }
 
     public LoadedCoreConfig? GetLoadedXrayConfig()
     {
-        lock (planStore.SyncRoot)
+        if (planStore.RunningSnapshot() is not { } state)
         {
-            if (!planStore.TryGetRunning(out var state))
-            {
-                if (!CoreManager.Instance.IsManagedCoreRunning)
-                {
-                    return null;
-                }
-                var fallbackPath = Utils.GetBinConfigPath(Global.CoreConfigFileName);
-                if (!File.Exists(fallbackPath))
-                {
-                    fallbackPath = Path.Combine(Utils.GetBinConfigPath(), "v2flux-archive", "latest-config.json");
-                }
-                if (!File.Exists(fallbackPath))
-                {
-                    return null;
-                }
-                var fallbackJson = FormatMaskedJson(File.ReadAllText(fallbackPath));
-                if (fallbackJson is null)
-                {
-                    return null;
-                }
-                return new LoadedCoreConfig(
-                    "Xray",
-                    fallbackJson,
-                    "файл конфигурации (снимок в памяти недоступен)",
-                    new DateTimeOffset(File.GetLastWriteTimeUtc(fallbackPath), TimeSpan.Zero),
-                    null,
-                    [
-                        "Снимок конфигурации в памяти недоступен; показан файл config.json с диска.",
-                        "Секреты (пароли, ключи, UUID) в показе скрыты."
-                    ],
-                    fallbackPath,
-                    null,
-                    null,
-                    false);
-            }
-            var json = state.AdaptedXrayJson;
-            // Xray is not restarted by a rules hot-reload; use the pair load time.
-            var capturedAt = state.LoadedAtUtc;
-            if (string.IsNullOrWhiteSpace(json))
-            {
-                var path = Utils.GetBinConfigPath(Global.CoreConfigFileName);
-                if (!File.Exists(path))
-                {
-                    return null;
-                }
-                json = File.ReadAllText(path);
-                capturedAt = new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
-            }
-            var formatted = FormatMaskedJson(json);
-            if (formatted is null)
+            if (!CoreManager.Instance.IsManagedCoreRunning)
             {
                 return null;
             }
-            var notes = new List<string>
+            var fallbackPath = Utils.GetBinConfigPath(Global.CoreConfigFileName);
+            if (!File.Exists(fallbackPath))
             {
-                "Это адаптированный конфиг, с которым запущен Xray: входящие TUN/SOCKS/HTTP заменены локальным SOCKS-мостом v2fl-bridge, routing сведён к одному правилу «мост → основной outbound».",
-                "Правила из Xray routing перенесены в Mihomo в режиме Rules; в Global подписочные правила не выводятся, при неполной конверсии действует fail-safe (часть правил/финал → Xray). Они видны в загруженном конфиге Mihomo и в предпросмотре.",
-                "Секреты (пароли, ключи, UUID) в показе скрыты.",
-            };
+                fallbackPath = Path.Combine(Utils.GetBinConfigPath(), "v2flux-archive", "latest-config.json");
+            }
+            if (!File.Exists(fallbackPath))
+            {
+                return null;
+            }
+            var fallbackJson = FormatMaskedJson(File.ReadAllText(fallbackPath));
+            if (fallbackJson is null)
+            {
+                return null;
+            }
             return new LoadedCoreConfig(
                 "Xray",
-                formatted,
-                BuildConfigOrigin(state),
-                capturedAt,
-                state.Mode,
-                notes,
-                Utils.GetBinConfigPath(Global.CoreConfigFileName),
-                state.ProfileName,
-                PlanHash(state),
+                fallbackJson,
+                "файл конфигурации (снимок в памяти недоступен)",
+                new DateTimeOffset(File.GetLastWriteTimeUtc(fallbackPath), TimeSpan.Zero),
+                null,
+                [
+                    "Снимок конфигурации в памяти недоступен; показан файл config.json с диска.",
+                    "Секреты (пароли, ключи, UUID) в показе скрыты."
+                ],
+                fallbackPath,
+                null,
+                null,
                 false);
         }
+        var json = state.AdaptedXrayJson;
+        // Xray is not restarted by a rules hot-reload; use the pair load time.
+        var capturedAt = state.LoadedAtUtc;
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            var path = Utils.GetBinConfigPath(Global.CoreConfigFileName);
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+            json = File.ReadAllText(path);
+            capturedAt = new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
+        }
+        var formatted = FormatMaskedJson(json);
+        if (formatted is null)
+        {
+            return null;
+        }
+        var notes = new List<string>
+        {
+            "Это адаптированный конфиг, с которым запущен Xray: входящие TUN/SOCKS/HTTP заменены локальным SOCKS-мостом v2fl-bridge, routing сведён к одному правилу «мост → основной outbound».",
+            "Правила из Xray routing перенесены в Mihomo в режиме Rules; в Global остаются DIRECT и разрешённые настройками REJECT, при неполной конверсии действует fail-safe (часть правил/финал → Xray). Они видны в загруженном конфиге Mihomo и в предпросмотре.",
+            "Секреты (пароли, ключи, UUID) в показе скрыты.",
+        };
+        return new LoadedCoreConfig(
+            "Xray",
+            formatted,
+            BuildConfigOrigin(state),
+            capturedAt,
+            state.Mode,
+            notes,
+            Utils.GetBinConfigPath(Global.CoreConfigFileName),
+            state.ProfileName,
+            PlanHash(state),
+            false);
     }
 
     private static string? PlanHash(PlanState state)
@@ -335,15 +476,16 @@ internal sealed class ConfigViewService(PlanStore planStore)
     {
         var profile = string.IsNullOrWhiteSpace(state.ProfileName) ? "managed-профиль" : $"профиль «{state.ProfileName}»";
         var plan = PlanHash(state) is { Length: > 0 } hash ? $" · план {hash}" : string.Empty;
-        return $"{profile}{plan}";
+        var pending = state.RulesConfirmationPending ? " (активные правила не подтверждены)" : string.Empty;
+        return $"{profile}{plan}{pending}";
     }
 
-    private static string BuildConversionHeader(ConvertedRules converted, string? mode = null)
+    private static string BuildConversionHeader(ConvertedRules converted, MihomoMode mode, bool includeReject)
     {
         var emitted = converted.Lines.Count(line => line.Length > 0 && !line.StartsWith('#'));
-        var applied = string.Equals(mode, "Global", StringComparison.OrdinalIgnoreCase) ? 0 : emitted;
-        var globalNote = string.Equals(mode, "Global", StringComparison.OrdinalIgnoreCase)
-            ? $" (Global mode: {emitted} subscription lines not emitted)"
+        var applied = MihomoConfigGenerator.CountSubscriptionRules(converted, mode, includeReject);
+        var globalNote = mode == MihomoMode.Global
+            ? $" (Global mode: {emitted - applied} subscription lines not emitted)"
             : string.Empty;
         return $"# subscription-rules: {applied} lines{globalNote}, skipped={converted.Report.Skipped.Count}, warnings={converted.Report.Warnings.Count}, incomplete={converted.Report.Incomplete.ToString().ToLowerInvariant()}";
     }
@@ -358,7 +500,7 @@ internal sealed class ConfigViewService(PlanStore planStore)
         var notes = new List<string>();
         if (string.Equals(mode, "Global", StringComparison.OrdinalIgnoreCase))
         {
-            notes.Add($"Режим Global: правила подписки ({emitted} строк) в Mihomo не выводятся; применены правила перед Global. Конверсия в плане: {status}.");
+            notes.Add($"Режим Global. Из {emitted} строк подписки в конфигурацию попадают DIRECT и, если включено, REJECT. Конверсия в плане: {status}.");
         }
         else
         {
@@ -374,78 +516,16 @@ internal sealed class ConfigViewService(PlanStore planStore)
 
     private static string? FormatMaskedJson(string raw)
     {
-        try
-        {
-            var node = JsonNode.Parse(raw);
-            if (node is null)
-            {
-                return null;
-            }
-            MaskSecretsInJson(node, keyContext: false, idContext: false, headersContext: false);
-            return node.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
-        }
-        catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException)
+        var masked = ConfigSecretMasker.MaskJsonForView(raw);
+        if (masked is null)
         {
             // Never fall back to raw text: it may contain credentials.
-            Logging.SaveLog($"v2Flux loaded Xray config: {ex.GetType().Name}");
-            return null;
+            Logging.SaveLog("v2Flux loaded Xray config: failed to parse JSON for masking");
         }
+        return masked;
     }
-
-    private static void MaskSecretsInJson(JsonNode? node, bool keyContext, bool idContext, bool headersContext)
-    {
-        switch (node)
-        {
-            case JsonObject obj:
-                foreach (var pair in obj.ToList())
-                {
-                    var name = pair.Key.ToLowerInvariant();
-                    // HTTP/WS/XHTTP header maps may carry Authorization, Cookie,
-                    // X-Api-Key and other credentials under arbitrary header names;
-                    // mask every value under a `headers` object.
-                    if (headersContext)
-                    {
-                        obj[pair.Key] = MaskJsonValue(pair.Value);
-                        continue;
-                    }
-                    var isSecret = name is "password" or "pass" or "user" or "username" or "secret"
-                        or "privatekey" or "private-key" or "publickey" or "public-key" or "auth" or "psk"
-                        or "secretkey" or "presharedkey" or "shortid" or "uuid"
-                        || (keyContext && name is "key")
-                        || (idContext && name == "id");
-                    if (isSecret)
-                    {
-                        obj[pair.Key] = MaskJsonValue(pair.Value);
-                        continue;
-                    }
-                    MaskSecretsInJson(pair.Value,
-                        keyContext || name is "settings" or "users" or "ss" or "wireguard" or "certificates",
-                        idContext || name is "settings" or "users" or "vnext" or "clients",
-                        headersContext: name == "headers");
-                }
-                break;
-            case JsonArray array:
-                foreach (var item in array) MaskSecretsInJson(item, keyContext, idContext, headersContext);
-                break;
-        }
-    }
-
-    private static JsonNode MaskJsonValue(JsonNode? value)
-    {
-        if (value is JsonArray array)
-        {
-            var masked = new JsonArray();
-            foreach (var item in array) masked.Add(item is JsonValue ? "***" : MaskJsonValue(item));
-            return masked;
-        }
-        return JsonValue.Create("***")!;
-    }
-
-    private static readonly Regex PreviewSecretLine = new(
-        @"(?m)^([ \t]*(?:-[ \t]+)?(?:password|secret|private-key|public-key|username|uuid|auth|psk|short-id)[ \t]*:[ \t]*).*$",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private static string MaskSecrets(string text)
-        => PreviewSecretLine.Replace(text, "$1'***'");
+        => ConfigSecretMasker.MaskYaml(text, maskNetworkIdentifiers: false);
 
 }

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Nullable>enable</Nullable>
     <OutputType>Library</OutputType>
     <AssemblyName>v2Flux.Core</AssemblyName>
     <RootNamespace>V2Flux</RootNamespace>

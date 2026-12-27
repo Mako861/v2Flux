@@ -138,6 +138,48 @@ internal static class SecurityProtocol
         return Encoding.UTF8.GetString(payload);
     }
 
+    internal static async Task WriteFrameAsync(Stream stream, string json, CancellationToken cancellationToken)
+    {
+        var bytes = Encoding.UTF8.GetBytes(json);
+        if (bytes.Length > MaxBrokerFrameBytes)
+        {
+            throw new InvalidOperationException("Broker message exceeds maximum allowed size.");
+        }
+        var lenBuf = new byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(lenBuf, bytes.Length);
+        await stream.WriteAsync(lenBuf, cancellationToken).ConfigureAwait(false);
+        await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<string> ReadFrameAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        var lenBuf = new byte[4];
+        await ReadExactAsync(stream, lenBuf, cancellationToken).ConfigureAwait(false);
+        var length = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(lenBuf);
+        if (length <= 0 || length > MaxBrokerFrameBytes)
+        {
+            throw new InvalidDataException("Invalid broker frame length.");
+        }
+        var payload = new byte[length];
+        await ReadExactAsync(stream, payload, cancellationToken).ConfigureAwait(false);
+        return Encoding.UTF8.GetString(payload);
+    }
+
+    private static async Task ReadExactAsync(Stream stream, Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        var offset = 0;
+        while (offset < buffer.Length)
+        {
+            var read = await stream.ReadAsync(buffer[offset..], cancellationToken).ConfigureAwait(false);
+            if (read <= 0)
+            {
+                throw new EndOfStreamException("Broker stream closed unexpectedly.");
+            }
+            offset += read;
+        }
+    }
+
     private static void ReadExact(Stream stream, Span<byte> buffer)
     {
         var offset = 0;

@@ -70,10 +70,7 @@
                         <GradientStop Color="#0A007AFF" Offset="0.48" />
                         <GradientStop Color="#00000000" Offset="1" />
                     </RadialGradientBrush>
-                    <RadialGradientBrush x:Key="V2FluxHeroGlowSecondaryBrush" Center="82%,82%" GradientOrigin="82%,82%" RadiusX="48%" RadiusY="42%">
-                        <GradientStop Color="#14D97706" Offset="0" />
-                        <GradientStop Color="#00000000" Offset="1" />
-                    </RadialGradientBrush>
+                    <SolidColorBrush x:Key="V2FluxHeroGlowSecondaryBrush" Color="Transparent" />
                     <SolidColorBrush x:Key="V2FluxHeroPatternBrush" Color="#00000000" />
                     <RadialGradientBrush x:Key="V2FluxHeroPatternMaskBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="78%" RadiusY="76%">
                         <GradientStop Color="#FF000000" Offset="0" />
@@ -145,10 +142,7 @@
                         <GradientStop Color="#103B82F6" Offset="0.48" />
                         <GradientStop Color="#00000000" Offset="1" />
                     </RadialGradientBrush>
-                    <RadialGradientBrush x:Key="V2FluxHeroGlowSecondaryBrush" Center="82%,82%" GradientOrigin="82%,82%" RadiusX="48%" RadiusY="42%">
-                        <GradientStop Color="#1AFBBF24" Offset="0" />
-                        <GradientStop Color="#00000000" Offset="1" />
-                    </RadialGradientBrush>
+                    <SolidColorBrush x:Key="V2FluxHeroGlowSecondaryBrush" Color="Transparent" />
                     <SolidColorBrush x:Key="V2FluxHeroPatternBrush" Color="#00000000" />
                     <RadialGradientBrush x:Key="V2FluxHeroPatternMaskBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="78%" RadiusY="76%">
                         <GradientStop Color="#FF000000" Offset="0" />
@@ -488,6 +482,17 @@
     </Style>
     <Style Selector="TextBox:focus">
         <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBorderBrush}" />
+    </Style>
+    <Style Selector="Button.v2f-tb-clear">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxMutedBrush}" />
+    </Style>
+    <Style Selector="Button.v2f-tb-clear:pointerover">
+        <Setter Property="Background" Value="{DynamicResource V2FluxSurfaceHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
     </Style>
 
     <Style Selector="ComboBox">

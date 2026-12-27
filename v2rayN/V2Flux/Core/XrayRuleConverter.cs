@@ -275,14 +275,8 @@ public static class XrayRuleConverter
                 }
                 if (secondPass.Count > 0)
                 {
-                    if (lines.Count > 0 && lines[^1] == UserDownRulesInsertion)
-                    {
-                        lines.InsertRange(lines.Count - 1, secondPass);
-                    }
-                    else
-                    {
-                        lines.AddRange(secondPass);
-                    }
+                    var down = lines.IndexOf(UserDownRulesInsertion);
+                    lines.InsertRange(down < 0 ? lines.Count : down, secondPass);
                 }
                 if (appended > 0)
                     report.Warnings.Add($"routing.domainStrategy=IPIfNonMatch: {appended} IP-containing rule(s) duplicated for the second pass.");
@@ -457,12 +451,14 @@ public static class XrayRuleConverter
             }
             if (isIpGroup)
             {
-                group.AddRange(positives);
+                // Alternatives inside one group are ORed. Exclusions must
+                // constrain every positive alternative, including source IPs.
+                if (positives.Count > 0 && negatives.Count > 0)
+                    groups.Add(positives);
+                else
+                    group.AddRange(positives);
                 if (negatives.Count > 0)
-                {
-                    var combinedNeg = negatives.Count == 1 ? negatives[0] : $"AND,(({string.Join("),(", negatives)}))";
-                    if (!group.Contains(combinedNeg)) group.Add(combinedNeg);
-                }
+                    group.Add(negatives.Count == 1 ? negatives[0] : $"AND,(({string.Join("),(", negatives)}))");
             }
             if (key == "port" && group is ["DST-PORT,0-65535"] or ["DST-PORT,1-65535"])
             {

@@ -9,6 +9,31 @@ public class DirectEgressTests
     private static readonly byte[] TestKey = Enumerable.Range(1, 16).Select(x => (byte)x).ToArray();
 
     [Test]
+    public async Task RouteMetricsPreferCheaperPhysicalLinkEvenWhenOsBestIsTun()
+    {
+        var metrics = PhysicalInterfaceDetector.LinuxMetrics([
+            "wifi 00000000 0 0003 0 0 55 00000000",
+            "wifi 00000000 0 0003 0 0 15 00000000",
+            "wifi 00000000 0 0201 0 0 1 00000000",
+            "wifi 00000000 0 0000 0 0 2 00000000",
+            "wifi 00000000 0 0001 0 0 3 00FFFFFF"
+        ]);
+        await Assert.That(metrics["wifi"]).IsEqualTo(15u);
+        var win = PhysicalInterfaceDetector.WindowsMetrics([
+            2, 0,0,0,0,7,4,0,0,0,50,0,0,0,0,
+               0,0,0,0,7,2,0,0,0,1,0,0,0,0
+        ]);
+        await Assert.That(win[7]).IsEqualTo(50u);
+        await Assert.That(PhysicalInterfaceDetector.WindowsMetrics([2,0]).Count).IsEqualTo(0);
+        NetworkInterfaceCandidate[] links = [
+            new("tun0", "", NetworkInterfaceType.Ethernet, OperationalStatus.Up, true, true, 999, 1, 0),
+            new("eth0", "", NetworkInterfaceType.Ethernet, OperationalStatus.Up, true, true, 900, 7, win[7]),
+            new("wifi", "Fortune adapter", NetworkInterfaceType.Wireless80211, OperationalStatus.Up, true, true, 100, 8, metrics["wifi"])
+        ];
+        await Assert.That(PhysicalInterfaceDetector.SelectBestInterface(links, 1)).IsEqualTo("wifi");
+    }
+
+    [Test]
     public async Task SelectBestInterfaceExcludesVirtualAndTunAdapters()
     {
         NetworkInterfaceCandidate[] candidates =
@@ -93,7 +118,34 @@ public class DirectEgressTests
         var yaml = MihomoConfigGenerator.Generate(new MihomoGenerationInput(adapted.Plan, converted));
         await Assert.That(yaml).DoesNotContain("listeners:");
         await Assert.That(yaml).DoesNotContain("v2fl-protect");
+        await Assert.That(yaml).DoesNotContain("PROCESS-PATH,");
+        await Assert.That(yaml).DoesNotContain("PROCESS-NAME,xray,DIRECT");
         await Assert.That(yaml).Contains("proxies:");
         await Assert.That(yaml).Contains("MATCH,→ Xray");
+    }
+
+    [Test]
+    public async Task FallbackEgressKeepsTopProcessRulesForXray()
+    {
+        var source = JsonNode.Parse("""
+        {
+          "outbounds": [
+            {
+              "tag": "proxy",
+              "protocol": "vless",
+              "settings": {"vnext": [{"address": "edge.example.test", "port": 443, "users": [{"id": "11111111-2222-3333-4444-555555555555", "encryption": "none"}]}]},
+              "streamSettings": {"network": "tcp", "security": "tls"}
+            }
+          ]
+        }
+        """)!.AsObject();
+
+        var adapted = XrayConfigAdapter.Adapt(source, new AdapterOptions(2080, "u0", "p0", 2081, TestKey, "hash", DirectInterface: null));
+        var converted = XrayRuleConverter.Convert(new JsonArray(), adapted.Plan.MainTag, MihomoConfigGenerator.ProxyName);
+        var yaml = MihomoConfigGenerator.Generate(new MihomoGenerationInput(adapted.Plan, converted, XrayProcessPath: "/opt/v2flux/xray"));
+        await Assert.That(yaml).Contains("listeners:");
+        await Assert.That(yaml).Contains("v2fl-protect");
+        await Assert.That(yaml).Contains("PROCESS-PATH,/opt/v2flux/xray,DIRECT");
+        await Assert.That(yaml).Contains("PROCESS-NAME,xray,DIRECT");
     }
 }

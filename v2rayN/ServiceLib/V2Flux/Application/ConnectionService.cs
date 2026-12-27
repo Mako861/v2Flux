@@ -231,6 +231,9 @@ public sealed class ConnectionService(
         return new(result.Success ? ConnectionOutcome.Applied : ConnectionOutcome.ReloadRequired);
     }
 
+    public static Task<bool> SetProcessLookupActiveAsync(bool active)
+        => V2FluxHost.Plan.SetFindProcessModeAsync(active ? "always" : "strict");
+
     internal async Task<ConnectionResult> DisconnectAsync()
     {
         var config = _getConfig();

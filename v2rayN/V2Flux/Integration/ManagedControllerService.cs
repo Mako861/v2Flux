@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using ServiceLib.Common;
 using ServiceLib.Handler.Data;
 using ServiceLib.Manager;
@@ -10,8 +12,25 @@ using V2Flux.Core;
 
 namespace V2Flux.Integration;
 
-internal sealed class ManagedControllerService(PlanStore planStore)
+internal sealed class ManagedControllerService
 {
+    private readonly PlanStore planStore;
+    private readonly Func<string, string, string, Task<RetResult>> _reloadConfig;
+    private readonly Func<int, string, CancellationToken, Task<JsonDocument>> _fetchRules;
+    private readonly TimeSpan _verifyRetryDelay;
+
+    internal ManagedControllerService(
+        PlanStore planStore,
+        Func<string, string, string, Task<RetResult>>? reloadConfig = null,
+        Func<int, string, CancellationToken, Task<JsonDocument>>? fetchRules = null,
+        TimeSpan? verifyRetryDelay = null)
+    {
+        this.planStore = planStore;
+        _reloadConfig = reloadConfig ?? ((url, secret, yaml) => ClashApiManager.ReloadConfigAtAsync(url, secret, yaml));
+        _fetchRules = fetchRules ?? ((port, secret, token) => MihomoRuleCheck.FetchLiveRulesAsync(port, secret, token));
+        _verifyRetryDelay = verifyRetryDelay ?? TimeSpan.FromMilliseconds(250);
+    }
+
     private static Config Config => ConfigTextHandler.Config;
 
     private static MihomoMode ResolveRunningMode(Config app, PlanState state)
@@ -41,7 +60,7 @@ internal sealed class ManagedControllerService(PlanStore planStore)
         }
         lock (planStore.SyncRoot)
         {
-            if (!planStore.TryGetRunning(out var state))
+            if (!planStore.TryGetRunning(out var state) || state.RulesConfirmationPending)
             {
                 return false;
             }
@@ -52,15 +71,42 @@ internal sealed class ManagedControllerService(PlanStore planStore)
 
     internal async Task<bool> VerifyRulesAsync(ProfileItem? preNode, CancellationToken token)
     {
-        var state = preNode != null ? planStore.Prepared(preNode)
-            : planStore.TryGetRunning(out var running) ? running : null;
-        if (state?.RuleCheck is not { } check || string.IsNullOrEmpty(state.ControllerSecret))
+        PlanState? state;
+        MihomoRuleCheck? check;
+        MihomoRuleCheck? pendingCheck;
+        bool pending;
+        int port;
+        string? secret;
+        lock (planStore.SyncRoot)
         {
-            return false;
+            state = preNode != null ? planStore.Prepared(preNode)
+                : planStore.TryGetRunning(out var running) ? running : null;
+            if (state is null || string.IsNullOrEmpty(state.ControllerSecret))
+            {
+                return false;
+            }
+            check = state.RuleCheck;
+            pending = preNode is null && state.RulesConfirmationPending;
+            pendingCheck = pending ? state.PendingRuleCheck : null;
+            port = state.ControllerPort;
+            secret = state.ControllerSecret;
+            if (check is null && pendingCheck is null)
+            {
+                return false;
+            }
         }
         try
         {
-            return await check.VerifyAsync(state.ControllerPort, state.ControllerSecret, token);
+            using var doc = await _fetchRules(port, secret, token);
+            if (!doc.RootElement.TryGetProperty("rules", out var rules))
+            {
+                return false;
+            }
+            if (pending)
+            {
+                return ReconcilePendingRules(state, pendingCheck, check, rules);
+            }
+            return check?.Matches(rules) == true;
         }
         catch (Exception ex) when (!token.IsCancellationRequested)
         {
@@ -69,14 +115,54 @@ internal sealed class ManagedControllerService(PlanStore planStore)
         }
     }
 
+    private bool ReconcilePendingRules(PlanState state, MihomoRuleCheck? pendingCheck, MihomoRuleCheck? confirmedCheck, JsonElement rules)
+    {
+        if (pendingCheck?.Matches(rules) == true)
+        {
+            lock (planStore.SyncRoot)
+            {
+                if (planStore.TryGetRunning(out var running) && ReferenceEquals(running, state) && running.ControllerPort > 0)
+                {
+                    if (ReferenceEquals(running.PendingRuleCheck, pendingCheck))
+                    {
+                        running.RuleCheck = pendingCheck;
+                        running.Mode = running.PendingMode ?? running.Mode;
+                        running.GeneratedMihomoYaml = running.PendingMihomoYaml ?? running.GeneratedMihomoYaml;
+                        running.MihomoHotReloaded = true;
+                        running.MihomoReloadedAtUtc = DateTimeOffset.UtcNow;
+                        running.ConfigSemanticHash = running.PendingConfigSemanticHash ?? running.ConfigSemanticHash;
+                        running.ClearPendingReload();
+                    }
+                }
+            }
+            return true;
+        }
+        if (confirmedCheck?.Matches(rules) == true)
+        {
+            lock (planStore.SyncRoot)
+            {
+                if (planStore.TryGetRunning(out var running) && ReferenceEquals(running, state)
+                    && ReferenceEquals(running.PendingRuleCheck, pendingCheck))
+                {
+                    running.ClearPendingReload();
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
     public Task<RetResult> TryHotReloadConfigAsync()
         => CoreManager.Instance.RunHotReloadAsync(ApplyHotReloadAsync);
 
-    private async Task<RetResult> ApplyHotReloadAsync()
+    internal async Task<RetResult> ApplyHotReloadAsync()
     {
         string yaml;
         MihomoRuleCheck check;
+        MihomoRuleCheck? previousCheck;
         PlanState? state;
+        int port;
+        string secret;
         string? semanticHash = null;
         var appliedMode = MihomoMode.Rule;
         lock (planStore.SyncRoot)
@@ -89,41 +175,44 @@ internal sealed class ManagedControllerService(PlanStore planStore)
             {
                 return new RetResult(false, V2FluxText.HotReloadNoController, null);
             }
-            var app = Config;
-            var tun = ManagedConfigInputs.BuildTunSettings(app.TunModeItem, app.V2FluxItem);
-            if (!string.Equals(ManagedConfigInputs.TunFingerprint(tun), state.TunFingerprint, StringComparison.Ordinal))
-            {
-                return new RetResult(false, V2FluxText.HotReloadTunChanged, null);
-            }
-            var mode = ResolveRunningMode(app, state);
-            var userRules = UserRuleTextParser.Parse(app.V2FluxItem?.UserRulesText, MihomoConfigGenerator.ProxyName);
-            var globalRules = UserRuleTextParser.Parse(app.V2FluxItem?.GlobalRulesText, MihomoConfigGenerator.ProxyName);
-            var includeRejectInGlobal = app.V2FluxItem?.GlobalIncludeSubscriptionReject != false;
-            var xrayProcessPath = ManagedConfigInputs.ResolveXrayProcessPath();
-            try
-            {
-                var input = new MihomoGenerationInput(
-                    state.Plan,
-                    state.Converted,
-                    userRules,
-                    mode,
-                    tun,
-                    state.ServerDomainsOrIps,
-                    state.ControllerPort,
-                    xrayProcessPath,
-                    state.ControllerSecret,
-                    GlobalUserRules: globalRules,
-                    IncludeSubscriptionRejectInGlobal: includeRejectInGlobal);
-                yaml = MihomoConfigGenerator.Generate(input, out var count);
-                check = MihomoRuleCheck.Create(input, count);
-                semanticHash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules, includeRejectInGlobal);
-                appliedMode = mode;
-            }
-            catch (Exception ex)
-            {
-                LogFailure(nameof(TryHotReloadConfigAsync), ex);
-                return Failure(V2FluxText.HotReloadBuildFailed);
-            }
+            port = state.ControllerPort;
+            secret = state.ControllerSecret;
+            previousCheck = state.RuleCheck;
+        }
+        var app = Config;
+        var tun = ManagedConfigInputs.BuildTunSettings(app.TunModeItem, app.V2FluxItem);
+        if (!string.Equals(ManagedConfigInputs.TunFingerprint(tun), state.TunFingerprint, StringComparison.Ordinal))
+        {
+            return new RetResult(false, V2FluxText.HotReloadTunChanged, null);
+        }
+        var mode = ResolveRunningMode(app, state);
+        var userRules = UserRuleTextParser.Parse(app.V2FluxItem?.UserRulesText, MihomoConfigGenerator.ProxyName);
+        var globalRules = UserRuleTextParser.Parse(app.V2FluxItem?.GlobalRulesText, MihomoConfigGenerator.ProxyName);
+        var includeRejectInGlobal = app.V2FluxItem?.GlobalIncludeSubscriptionReject != false;
+        var xrayProcessPath = ManagedConfigInputs.ResolveXrayProcessPath();
+        try
+        {
+            var input = new MihomoGenerationInput(
+                state.Plan,
+                state.Converted,
+                userRules,
+                mode,
+                tun,
+                state.ServerDomainsOrIps,
+                port,
+                xrayProcessPath,
+                secret,
+                GlobalUserRules: globalRules,
+                IncludeSubscriptionRejectInGlobal: includeRejectInGlobal);
+            yaml = MihomoConfigGenerator.Generate(input, out _, out var expectedRules);
+            check = MihomoRuleCheck.Create(input, expectedRules);
+            semanticHash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules, includeRejectInGlobal);
+            appliedMode = mode;
+        }
+        catch (Exception ex)
+        {
+            LogFailure(nameof(TryHotReloadConfigAsync), ex);
+            return Failure(V2FluxText.HotReloadBuildFailed);
         }
 
         // If the running plan changed while the YAML was being generated, do not
@@ -135,25 +224,30 @@ internal sealed class ManagedControllerService(PlanStore planStore)
                 return new RetResult(false, V2FluxText.HotReloadPlanChanged, null);
             }
         }
-        var result = await ClashApiManager.ReloadConfigAtAsync(
-            $"http://127.0.0.1:{state.ControllerPort}", state.ControllerSecret, yaml);
-        if (result.Success)
+        var result = await _reloadConfig($"http://127.0.0.1:{port}", secret, yaml);
+        if (!result.Success)
         {
-            var verified = false;
-            try
+            return result;
+        }
+
+        lock (planStore.SyncRoot)
+        {
+            if (planStore.TryGetRunning(out var running) && ReferenceEquals(running, state))
             {
-                verified = await check.VerifyAsync(state.ControllerPort, state.ControllerSecret);
+                running.RulesConfirmationPending = true;
+                running.PendingRuleCheck = check;
+                running.PendingMihomoYaml = yaml;
+                running.PendingMode = appliedMode.ToString();
+                running.PendingConfigSemanticHash = semanticHash;
+                running.PendingAttemptAtUtc = DateTimeOffset.UtcNow;
+                running.ConfigSemanticHash = null;
             }
-            catch (Exception ex)
-            {
-                LogFailure(nameof(MihomoRuleCheck), ex);
-            }
-            if (!verified)
-            {
-                lock (planStore.SyncRoot) state.ConfigSemanticHash = null;
-                Logging.SaveLog("v2Flux: could not confirm active Mihomo rules after reload");
-                return Failure(V2FluxText.HotReloadRulesNotConfirmed);
-            }
+        }
+
+        // Retry only the read-back check (never repeat PUT /configs).
+        var status = await VerifyReloadWithRetryAsync(port, secret, check, previousCheck);
+        if (status == ReloadVerifyStatus.ConfirmedNew)
+        {
             lock (planStore.SyncRoot)
             {
                 // Only record the snapshot on the exact plan it was generated
@@ -168,11 +262,96 @@ internal sealed class ManagedControllerService(PlanStore planStore)
                     running.MihomoHotReloaded = true;
                     running.MihomoReloadedAtUtc = DateTimeOffset.UtcNow;
                     running.ConfigSemanticHash = semanticHash ?? running.ConfigSemanticHash;
+                    running.ClearPendingReload();
                 }
             }
             Logging.SaveLog($"v2Flux hot reload verified (mode={appliedMode}, rules={check.Count}, custom={check.Rules.Count}, first={check.Start + 1})");
+            return result;
         }
-        return result;
+
+        if (status == ReloadVerifyStatus.ConfirmedOld)
+        {
+            lock (planStore.SyncRoot)
+            {
+                if (planStore.TryGetRunning(out var running) && ReferenceEquals(running, state)
+                    && ReferenceEquals(running.PendingRuleCheck, check))
+                {
+                    running.ClearPendingReload();
+                }
+            }
+        }
+
+        Logging.SaveLog("v2Flux: could not confirm active Mihomo rules after reload");
+        return Failure(V2FluxText.HotReloadRulesNotConfirmed);
+    }
+
+    private enum ReloadVerifyStatus
+    {
+        Unconfirmed,
+        ConfirmedNew,
+        ConfirmedOld
+    }
+
+    private async Task<ReloadVerifyStatus> VerifyReloadWithRetryAsync(
+        int port,
+        string secret,
+        MihomoRuleCheck newCheck,
+        MihomoRuleCheck? oldCheck)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            if (attempt > 0 && _verifyRetryDelay > TimeSpan.Zero)
+            {
+                await Task.Delay(_verifyRetryDelay);
+            }
+            try
+            {
+                using var doc = await _fetchRules(port, secret, CancellationToken.None);
+                if (!doc.RootElement.TryGetProperty("rules", out var rules))
+                {
+                    continue;
+                }
+                if (newCheck.Matches(rules))
+                {
+                    return ReloadVerifyStatus.ConfirmedNew;
+                }
+                if (oldCheck?.Matches(rules) == true)
+                {
+                    return ReloadVerifyStatus.ConfirmedOld;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogFailure(nameof(MihomoRuleCheck), ex);
+            }
+        }
+        return ReloadVerifyStatus.Unconfirmed;
+    }
+
+    public async Task<bool> SetFindProcessModeAsync(string mode)
+    {
+        if (mode is not ("strict" or "always" or "off"))
+        {
+            return false;
+        }
+        lock (planStore.SyncRoot)
+        {
+            if (!planStore.TryGetRunning(out var state) || state.ControllerPort <= 0 || string.IsNullOrEmpty(state.ControllerSecret))
+            {
+                return false;
+            }
+        }
+        try
+        {
+            var result = await ClashApiManager.Instance.UpdateConfig(
+                new JsonObject { ["find-process-mode"] = mode });
+            return result.Success;
+        }
+        catch (Exception ex)
+        {
+            LogFailure(nameof(SetFindProcessModeAsync), ex);
+            return false;
+        }
     }
 
     private static RetResult Failure(string message) => new(false, message, null);

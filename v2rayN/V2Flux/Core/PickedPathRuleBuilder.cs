@@ -24,6 +24,10 @@ public static class PickedPathRuleBuilder
     public static UserRule BuildFolderRule(string folderPath, string policy)
     {
         var folder = RuleValueUtil.NormalizeProcessPath((folderPath ?? string.Empty).Trim());
+        if (folder.Length == 0)
+        {
+            return new UserRule(MatchFolder, string.Empty, NormalizePolicy(policy));
+        }
         var separator = RuleValueUtil.IsWindowsDrivePath(folder) || folder.Contains('\\') ? '\\' : '/';
         // "C:\Games\" -> "C:\Games\*", "C:\" -> "C:\*", "/opt/app/" -> "/opt/app/*".
         var trimmed = folder.TrimEnd('\\', '/');

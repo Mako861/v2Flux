@@ -2,7 +2,10 @@ using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Globalization;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using ServiceLib.V2Flux;
+using ServiceLib.V2Flux.Application;
 using v2rayN.Desktop.Common;
 using v2rayN.Desktop.Views;
 
@@ -99,17 +102,18 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         return list.ToArray();
     }
 
+    private static readonly Lazy<string[]> SystemFontNames = new(() =>
+        Avalonia.Media.FontManager.Current.SystemFonts.Select(f => f.Name)
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray());
+
     private static FontChoiceItem[] CreateFontFamilies()
     {
         var list = new List<FontChoiceItem> { new(string.Empty, Loc.Get("V2F_FontAuto")) };
         try
         {
-            var names = Avalonia.Media.FontManager.Current.SystemFonts
-                .Select(f => f.Name)
-                .Where(n => !string.IsNullOrWhiteSpace(n))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
-            foreach (var name in names)
+            foreach (var name in SystemFontNames.Value)
             {
                 list.Add(new(name, name));
             }
@@ -194,18 +198,26 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         btnTabDns.Click += (_, _) => SelectCategory(6);
         btnTabSpeed.Click += (_, _) => SelectCategory(7);
         btnTabCores.Click += (_, _) => SelectCategory(8);
+        txtSettingsSearch.TextChanged += (_, _) => ApplySettingsSearch();
 
-        btnModeV2Flux.Click += async (_, _) => await SetDefaultSubModeAsync("v2flux");
-        btnModeV2RayN.Click += async (_, _) => await SetDefaultSubModeAsync("v2rayn");
-        btnModeAsk.Click += async (_, _) => await SetDefaultSubModeAsync("ask");
+        btnModeV2Flux.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetDefaultSubModeAsync("v2flux"));
+        btnModeV2RayN.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetDefaultSubModeAsync("v2rayn"));
+        btnModeAsk.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetDefaultSubModeAsync("ask"));
+        btnTunStackHelp.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
+        {
+            if (TopLevel.GetTopLevel(this) is Window owner)
+            {
+                await new V2FluxDocWindow(Loc.Get("V2F_TunStackHelpTitle"), Loc.Get("V2F_TunStackHelpBody")).ShowDialog(owner);
+            }
+        });
 
-        btnAddSubInline.Click += async (_, _) => await AddOrEditSubAsync(null);
+        btnAddSubInline.Click += (_, _) => V2FluxUiAction.Dispatch(() => AddOrEditSubAsync(null));
         btnBackupAndRestore.Click += (_, _) => OpenBackupAndRestoreRequested?.Invoke();
         btnSubWorkflow.Click += (_, _) => OpenSubscriptionWorkflowRequested?.Invoke();
         btnUwpLoopback.Click += (_, _) => OpenUwpLoopbackRequested?.Invoke();
         btnFullTemplate.Click += (_, _) => OpenFullConfigTemplateRequested?.Invoke();
         btnSysUpdates.Click += (_, _) => NavigateUpdatesRequested?.Invoke();
-        btnCopyProxyCmd.Click += (_, _) => _ = StatusBarViewModel.Instance.CopyProxyCmdToClipboardCmd.Execute().Subscribe(_ => { });
+        btnCopyProxyCmd.Click += (_, _) => StatusBarViewModel.Instance.CopyProxyCmdToClipboardCmd.ExecuteSafe("Settings.CopyProxyCmd");
         btnOpenArchive.Click += (_, _) =>
         {
             var path = Utils.GetConfigPath();
@@ -214,21 +226,21 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
                 ProcUtils.ProcessStart(path);
             }
         };
-        btnPreviewMihomo.Click += async (_, _) =>
+        btnPreviewMihomo.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (TopLevel.GetTopLevel(this) is Window owner)
                 await V2FluxConfigDialogs.ShowLoadedMihomoAsync(owner);
-        };
-        btnPreviewXray.Click += async (_, _) =>
+        });
+        btnPreviewXray.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (TopLevel.GetTopLevel(this) is Window owner)
                 await V2FluxConfigDialogs.ShowLoadedXrayAsync(owner);
-        };
-        btnDisarmKs.Click += async (_, _) =>
+        });
+        btnDisarmKs.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             await V2FluxHost.Guard.DisarmHardKillSwitchAsync();
             StatusBarViewModel.Instance.RefreshHealth();
-        };
+        });
         btnDiscardCoreChanges.Click += (_, _) =>
         {
             _settings.Discard();
@@ -236,7 +248,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             SetCoreDirty(false);
             txtStatus.Text = Loc.Get("V2F_Discarded");
         };
-        btnSaveSettings.Click += async (_, _) => await SaveCoreSettingsAsync();
+        btnSaveSettings.Click += (_, _) => V2FluxUiAction.Dispatch(() => SaveCoreSettingsAsync());
 
         togKillSwitchSettings.IsCheckedChanged += (_, _) =>
         {
@@ -249,7 +261,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             {
                 return;
             }
-            _ = StatusBarViewModel.Instance.ToggleKillSwitchCmd.Execute().Subscribe(_ => { });
+            StatusBarViewModel.Instance.ToggleKillSwitchCmd.ExecuteSafe("Settings.ToggleKillSwitch");
         };
 
         Loc.Watch(this, RefreshLanguage);
@@ -280,7 +292,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             this.BindCommand(ViewModel, vm => vm.RebootAsAdminCmd, v => v.btnRebootAdmin).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.ReloadCmd, v => v.btnReloadService).DisposeWith(disposables);
 
-            NotifyCollectionChangedEventHandler subChanged = (_, _) => RefreshSubRows();
+            NotifyCollectionChangedEventHandler subChanged = (_, _) => Dispatcher.UIThread.Post(RefreshSubRows);
             var subscriptions = ViewModel.ProfilesViewModel.SubItems;
             subscriptions.CollectionChanged += subChanged;
             new ActionDisposable(() =>
@@ -299,6 +311,26 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
                     txtKsSummary.Text = on
                         ? Loc.Get("V2F_KillOnHint")
                         : Loc.Get("V2F_S061");
+                })
+                .DisposeWith(disposables);
+
+            StatusBarViewModel.Instance.WhenAnyValue(x => x.IsHealthBusy)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
+                .Subscribe(isBusy =>
+                {
+                    if (!_waitingForCoreReload)
+                    {
+                        return;
+                    }
+                    if (isBusy)
+                    {
+                        _sawReloadBusy = true;
+                        return;
+                    }
+                    if (_sawReloadBusy)
+                    {
+                        CompleteCoreReloadStatus();
+                    }
                 })
                 .DisposeWith(disposables);
 
@@ -341,7 +373,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         _loaders.Add(() =>
             cmbLanguage.SelectedItem = Global.LanguageOptions.FirstOrDefault(x => x.Value == _config.UiItem.CurrentLanguage)
                 ?? Global.LanguageOptions.FirstOrDefault());
-        cmbLanguage.SelectionChanged += async (_, _) =>
+        cmbLanguage.SelectionChanged += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (_loadingConfig || cmbLanguage.SelectedItem is not LanguageOption langOpt)
             {
@@ -365,12 +397,12 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
                     }
                     return Task.CompletedTask;
                 });
-        };
+        });
 
         _loaders.Add(() =>
             cmbFontSize.SelectedItem = _fontSizes.FirstOrDefault(x => x.Value == _config.UiItem.CurrentFontSize)
                 ?? _fontSizes[0]);
-        cmbFontSize.SelectionChanged += async (_, _) =>
+        cmbFontSize.SelectionChanged += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (_loadingConfig || cmbFontSize.SelectedItem is not IntChoiceItem fontOpt)
             {
@@ -388,7 +420,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
                     FontSizeChanged?.Invoke(fontOpt.Value);
                     return Task.CompletedTask;
                 });
-        };
+        });
 
         _loaders.Add(() =>
         {
@@ -396,7 +428,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             cmbFontFamily.SelectedItem = _fontFamilies.FirstOrDefault(x => string.Equals(x.Value, current, StringComparison.OrdinalIgnoreCase))
                 ?? _fontFamilies[0];
         });
-        cmbFontFamily.SelectionChanged += async (_, _) =>
+        cmbFontFamily.SelectionChanged += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (_loadingConfig || cmbFontFamily.SelectedItem is not FontChoiceItem famOpt)
             {
@@ -415,7 +447,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
                     FontFamilyChanged?.Invoke(famOpt.Value);
                     return Task.CompletedTask;
                 });
-        };
+        });
 
         // Default subscription mode (immediate)
         _loaders.Add(() =>
@@ -430,10 +462,10 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         BindImmediateToggle(togDoubleClick, () => _config.UiItem.DoubleClick2Activate, static (c, v) => c.UiItem.DoubleClick2Activate = v);
         BindImmediateToggle(togAutoRun, () => _config.GuiItem.AutoRun, static (c, v) => c.GuiItem.AutoRun = v, () => AutoStartupHandler.UpdateTask(_config));
         BindImmediateToggle(togHide2Tray, () => _config.UiItem.Hide2TrayWhenClose, static (c, v) => c.UiItem.Hide2TrayWhenClose = v);
-        BindImmediateToggle(togShowTrafficCard, () => !_config.V2FluxItem.HideHomeTraffic, static (c, v) => c.V2FluxItem.HideHomeTraffic = !v, () =>
+        BindImmediateToggle(togShowTrafficCard, () => !_config.V2FluxItem.HideHomeTraffic, static (c, v) => c.V2FluxItem.HideHomeTraffic = !v, async () =>
         {
             TrafficVisibilityChanged?.Invoke();
-            return Task.CompletedTask;
+            await StatisticsManager.Instance.Reconfigure(_config);
         });
         BindImmediateToggle(togAutoHideStartup, () => _config.UiItem.AutoHideStartup, static (c, v) => c.UiItem.AutoHideStartup = v);
         BindImmediateToggle(togKeepOlderDedupl, () => _config.GuiItem.KeepOlderDedupl, static (c, v) => c.GuiItem.KeepOlderDedupl = v);
@@ -601,14 +633,14 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
     {
         void Load() => control.IsChecked = get();
         _loaders.Add(Load);
-        control.IsCheckedChanged += async (_, _) =>
+        control.IsCheckedChanged += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             var target = control.IsChecked == true;
             if (!_loadingConfig && (get() != target || _pendingImmediate.ContainsKey(control)))
             {
                 await SaveImmediateAsync(control, c => set(c, target), Load, afterSave);
             }
-        };
+        });
     }
 
     private void BindImmediateNumber(TextBox control, Func<int> get, Action<Config, int> set, int minimum = 1)
@@ -622,7 +654,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
     {
         void Load() => control.Text = get() ?? string.Empty;
         _loaders.Add(Load);
-        control.LostFocus += async (_, _) =>
+        control.LostFocus += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             var raw = control.Text?.Trim() ?? string.Empty;
             if (_loadingConfig || (!_pendingImmediate.ContainsKey(control) && raw == (get() ?? string.Empty)))
@@ -641,7 +673,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
                     Load();
                 }
             });
-        };
+        });
     }
 
     private void BindCoreToggle(ToggleSwitch control, Func<bool> get, Action<Config, bool> set)
@@ -685,8 +717,21 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
 
     #endregion
 
+    private int _activeCategoryIndex;
+    private bool _waitingForCoreReload;
+    private bool _sawReloadBusy;
+
+    private bool IsRowSupportedOnCurrentPlatform(Border row)
+        => Utils.IsWindows() || (row != rowHotkeys && row != rowRebootAdmin && row != rowUwpLoopback);
+
     public void SelectCategory(int index)
     {
+        _activeCategoryIndex = index;
+        if (!string.IsNullOrWhiteSpace(txtSettingsSearch?.Text))
+        {
+            txtSettingsSearch.Text = string.Empty;
+        }
+
         Button[] buttons = [btnTabSubs, btnTabV2Flux, btnTabApp, btnTabSystem, btnTabTun, btnTabCore, btnTabDns, btnTabSpeed, btnTabCores];
         Control[] pages = [pageSubs, pageV2Flux, pageApp, pageSystem, pageTun, pageCore, pageDns, pageSpeed, pageCores];
 
@@ -694,6 +739,67 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         {
             buttons[i].Classes.Set("active", i == index);
             pages[i].IsVisible = i == index;
+            foreach (var row in pages[i].GetLogicalDescendants().OfType<Border>().Where(b => b.Classes.Contains("v2f-s-row")))
+            {
+                row.IsVisible = IsRowSupportedOnCurrentPlatform(row);
+            }
+        }
+    }
+
+    private void ApplySettingsSearch()
+    {
+        var query = txtSettingsSearch.Text?.Trim() ?? string.Empty;
+        Button[] buttons = [btnTabSubs, btnTabV2Flux, btnTabApp, btnTabSystem, btnTabTun, btnTabCore, btnTabDns, btnTabSpeed, btnTabCores];
+        Control[] pages = [pageSubs, pageV2Flux, pageApp, pageSystem, pageTun, pageCore, pageDns, pageSpeed, pageCores];
+
+        if (string.IsNullOrEmpty(query))
+        {
+            for (var i = 0; i < pages.Length; i++)
+            {
+                buttons[i].Classes.Set("active", i == _activeCategoryIndex);
+                pages[i].IsVisible = i == _activeCategoryIndex;
+                foreach (var row in pages[i].GetLogicalDescendants().OfType<Border>().Where(b => b.Classes.Contains("v2f-s-row")))
+                {
+                    row.IsVisible = IsRowSupportedOnCurrentPlatform(row);
+                }
+            }
+            return;
+        }
+
+        for (var i = 0; i < pages.Length; i++)
+        {
+            var rows = pages[i].GetLogicalDescendants().OfType<Border>().Where(b => b.Classes.Contains("v2f-s-row")).ToList();
+            var anyMatch = false;
+            foreach (var row in rows)
+            {
+                if (!IsRowSupportedOnCurrentPlatform(row))
+                {
+                    row.IsVisible = false;
+                    continue;
+                }
+                var matched = row.GetLogicalDescendants()
+                    .OfType<TextBlock>()
+                    .Any(tb => tb.Text?.Contains(query, StringComparison.OrdinalIgnoreCase) == true);
+                row.IsVisible = matched;
+                if (matched)
+                {
+                    anyMatch = true;
+                }
+            }
+            pages[i].IsVisible = anyMatch;
+            buttons[i].Classes.Set("active", anyMatch);
+        }
+    }
+
+    private void CompleteCoreReloadStatus()
+    {
+        _waitingForCoreReload = false;
+        _sawReloadBusy = false;
+        if (!HasPendingCoreChanges)
+        {
+            var applied = Loc.Get("V2F_SettingsApplied");
+            txtStatus.Text = applied;
+            NoticeManager.Instance.SendMessageAndEnqueue(applied);
         }
     }
 
@@ -794,13 +900,13 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         txtNoSubs.IsVisible = _subRows.Count == 0;
     }
 
-    private async void EditSubRow_Click(object? sender, RoutedEventArgs e)
+    private void EditSubRow_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         if (sender is Button { Tag: SubItem sub })
         {
             await AddOrEditSubAsync(sub);
         }
-    }
+    });
 
     private async Task AddOrEditSubAsync(SubItem? existing)
     {
@@ -901,8 +1007,28 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
                 return false;
             }
             TrafficVisibilityChanged?.Invoke();
+            var coresActive = ConnectionService.Instance.IsManagedCoreRunning || StatusBarViewModel.Instance.EnableTun;
+            if (!coresActive)
+            {
+                _waitingForCoreReload = false;
+                _sawReloadBusy = false;
+                var savedReady = Loc.Get("V2F_SettingsSavedReady");
+                txtStatus.Text = savedReady;
+                NoticeManager.Instance.SendMessageAndEnqueue(savedReady);
+                return true;
+            }
+
+            _waitingForCoreReload = true;
+            _sawReloadBusy = StatusBarViewModel.Instance.IsHealthBusy;
             txtStatus.Text = Loc.Get("V2F_Restarting");
-            NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_SavedNotice"));
+            NoticeManager.Instance.SendMessageAndEnqueue(Loc.Get("V2F_SavedNotice"));
+            DispatcherTimer.RunOnce(() =>
+            {
+                if (_waitingForCoreReload && !StatusBarViewModel.Instance.IsHealthBusy)
+                {
+                    CompleteCoreReloadStatus();
+                }
+            }, TimeSpan.FromSeconds(6));
             return true;
         }
         catch (Exception ex)

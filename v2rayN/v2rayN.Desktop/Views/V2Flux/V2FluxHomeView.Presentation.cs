@@ -1,6 +1,7 @@
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Media;
 using ServiceLib.V2Flux;
+using ServiceLib.V2Flux.Application;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views.V2Flux;
@@ -103,6 +104,19 @@ public partial class V2FluxHomeView
         }
     }
 
+    internal static DateTimeOffset? ResolveConnectedSince(
+        DateTimeOffset? current,
+        bool isConnected,
+        bool isCoreRunning,
+        DateTimeOffset now)
+    {
+        if (isConnected)
+        {
+            return current ?? now;
+        }
+        return isCoreRunning ? current : null;
+    }
+
     private void UpdateHeroAndBanner()
     {
         var status = StatusBarViewModel.Instance;
@@ -120,9 +134,13 @@ public partial class V2FluxHomeView
             : Loc.Get("V2F_S061");
 
         var isConnected = status.EnableTun && status.HealthState == ClientHealthState.Success && !status.IsHealthBusy;
+        _connectedSince = ResolveConnectedSince(
+            _connectedSince,
+            isConnected,
+            ConnectionService.Instance.IsManagedCoreRunning,
+            DateTimeOffset.UtcNow);
         if (isConnected)
         {
-            _connectedSince ??= DateTimeOffset.UtcNow;
             txtOrbLabel.Text = Loc.Get("V2F_VpnOn");
             txtOrbSub.Text = Loc.Get("V2F_TurnOff");
             icoVpnPower.Foreground = ResolveBrush("V2FluxSuccessBrush");
@@ -131,7 +149,6 @@ public partial class V2FluxHomeView
         }
         else if (status.IsHealthBusy || (status.EnableTun && status.HealthState == ClientHealthState.Info))
         {
-            _connectedSince = null;
             txtOrbLabel.Text = Loc.Get("V2F_Connecting");
             txtOrbSub.Text = Loc.Get("V2F_Wait");
             icoVpnPower.Foreground = ResolveBrush("V2FluxAccentBrush");
@@ -140,7 +157,6 @@ public partial class V2FluxHomeView
         }
         else
         {
-            _connectedSince = null;
             txtOrbLabel.Text = Loc.Get("V2F_S053");
             txtOrbSub.Text = Loc.Get("V2F_S054");
             icoVpnPower.Foreground = ResolveBrush("V2FluxTextStrongBrush");
@@ -195,7 +211,7 @@ public partial class V2FluxHomeView
         UpdateConnectionTimer();
     }
 
-    private async void BtnCheckConn_Click(object? sender, EventArgs e)
+    private void BtnCheckConn_Click(object? sender, EventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         if (_checkingConn || ViewModel is null)
         {
@@ -236,7 +252,7 @@ public partial class V2FluxHomeView
         {
             _checkingConn = false;
         }
-    }
+    });
 
     private void UpdateActiveServerPill()
     {
@@ -315,12 +331,20 @@ public partial class V2FluxHomeView
         panelHeroMinimalRouting.IsVisible = (_config.V2FluxItem?.MinimalHomeMode == true) && status.IsV2FluxRoutingMode;
     }
 
-    private async void BtnMinimalMode_Click(object? sender, RoutedEventArgs e)
+    private void BtnMinimalMode_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         var next = !(_config.V2FluxItem?.MinimalHomeMode == true);
         _config.V2FluxItem ??= new();
         _config.V2FluxItem.MinimalHomeMode = next;
-        ApplyMinimalMode();
+        if (MinimalModeTransitionRequested is { } transition)
+        {
+            await transition(next, () => ApplyMinimalModeCore(notifyWindow: false));
+        }
+        else
+        {
+            ApplyMinimalMode();
+        }
+        _ = StatisticsManager.Instance.Reconfigure(_config);
         try
         {
             await _saveSettings(c => c.V2FluxItem.MinimalHomeMode = next);
@@ -329,7 +353,7 @@ public partial class V2FluxHomeView
         {
             Logging.SaveLog(nameof(V2FluxHomeView), ex);
         }
-    }
+    });
 
     private static readonly Geometry CompressIconGeometry = Geometry.Parse(
         "M4 14h6v6H8v-2.6L4.4 21 3 19.6 6.6 16H4v-2zm16-4h-6V4h2v2.6L19.6 3 21 4.4 17.4 8H20v2z");
@@ -337,7 +361,9 @@ public partial class V2FluxHomeView
     private static readonly Geometry ExpandIconGeometry = Geometry.Parse(
         "M15 3h6v6h-2V6.4l-4.6 4.6-1.4-1.4L17.6 5H15V3zM9 21H3v-6h2v2.6l4.6-4.6 1.4 1.4L6.4 19H9v2z");
 
-    internal void ApplyMinimalMode()
+    internal void ApplyMinimalMode() => ApplyMinimalModeCore(notifyWindow: true);
+
+    internal void ApplyMinimalModeCore(bool notifyWindow)
     {
         var minimal = _config.V2FluxItem?.MinimalHomeMode == true;
         colServers.IsVisible = !minimal;
@@ -368,7 +394,10 @@ public partial class V2FluxHomeView
             ApplyTrafficVisibility(_config.V2FluxItem?.HideHomeTraffic == true);
         }
 
-        MinimalModeChanged?.Invoke(minimal);
+        if (notifyWindow)
+        {
+            MinimalModeChanged?.Invoke(minimal);
+        }
     }
 
     private void PillActiveServer_Tapped(object? sender, Avalonia.Input.TappedEventArgs e)
@@ -414,14 +443,14 @@ public partial class V2FluxHomeView
                 btn.Classes.Add("active");
             }
             var capturedId = indexId;
-            btn.Click += async (_, _) =>
+            btn.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
             {
                 flyout.Hide();
                 if (!string.Equals(capturedId, _config.IndexId, StringComparison.Ordinal))
                 {
                     await ViewModel.ProfilesViewModel.SetDefaultServer(capturedId);
                 }
-            };
+            });
             stack.Children.Add(btn);
         }
 
@@ -528,16 +557,5 @@ public partial class V2FluxHomeView
     }
 
     private IBrush ResolveBrush(string resourceKey)
-    {
-        if (this.TryFindResource(resourceKey, ActualThemeVariant, out var value) && value is IBrush brush)
-        {
-            return brush;
-        }
-        if (Application.Current?.TryFindResource(resourceKey, Application.Current.ActualThemeVariant, out var appValue) == true
-            && appValue is IBrush appBrush)
-        {
-            return appBrush;
-        }
-        return Brushes.Gray;
-    }
+        => V2FluxBrushes.Resolve(this, resourceKey) ?? Brushes.Gray;
 }

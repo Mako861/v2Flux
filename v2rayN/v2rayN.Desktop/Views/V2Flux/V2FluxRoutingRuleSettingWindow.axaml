@@ -50,8 +50,17 @@
                     Content="{x:Static resx:ResUI.menuImportRulesFromClipboard}" />
                 <Button
                     x:Name="menuImportRulesFromUrl"
+                    Margin="0,0,6,0"
                     Classes="v2f-btn-ghost"
                     Content="{x:Static resx:ResUI.menuImportRulesFromUrl}" />
+                <Button
+                    x:Name="btnAutofitColumnWidth"
+                    Classes="v2f-icon-sq"
+                    ToolTip.Tip="{x:Static resx:ResUI.menuProfileAutofitColumnWidth}">
+                    <Button.Content>
+                        <PathIcon Width="16" Height="16" Data="{StaticResource SemiIconExpand}" />
+                    </Button.Content>
+                </Button>
             </WrapPanel>
         </Grid>
 

@@ -15,6 +15,7 @@ public partial class V2FluxSubSettingWindow : WindowBase<SubSettingViewModel>
         v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
 
         menuClose.Click += MenuClose_Click;
+        btnAutofitColumnWidth.Click += (_, _) => V2FluxGridUtils.AutofitColumns(lstSubscription);
         Loaded += Window_Loaded;
         Closing += Window_Closing;
         KeyDown += Window_KeyDown;

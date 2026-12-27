@@ -78,6 +78,8 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
     /// <summary>User-facing controller error; empty when the last refresh succeeded.</summary>
     [Reactive] public partial string ControllerError { get; set; } = string.Empty;
 
+    internal static readonly TimeSpan ClosedRowRetention = TimeSpan.FromSeconds(30);
+    private const int MaxClosedStableRows = 80;
     private const int MaxStableOrderRows = 500;
     private List<ConnectionItem>? _lastConnections;
     private readonly Dictionary<string, (ulong Upload, ulong Download, DateTime At)> _speedSamples = [];
@@ -111,8 +113,9 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
         });
     }
 
-    public async Task RefreshConnections(List<ConnectionItem>? connections)
+    public async Task RefreshConnections(List<ConnectionItem>? connections, DateTimeOffset? nowUtc = null)
     {
+        var effectiveNowUtc = nowUtc ?? DateTimeOffset.UtcNow;
         var dtNow = DateTime.Now;
         var lstModel = new List<ClashConnectionModel>();
         var seen = new HashSet<string>();
@@ -202,7 +205,7 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
 
         if (StableOrder)
         {
-            ApplyStableDiff(lstModel, selectedId);
+            ApplyStableDiff(lstModel, selectedId, effectiveNowUtc);
         }
         else
         {
@@ -211,7 +214,7 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
         await Task.CompletedTask;
     }
 
-    private void ApplyStableDiff(List<ClashConnectionModel> liveModels, string? selectedId)
+    private void ApplyStableDiff(List<ClashConnectionModel> liveModels, string? selectedId, DateTimeOffset nowUtc)
     {
         var liveById = new Dictionary<string, ClashConnectionModel>(liveModels.Count, StringComparer.Ordinal);
         foreach (var model in liveModels)
@@ -238,10 +241,21 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
             }
             else
             {
-                existing.IsClosed = true;
+                if (!existing.IsClosed)
+                {
+                    existing.IsClosed = true;
+                    existing.ClosedAtUtc = nowUtc;
+                }
                 existing.UploadSpeed = "0 B/s";
                 existing.DownloadSpeed = "0 B/s";
                 existing.ElapsedText = "закрыто";
+
+                if (existing.Id != selectedId
+                    && existing.ClosedAtUtc is { } closedAt
+                    && (nowUtc - closedAt) >= ClosedRowRetention)
+                {
+                    ConnectionItems.RemoveAt(i);
+                }
             }
         }
 
@@ -255,7 +269,21 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
             ConnectionItems.Add(model);
         }
 
-        // Keep memory bounded by pruning oldest closed rows when above the cap.
+        // Keep closed rows strictly capped even during bursts of short-lived requests.
+        var closedCandidates = ConnectionItems
+            .Where(x => x.IsClosed && x.Id != selectedId)
+            .OrderBy(x => x.ClosedAtUtc ?? DateTimeOffset.MinValue)
+            .ToList();
+        if (closedCandidates.Count > MaxClosedStableRows)
+        {
+            var toRemove = closedCandidates.Count - MaxClosedStableRows;
+            for (var i = 0; i < toRemove; i++)
+            {
+                ConnectionItems.Remove(closedCandidates[i]);
+            }
+        }
+
+        // Keep overall memory bounded by pruning oldest closed rows when above the cap.
         for (var i = 0; i < ConnectionItems.Count && ConnectionItems.Count > MaxStableOrderRows;)
         {
             if (ConnectionItems[i].IsClosed && ConnectionItems[i].Id != selectedId)

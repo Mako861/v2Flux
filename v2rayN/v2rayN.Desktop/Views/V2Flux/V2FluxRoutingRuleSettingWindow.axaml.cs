@@ -18,6 +18,7 @@ public partial class V2FluxRoutingRuleSettingWindow : WindowBase<RoutingRuleSett
         lstRules.SelectionChanged += lstRules_SelectionChanged;
         lstRules.DoubleTapped += LstRules_DoubleTapped;
         menuRuleSelectAll.Click += menuRuleSelectAll_Click;
+        btnAutofitColumnWidth.Click += (_, _) => V2FluxGridUtils.AutofitColumns(lstRules);
         btnBrowseCustomRulesetPath4Singbox.Click += btnBrowseCustomRulesetPath4Singbox_ClickAsync;
 
         cmbdomainStrategy.ItemsSource = Global.DomainStrategies.AppendEmpty();
@@ -150,7 +151,7 @@ public partial class V2FluxRoutingRuleSettingWindow : WindowBase<RoutingRuleSett
         lstRules.SelectAll();
     }
 
-    private async void btnBrowseCustomRulesetPath4Singbox_ClickAsync(object? sender, RoutedEventArgs e)
+    private void btnBrowseCustomRulesetPath4Singbox_ClickAsync(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         var fileName = await UI.OpenFileDialog(null);
         if (fileName.IsNullOrEmpty())
@@ -159,7 +160,7 @@ public partial class V2FluxRoutingRuleSettingWindow : WindowBase<RoutingRuleSett
         }
 
         txtCustomRulesetPath4Singbox.Text = fileName;
-    }
+    });
 
     private void linkCustomRulesetPath4Singbox(object? sender, RoutedEventArgs e)
     {

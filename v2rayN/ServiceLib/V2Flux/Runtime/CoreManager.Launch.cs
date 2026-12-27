@@ -4,6 +4,8 @@ namespace ServiceLib.Manager;
 
 public partial class CoreManager
 {
+    private bool _transitionGuardPending;
+
     // All mutable state here belongs to one turn in CoreLifecycle.
     private sealed class Launch(CoreConfigContext main, CoreConfigContext? pre, CoreLifecycle.Load load, Config? config) : IDisposable
     {
@@ -99,10 +101,26 @@ public partial class CoreManager
                 {
                     try { await V2FluxHost.Guard.DisarmHardKillSwitchAsync(); }
                     catch (Exception ex) { Logging.SaveLog(_tag, ex); }
+                    _transitionGuardPending = false;
                 }
                 else if (!launch.Token.IsCancellationRequested)
                 {
                     await V2FluxHost.Plan.OnCoreFailedAsync("start-failed");
+                    _transitionGuardPending = false;
+                }
+            }
+            else if (_transitionGuardPending && !IsCorePairAlive)
+            {
+                if (launch.TunDisabled)
+                {
+                    try { await V2FluxHost.Guard.DisarmHardKillSwitchAsync(); }
+                    catch (Exception ex) { Logging.SaveLog(_tag, ex); }
+                    _transitionGuardPending = false;
+                }
+                else if (!launch.Token.IsCancellationRequested)
+                {
+                    await V2FluxHost.Plan.OnCoreFailedAsync("start-failed");
+                    _transitionGuardPending = false;
                 }
             }
             else
@@ -142,6 +160,7 @@ public partial class CoreManager
                 launch.Files.DeletePreFileIfExists();
             }
             launch.ReplacingPair = false;
+            _transitionGuardPending = false;
         });
 
         // Once committed, a later request owns the next transition. A failed
@@ -164,10 +183,10 @@ public partial class CoreManager
         }
     }
 
-    private async Task InstallCandidateAsync(Launch launch)
+    private async Task InstallCandidateAsync(Launch launch, bool skipPreFile = false)
     {
         launch.Check();
-        launch.Files.Install();
+        launch.Files.Install(installPreFile: !skipPreFile);
         await UpdateFunc(false, launch.Main.Node.GetSummary());
         await UpdateFunc(false, Utils.GetRuntimeInfo());
         await UpdateFunc(false, string.Format(ResUI.StartService, DateTime.Now.ToString("yyyy/MM/dd HH:mm:ss")));

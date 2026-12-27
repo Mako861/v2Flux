@@ -108,6 +108,7 @@ public partial class FirstRunLanguageWindow : Window
                     {
                         Id = Guid.NewGuid().ToString("N"),
                         Remarks = string.IsNullOrEmpty(remark) ? Loc.Get("V2F_MySubscription") : remark,
+                        RemarksUserSet = !string.IsNullOrEmpty(remark),
                         SubItemType = ESubItemType.Subscription,
                         Url = url,
                         Enabled = true,

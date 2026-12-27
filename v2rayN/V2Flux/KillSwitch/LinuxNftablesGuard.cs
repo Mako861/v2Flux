@@ -1,10 +1,34 @@
+using System.Text;
+
 namespace V2Flux.KillSwitch;
 
 /// <summary>Linux hard kill switch implemented with a dedicated nftables table.</summary>
 public sealed class LinuxNftablesGuard : IEgressGuard
 {
     private const string Table = KillSwitchRuleBuilder.NftTable;
+    private readonly Func<string, string, string?, int, Task<EgressGuardResult>> _runCommand;
+    private readonly Func<string?> _getSudoPassword;
+    private readonly bool _isPrivileged;
     private volatile bool _armed;
+
+    public LinuxNftablesGuard()
+        : this(
+            (fileName, arguments, stdin, maxOutputChars) =>
+                FirewallCommand.RunAsync(fileName, arguments, stdin, maxOutputChars: maxOutputChars),
+            () => ServiceLib.Manager.AppManager.Instance.LinuxSudoPwd,
+            isPrivileged: null)
+    {
+    }
+
+    internal LinuxNftablesGuard(
+        Func<string, string, string?, int, Task<EgressGuardResult>> runCommand,
+        Func<string?> getSudoPassword,
+        bool? isPrivileged = null)
+    {
+        _runCommand = runCommand;
+        _getSudoPassword = getSudoPassword;
+        _isPrivileged = isPrivileged ?? Environment.IsPrivilegedProcess;
+    }
 
     public bool IsArmed => _armed;
     public string PlatformName => "linux/nftables";
@@ -17,7 +41,7 @@ public sealed class LinuxNftablesGuard : IEgressGuard
         var existing = await RunNftAsync($"list table inet {Table}", null);
         var script = (existing.Ok ? $"delete table inet {Table}\n" : string.Empty)
             + KillSwitchRuleBuilder.BuildNftablesScript(options);
-        var result = await RunNftAsync("-f -", script);
+        var result = await RunNftScriptAsync(script);
         if (!result.Ok)
         {
             // Keep the platform's real state rather than assuming disarmed.
@@ -53,21 +77,82 @@ public sealed class LinuxNftablesGuard : IEgressGuard
 
     public Task<EgressGuardResult> RecoverStaleAsync() => DisarmAsync();
 
-    private static async Task<EgressGuardResult> RunNftAsync(string arguments, string? stdin, int maxOutputChars = 200)
+    private async Task<EgressGuardResult> RunNftScriptAsync(string script, int maxOutputChars = 200)
     {
-        if (Environment.IsPrivilegedProcess)
+        var tempPath = Path.Combine(Path.GetTempPath(), $"v2flux-nft-{Guid.NewGuid():N}.nft");
+        try
         {
-            return await FirewallCommand.RunAsync("nft", arguments, stdin, maxOutputChars: maxOutputChars);
+            WriteOwnerOnlyTempScript(tempPath, script);
+            return await RunNftAsync($"-f \"{tempPath}\"", null, maxOutputChars);
         }
-        // TUN may have been started with an interactive sudo password while this
-        // process is not root; sudo -n would then fail to arm the guard. Pass the
-        // already obtained password on stdin (never on the command line).
-        var password = ServiceLib.Manager.AppManager.Instance.LinuxSudoPwd;
-        if (!string.IsNullOrEmpty(password))
+        finally
         {
-            var payload = password + "\n" + (stdin ?? string.Empty);
-            return await FirewallCommand.RunAsync("sudo", $"-S nft {arguments}", payload, maxOutputChars: maxOutputChars);
+            TryDeleteTempFile(tempPath);
         }
-        return await FirewallCommand.RunAsync("sudo", $"-n nft {arguments}", stdin, maxOutputChars: maxOutputChars);
+    }
+
+    private async Task<EgressGuardResult> RunNftAsync(string arguments, string? stdin, int maxOutputChars = 200)
+    {
+        if (_isPrivileged)
+        {
+            return await _runCommand("nft", arguments, stdin, maxOutputChars);
+        }
+
+        // First try non-interactive sudo (warm credential cache or NOPASSWD) so the
+        // password is never written to stdin unless sudo actually asks for it.
+        var result = await _runCommand("sudo", $"-n nft {arguments}", stdin, maxOutputChars);
+        var password = _getSudoPassword();
+        if (!result.Ok && !string.IsNullOrEmpty(password) && IsSudoAuthFailure(result.Message))
+        {
+            // Reset sudo cache (-k) so -S is guaranteed to consume the password line
+            // rather than forwarding it into nft. Script rules travel via a 0600 file.
+            result = await _runCommand("sudo", $"-k -S -p \"\" nft {arguments}", password + "\n", maxOutputChars);
+        }
+        return RedactPassword(result, password);
+    }
+
+    private static bool IsSudoAuthFailure(string message)
+        => message.Contains("password is required", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("a terminal is required", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("authentication", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("no tty present", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("sudo:", StringComparison.OrdinalIgnoreCase);
+
+    private static EgressGuardResult RedactPassword(EgressGuardResult result, string? password)
+    {
+        if (string.IsNullOrEmpty(password) || !result.Message.Contains(password, StringComparison.Ordinal))
+        {
+            return result;
+        }
+        return result with { Message = result.Message.Replace(password, "[REDACTED]", StringComparison.Ordinal) };
+    }
+
+    private static void WriteOwnerOnlyTempScript(string path, string content)
+    {
+        var options = new FileStreamOptions
+        {
+            Mode = FileMode.CreateNew,
+            Access = FileAccess.Write,
+            Share = FileShare.None,
+        };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+        using var stream = new FileStream(path, options);
+        using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        writer.Write(content);
+    }
+
+    private static void TryDeleteTempFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch
+        {
+            // Best-effort cleanup of temp nft script.
+        }
     }
 }

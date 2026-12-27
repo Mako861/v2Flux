@@ -41,6 +41,14 @@
                     <Button x:Name="menuSubEdit" Classes="v2f-btn-ghost" Content="{x:Static resx:ResUI.menuSubEdit}" />
                     <Button x:Name="menuSubShare" Classes="v2f-btn-ghost" Content="{x:Static resx:ResUI.menuSubShare}" />
                     <Button x:Name="menuSubDelete" Classes="v2f-btn-danger" Content="{x:Static resx:ResUI.menuSubDelete}" />
+                    <Button
+                        x:Name="btnAutofitColumnWidth"
+                        Classes="v2f-icon-sq"
+                        ToolTip.Tip="{x:Static resx:ResUI.menuProfileAutofitColumnWidth}">
+                        <Button.Content>
+                            <PathIcon Width="16" Height="16" Data="{StaticResource SemiIconExpand}" />
+                        </Button.Content>
+                    </Button>
                     <Button x:Name="menuClose" Classes="v2f-btn-ghost" Content="{x:Static resx:ResUI.menuClose}" />
                 </StackPanel>
             </Grid>

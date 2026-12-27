@@ -228,6 +228,7 @@ public class ConnectionStateTests
         public LoadedCoreConfig? GetLoadedXrayConfig() => null;
         public string? GetRunningMihomoYaml() => null;
         public void OnHotSwitchRolledBack() { }
+        public Task<bool> SetFindProcessModeAsync(string mode) => Task.FromResult(false);
         public bool IsCandidateRedundant(ServiceLib.Models.Entities.ProfileItem preNode) => false;
         public void DiscardCandidate(ServiceLib.Models.Entities.ProfileItem preNode) { }
         public bool IsRunningTunCompatible(ServiceLib.Models.CoreConfigs.CoreConfigContext? preContext) => false;

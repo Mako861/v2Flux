@@ -41,12 +41,81 @@ public class ConfigRollbackTests
         var rollback = new ConfigRollback(files.Target);
         rollback.InstallCandidate(files.CreateCandidate());
 
-        await Assert.That(rollback.Restore()).IsFalse();
+        await Assert.That(rollback.Restore()).IsTrue();
+        await Assert.That(File.Exists(files.Target)).IsFalse();
         rollback.Finish(started: false);
         rollback.Finish(started: false);
 
         await Assert.That(File.Exists(files.Target)).IsFalse();
         await Assert.That(files.BackupCount).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task RestoreReturnsTrueAndRestoresOriginalWhenOriginalExisted()
+    {
+        using var files = new ConfigFiles();
+        File.WriteAllText(files.Target, "old-config");
+        var rollback = new ConfigRollback(files.Target);
+        rollback.InstallCandidate(files.CreateCandidate());
+
+        await Assert.That(rollback.Restore()).IsTrue();
+        await Assert.That(File.ReadAllText(files.Target)).IsEqualTo("old-config");
+        await Assert.That(files.BackupCount).IsEqualTo(0);
+
+        rollback.Finish(started: false);
+        await Assert.That(File.ReadAllText(files.Target)).IsEqualTo("old-config");
+    }
+
+    [Test]
+    public async Task RestoreReturnsFalseWhenTargetCannotBeRemoved()
+    {
+        using var files = new ConfigFiles();
+        var rollback = new ConfigRollback(files.Target);
+        rollback.InstallCandidate(files.CreateCandidate());
+
+        // Replace target with a directory so File.Delete fails deterministically even under root.
+        File.Delete(files.Target);
+        Directory.CreateDirectory(files.Target);
+        try
+        {
+            await Assert.That(rollback.Restore()).IsFalse();
+        }
+        finally
+        {
+            Directory.Delete(files.Target, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task MihomoConfigSwitchRestoresPreviousYamlOnFailure()
+    {
+        var calls = new List<string>();
+        var rules = new MihomoConfigSwitch("old-yaml-with-hot-rules", yaml =>
+        {
+            calls.Add(yaml);
+            return Task.FromResult(new ServiceLib.Models.Dto.RetResult(true, "ok", null));
+        });
+
+        await Assert.That((await rules.ApplyAsync("new-yaml-B")).Success).IsTrue();
+        await Assert.That(await rules.RestoreAsync()).IsTrue();
+
+        await Assert.That(calls).Count().IsEqualTo(2);
+        await Assert.That(calls[0]).IsEqualTo("new-yaml-B");
+        await Assert.That(calls[1]).IsEqualTo("old-yaml-with-hot-rules");
+    }
+
+    [Test]
+    public async Task MihomoConfigSwitchReportsFailureWhenRestoreFails()
+    {
+        var attempt = 0;
+        var rules = new MihomoConfigSwitch("old-yaml-A", _ =>
+        {
+            attempt++;
+            return Task.FromResult(new ServiceLib.Models.Dto.RetResult(attempt == 1, attempt == 1 ? "ok" : "rejected", null));
+        });
+
+        await Assert.That((await rules.ApplyAsync("new-yaml-B")).Success).IsTrue();
+        await Assert.That(await rules.RestoreAsync()).IsFalse();
     }
 
     [Test]

@@ -32,6 +32,24 @@ internal sealed class WindowsDpapiProtector : IMasterKeyProtector
 [SupportedOSPlatform("windows")]
 internal sealed class WindowsAppBoundBrokerClient : IMasterKeyProtector
 {
+    private const int SeKernelObject = 6;
+    private const uint OwnerSecurityInformation = 0x00000001;
+    private static readonly TimeSpan BrokerIoTimeout = TimeSpan.FromSeconds(5);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern uint GetSecurityInfo(
+        SafeHandle handle,
+        int objectType,
+        uint securityInfo,
+        out IntPtr sidOwner,
+        out IntPtr sidGroup,
+        out IntPtr dacl,
+        out IntPtr sacl,
+        out IntPtr securityDescriptor);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr LocalFree(IntPtr hMem);
+
     private readonly WindowsDpapiProtector _userDpapi = new();
     private readonly string _pipeName;
 
@@ -48,9 +66,9 @@ internal sealed class WindowsAppBoundBrokerClient : IMasterKeyProtector
         {
             try
             {
-                using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut);
+                using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
                 pipe.Connect(150);
-                return pipe.IsConnected;
+                return pipe.IsConnected && IsPipeOwnedByLocalSystem(pipe);
             }
             catch
             {
@@ -73,11 +91,17 @@ internal sealed class WindowsAppBoundBrokerClient : IMasterKeyProtector
 
     private byte[] InvokeBroker(string op, byte[] payload)
     {
-        using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut);
+        using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         pipe.Connect(2000);
+        if (!IsPipeOwnedByLocalSystem(pipe))
+        {
+            throw new CryptographicException("Windows key broker pipe is not owned by LocalSystem.");
+        }
+
+        using var timeoutCts = new CancellationTokenSource(BrokerIoTimeout);
         var request = JsonSerializer.Serialize(new BrokerRequest(op, Convert.ToBase64String(payload)), SecurityJsonContext.Default.BrokerRequest);
-        SecurityProtocol.WriteFrame(pipe, request);
-        var responseJson = SecurityProtocol.ReadFrame(pipe);
+        SecurityProtocol.WriteFrameAsync(pipe, request, timeoutCts.Token).GetAwaiter().GetResult();
+        var responseJson = SecurityProtocol.ReadFrameAsync(pipe, timeoutCts.Token).GetAwaiter().GetResult();
         var response = JsonSerializer.Deserialize(responseJson, SecurityJsonContext.Default.BrokerResponse)
             ?? throw new CryptographicException("Empty response from Windows key broker.");
         if (!response.Ok || string.IsNullOrEmpty(response.PayloadBase64))
@@ -85,6 +109,35 @@ internal sealed class WindowsAppBoundBrokerClient : IMasterKeyProtector
             throw new CryptographicException($"Windows key broker rejected '{op}': {response.Error ?? "unknown"}");
         }
         return Convert.FromBase64String(response.PayloadBase64);
+    }
+
+    private static bool IsPipeOwnedByLocalSystem(NamedPipeClientStream pipe)
+    {
+        var result = GetSecurityInfo(
+            pipe.SafePipeHandle,
+            SeKernelObject,
+            OwnerSecurityInformation,
+            out var sidOwner,
+            out _,
+            out _,
+            out _,
+            out var securityDescriptor);
+        try
+        {
+            if (result != 0 || sidOwner == IntPtr.Zero)
+            {
+                return false;
+            }
+            var ownerSid = new SecurityIdentifier(sidOwner);
+            return ownerSid.IsWellKnown(WellKnownSidType.LocalSystemSid);
+        }
+        finally
+        {
+            if (securityDescriptor != IntPtr.Zero)
+            {
+                LocalFree(securityDescriptor);
+            }
+        }
     }
 }
 
@@ -96,6 +149,8 @@ internal sealed class WindowsAppBoundBrokerClient : IMasterKeyProtector
 internal static class WindowsAppBoundBrokerServer
 {
     private const uint ProcessQueryLimitedInformation = 0x1000;
+    private const int MaxConcurrentClients = 8;
+    private static readonly TimeSpan BrokerIoTimeout = TimeSpan.FromSeconds(5);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetNamedPipeClientProcessId(IntPtr pipe, out uint clientProcessId);
@@ -117,55 +172,116 @@ internal static class WindowsAppBoundBrokerServer
             return 1;
         }
 
-        while (!cancellationToken.IsCancellationRequested)
+        var pipeSecurity = CreatePipeSecurity();
+        using var semaphore = new SemaphoreSlim(MaxConcurrentClients, MaxConcurrentClients);
+        var activeClients = new List<Task>();
+        NamedPipeServerStream? listeningPipe = null;
+        try
         {
-            var pipeSecurity = new PipeSecurity();
-            var authenticatedUsers = new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null);
-            var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
-            pipeSecurity.AddAccessRule(new PipeAccessRule(authenticatedUsers, PipeAccessRights.ReadWrite, AccessControlType.Allow));
-            pipeSecurity.AddAccessRule(new PipeAccessRule(systemSid, PipeAccessRights.FullControl, AccessControlType.Allow));
+            // Claim the pipe name exclusively on startup so a non-privileged user
+            // cannot pre-create or squat \\.\pipe\v2Flux.KeyBroker.
+            listeningPipe = CreateServerPipe(pipeSecurity, firstInstance: true);
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                await listeningPipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                var connectedPipe = listeningPipe;
+                listeningPipe = null;
 
-            using var pipe = NamedPipeServerStreamAcl.Create(
-                SecurityProtocol.WindowsPipeName,
-                PipeDirection.InOut,
-                NamedPipeServerStream.MaxAllowedServerInstances,
-                PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous,
-                0,
-                0,
-                pipeSecurity);
+                // Keep a listener alive continuously so there is no 0-instance squatting window.
+                listeningPipe = CreateServerPipe(pipeSecurity, firstInstance: false);
 
+                activeClients.RemoveAll(t => t.IsCompleted);
+                if (!await semaphore.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+                {
+                    connectedPipe.Dispose();
+                    continue;
+                }
+
+                activeClients.Add(HandleClientAsync(connectedPipe, allowedExePath, semaphore, cancellationToken));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal shutdown.
+        }
+        finally
+        {
+            listeningPipe?.Dispose();
             try
             {
-                await pipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
-                HandleClient(pipe, allowedExePath);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
+                await Task.WhenAll(activeClients).ConfigureAwait(false);
             }
             catch
             {
-                // Keep broker alive on malformed client connection.
+                // Individual client errors are isolated.
             }
         }
         return 0;
     }
 
-    private static void HandleClient(NamedPipeServerStream pipe, string allowedExePath)
+    private static PipeSecurity CreatePipeSecurity()
+    {
+        var pipeSecurity = new PipeSecurity();
+        var authenticatedUsers = new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null);
+        var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        pipeSecurity.AddAccessRule(new PipeAccessRule(authenticatedUsers, PipeAccessRights.ReadWrite, AccessControlType.Allow));
+        pipeSecurity.AddAccessRule(new PipeAccessRule(systemSid, PipeAccessRights.FullControl, AccessControlType.Allow));
+        return pipeSecurity;
+    }
+
+    private static NamedPipeServerStream CreateServerPipe(PipeSecurity pipeSecurity, bool firstInstance)
+    {
+        var options = PipeOptions.Asynchronous | (firstInstance ? PipeOptions.FirstPipeInstance : PipeOptions.None);
+        return NamedPipeServerStreamAcl.Create(
+            SecurityProtocol.WindowsPipeName,
+            PipeDirection.InOut,
+            MaxConcurrentClients,
+            PipeTransmissionMode.Byte,
+            options,
+            0,
+            0,
+            pipeSecurity);
+    }
+
+    private static async Task HandleClientAsync(
+        NamedPipeServerStream pipe,
+        string allowedExePath,
+        SemaphoreSlim semaphore,
+        CancellationToken serverToken)
+    {
+        try
+        {
+            using var ioCts = CancellationTokenSource.CreateLinkedTokenSource(serverToken);
+            ioCts.CancelAfter(BrokerIoTimeout);
+            await HandleClientCoreAsync(pipe, allowedExePath, ioCts.Token).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Keep broker alive on malformed or timed-out client connection.
+        }
+        finally
+        {
+            pipe.Dispose();
+            semaphore.Release();
+        }
+    }
+
+    private static async Task HandleClientCoreAsync(NamedPipeServerStream pipe, string allowedExePath, CancellationToken cancellationToken)
     {
         var callerPath = TryGetClientImagePath(pipe);
         if (callerPath is null || !string.Equals(NormalizePath(callerPath), allowedExePath, StringComparison.OrdinalIgnoreCase))
         {
-            SecurityProtocol.WriteFrame(pipe, JsonSerializer.Serialize(new BrokerResponse(false, Error: "unauthorized-caller"), SecurityJsonContext.Default.BrokerResponse));
+            var denied = JsonSerializer.Serialize(new BrokerResponse(false, Error: "unauthorized-caller"), SecurityJsonContext.Default.BrokerResponse);
+            await SecurityProtocol.WriteFrameAsync(pipe, denied, cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        var reqJson = SecurityProtocol.ReadFrame(pipe);
+        var reqJson = await SecurityProtocol.ReadFrameAsync(pipe, cancellationToken).ConfigureAwait(false);
         var req = JsonSerializer.Deserialize(reqJson, SecurityJsonContext.Default.BrokerRequest);
         if (req is null || string.IsNullOrEmpty(req.PayloadBase64))
         {
-            SecurityProtocol.WriteFrame(pipe, JsonSerializer.Serialize(new BrokerResponse(false, Error: "invalid-request"), SecurityJsonContext.Default.BrokerResponse));
+            var invalid = JsonSerializer.Serialize(new BrokerResponse(false, Error: "invalid-request"), SecurityJsonContext.Default.BrokerResponse);
+            await SecurityProtocol.WriteFrameAsync(pipe, invalid, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -178,7 +294,8 @@ internal static class WindowsAppBoundBrokerServer
             _ => throw new CryptographicException("Unsupported broker operation."),
         };
 
-        SecurityProtocol.WriteFrame(pipe, JsonSerializer.Serialize(new BrokerResponse(true, Convert.ToBase64String(result)), SecurityJsonContext.Default.BrokerResponse));
+        var ok = JsonSerializer.Serialize(new BrokerResponse(true, Convert.ToBase64String(result)), SecurityJsonContext.Default.BrokerResponse);
+        await SecurityProtocol.WriteFrameAsync(pipe, ok, cancellationToken).ConfigureAwait(false);
     }
 
     private static string? TryGetClientImagePath(NamedPipeServerStream pipe)

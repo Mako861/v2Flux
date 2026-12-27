@@ -2097,7 +2097,9 @@ public static class ConfigDbHandler
         }
 
         var queryVars = Utils.ParseQueryString(uri.Query);
-        subItem.Remarks = queryVars["remarks"] ?? "import_sub";
+        var queryRemarks = queryVars["remarks"]?.Trim();
+        subItem.Remarks = string.IsNullOrEmpty(queryRemarks) ? "import_sub" : queryRemarks;
+        subItem.RemarksUserSet = !string.IsNullOrEmpty(queryRemarks);
 
         return await AddSubItem(subItem);
     }
@@ -2122,12 +2124,14 @@ public static class ConfigDbHandler
         }
         else
         {
-            item.Remarks = subItem.Remarks;
+            item.Remarks = subItem.Remarks ?? string.Empty;
+            item.RemarksUserSet = subItem.RemarksUserSet;
             item.SubItemType = subItem.SubItemType;
             item.Url = subItem.Url;
             item.MoreUrl = subItem.MoreUrl;
             item.Enabled = subItem.Enabled;
             item.AutoUpdateInterval = subItem.AutoUpdateInterval;
+            item.AutoUpdateIntervalUserSet = subItem.AutoUpdateIntervalUserSet;
             item.UserAgent = subItem.UserAgent;
             item.RequestHeaders = subItem.RequestHeaders;
             item.Sort = subItem.Sort;

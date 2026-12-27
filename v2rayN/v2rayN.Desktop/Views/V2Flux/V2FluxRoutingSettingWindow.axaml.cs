@@ -19,6 +19,7 @@ public partial class V2FluxRoutingSettingWindow : WindowBase<RoutingSettingViewM
         lstRoutings.SelectionChanged += lstRoutings_SelectionChanged;
         lstRoutings.DoubleTapped += LstRoutings_DoubleTapped;
         menuRoutingAdvancedSelectAll.Click += menuRoutingAdvancedSelectAll_Click;
+        btnAutofitColumnWidth.Click += (_, _) => V2FluxGridUtils.AutofitColumns(lstRoutings);
 
         cmbdomainStrategy.ItemsSource = Global.DomainStrategies;
         cmbdomainStrategy4Singbox.ItemsSource = Global.DomainStrategies4Sbox;

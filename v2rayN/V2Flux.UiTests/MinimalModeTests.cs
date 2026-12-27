@@ -43,6 +43,22 @@ public class MinimalModeTests
     }
 
     [Test]
+    public async Task ComputeDissolveAlphaRampsMonotonically()
+    {
+        // Dissolve alpha ramps monotonically and symmetrically (EaseInOutSine) for fade-out and fade-in.
+        await Assert.That(MainWindow.ComputeDissolveAlpha(0.0, fadeIn: false)).IsEqualTo((byte)255);
+        await Assert.That(MainWindow.ComputeDissolveAlpha(1.0, fadeIn: false)).IsEqualTo((byte)0);
+        await Assert.That(MainWindow.ComputeDissolveAlpha(0.5, fadeIn: false)).IsGreaterThan((byte)0);
+        await Assert.That(MainWindow.ComputeDissolveAlpha(0.5, fadeIn: false)).IsLessThan((byte)255);
+        await Assert.That(MainWindow.ComputeDissolveAlpha(0.0, fadeIn: true)).IsEqualTo((byte)0);
+        await Assert.That(MainWindow.ComputeDissolveAlpha(1.0, fadeIn: true)).IsEqualTo((byte)255);
+        await Assert.That(MainWindow.ComputeDissolveAlpha(0.5, fadeIn: true)).IsGreaterThanOrEqualTo((byte)127);
+        await Assert.That(MainWindow.ComputeDissolveAlpha(0.5, fadeIn: true)).IsLessThanOrEqualTo((byte)128);
+        await Assert.That(MainWindow.ComputeDissolveAlpha(0.25, fadeIn: true)).IsLessThan(MainWindow.ComputeDissolveAlpha(0.5, fadeIn: true));
+        await Assert.That(MainWindow.ComputeDissolveAlpha(0.5, fadeIn: true)).IsLessThan(MainWindow.ComputeDissolveAlpha(0.75, fadeIn: true));
+    }
+
+    [Test]
     public async Task MinimalModeToggleShrinksAndRestoresHomeAndMainWindowCleanly()
     {
         await HeadlessUiSession.RunAsync(() =>
@@ -126,6 +142,52 @@ public class MinimalModeTests
                 if (!ReferenceEquals(icoMinimalMode.Data, compressData))
                 {
                     throw new InvalidOperationException("btnMinimalMode icon must return to compress arrow after exiting minimal mode.");
+                }
+            }
+            finally
+            {
+                config.V2FluxItem.MinimalHomeMode = prevMinimal;
+                window.Close();
+            }
+        });
+    }
+
+    [Test]
+    public async Task RepeatedMinimalTogglePreservesExactSizeAndPosition()
+    {
+        await HeadlessUiSession.RunAsync(() =>
+        {
+            var config = ConfigTextHandler.Config;
+            config.V2FluxItem ??= new();
+            var prevMinimal = config.V2FluxItem.MinimalHomeMode;
+            config.V2FluxItem.MinimalHomeMode = false;
+
+            var initialPos = new PixelPoint(240, 110);
+            var window = new MainWindow { Width = 1280, Height = 800, Position = initialPos };
+            var home = new V2FluxHomeView();
+            try
+            {
+                window.Show();
+                window.Position = initialPos;
+                window.UpdateLayout();
+                home.MinimalModeChanged += window.ApplyMinimalWindowMode;
+
+                for (var i = 0; i < 5; i++)
+                {
+                    config.V2FluxItem.MinimalHomeMode = true;
+                    home.ApplyMinimalMode();
+                    if (window.Width != 460 || window.Height != 580)
+                    {
+                        throw new InvalidOperationException($"Iteration {i + 1}: unexpected minimal size {window.Width}x{window.Height}.");
+                    }
+
+                    config.V2FluxItem.MinimalHomeMode = false;
+                    home.ApplyMinimalMode();
+                    if (window.Width != 1280 || window.Height != 800 || window.Position != initialPos)
+                    {
+                        throw new InvalidOperationException(
+                            $"Iteration {i + 1}: drift detected ({window.Width}x{window.Height} @ {window.Position}, expected 1280x800 @ {initialPos}).");
+                    }
                 }
             }
             finally

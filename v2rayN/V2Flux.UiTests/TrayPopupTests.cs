@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using v2rayN.Desktop.Views.V2Flux;
 
 namespace V2Flux.UiTests;
@@ -74,6 +75,58 @@ public class TrayPopupTests
             }
 
             v2rayN.Desktop.Common.V2FluxTheme.Apply(nameof(ServiceLib.Enums.ETheme.V2Flux));
+        });
+    }
+
+    [Test]
+    public async Task RightClickAvaloniaTrayPopupRootIsInterceptedClosedAndTriggersV2FluxPopup()
+    {
+        await HeadlessUiSession.RunAsync(() =>
+        {
+            V2FluxTrayMenuBuilder.EnsureWindowInterceptHook();
+            var triggered = 0;
+            using var _ = V2FluxTrayMenuBuilder.SetInterceptOverrideForTest(() => triggered++);
+
+            var regular = new Window { Name = "RegularTestWindow", Width = 200, Height = 120 };
+            try
+            {
+                regular.Show();
+                Dispatcher.UIThread.RunJobs();
+                if (!regular.IsVisible || triggered != 0)
+                {
+                    throw new InvalidOperationException("Regular windows must not be intercepted by V2FluxTrayMenuBuilder.");
+                }
+            }
+            finally
+            {
+                regular.Close();
+            }
+
+            var fakeTrayRoot = new Window { Name = "AvaloniaTrayPopupRoot_v2Flux", Width = 20, Height = 20 };
+            try
+            {
+                fakeTrayRoot.Show();
+                Dispatcher.UIThread.RunJobs();
+                if (fakeTrayRoot.IsVisible)
+                {
+                    throw new InvalidOperationException("AvaloniaTrayPopupRoot window must be hidden and closed immediately.");
+                }
+                if (triggered != 1)
+                {
+                    throw new InvalidOperationException($"Expected tray intercept callback once, got {triggered}.");
+                }
+            }
+            finally
+            {
+                try
+                {
+                    fakeTrayRoot.Close();
+                }
+                catch
+                {
+                    // Already closed by interceptor.
+                }
+            }
         });
     }
 }

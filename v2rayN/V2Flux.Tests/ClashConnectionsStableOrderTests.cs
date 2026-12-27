@@ -78,4 +78,38 @@ public class ClashConnectionsStableOrderTests
             ConfigTextHandler.Config.ClashUIItem.ConnectionsStableOrder = orig;
         }
     }
+
+    [Test]
+    public async Task StableOrderPrunesClosedRowsAfterRetentionWindowButProtectsSelected()
+    {
+        var orig = ConfigTextHandler.Config.ClashUIItem?.ConnectionsStableOrder ?? false;
+        ConfigTextHandler.Config.ClashUIItem ??= new ClashUIItem();
+        ConfigTextHandler.Config.ClashUIItem.ConnectionsStableOrder = true;
+        try
+        {
+            var vm = new ClashConnectionsViewModel();
+            var t0 = new DateTimeOffset(2026, 12, 27, 16, 0, 0, TimeSpan.Zero);
+
+            await vm.RefreshConnections([Conn("c1", "keep.test"), Conn("c2", "drop.test"), Conn("c3", "sel.test")], t0);
+            vm.SelectedSource = vm.ConnectionItems.First(x => x.Id == "c3");
+
+            // Both c2 and c3 close at t0 + 2s.
+            var tClosed = t0.AddSeconds(2);
+            await vm.RefreshConnections([Conn("c1", "keep.test")], tClosed);
+            await Assert.That(vm.ConnectionItems.Count).IsEqualTo(3);
+
+            // Within retention window (tClosed + 10s), both remain visible.
+            await vm.RefreshConnections([Conn("c1", "keep.test")], tClosed.AddSeconds(10));
+            await Assert.That(vm.ConnectionItems.Count).IsEqualTo(3);
+
+            // After retention window (tClosed + 31s), unselected c2 is pruned while selected c3 stays.
+            await vm.RefreshConnections([Conn("c1", "keep.test")], tClosed + ClashConnectionsViewModel.ClosedRowRetention + TimeSpan.FromSeconds(1));
+            await Assert.That(vm.ConnectionItems.Any(x => x.Id == "c2")).IsFalse();
+            await Assert.That(vm.ConnectionItems.Any(x => x.Id == "c3")).IsTrue();
+        }
+        finally
+        {
+            ConfigTextHandler.Config.ClashUIItem.ConnectionsStableOrder = orig;
+        }
+    }
 }

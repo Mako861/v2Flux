@@ -462,10 +462,12 @@ public static class V2FluxTheme
         var amberColor = Color.Parse(p.Amber);
         var borderStrongColor = Color.Parse(p.BorderStrong);
 
+        // Keep secondary corner glow disabled across all themes (removes bottom-right orange cast).
+        d["V2FluxHeroGlowSecondaryBrush"] = Brushes.Transparent;
+
         if (isSimpleGray)
         {
             d["V2FluxHeroGlowPrimaryBrush"] = Brushes.Transparent;
-            d["V2FluxHeroGlowSecondaryBrush"] = Brushes.Transparent;
         }
         else
         {
@@ -479,19 +481,6 @@ public static class V2FluxTheme
                 [
                     new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x24 : (byte)0x32, accentStrongColor.R, accentStrongColor.G, accentStrongColor.B), 0.0),
                     new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x0E : (byte)0x12, accentStrongColor.R, accentStrongColor.G, accentStrongColor.B), 0.48),
-                    new GradientStop(Colors.Transparent, 1.0),
-                ]
-            };
-
-            d["V2FluxHeroGlowSecondaryBrush"] = new RadialGradientBrush
-            {
-                Center = new RelativePoint(0.82, 0.82, RelativeUnit.Relative),
-                GradientOrigin = new RelativePoint(0.82, 0.82, RelativeUnit.Relative),
-                RadiusX = new RelativeScalar(0.48, RelativeUnit.Relative),
-                RadiusY = new RelativeScalar(0.42, RelativeUnit.Relative),
-                GradientStops =
-                [
-                    new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x1C : (byte)0x20, amberColor.R, amberColor.G, amberColor.B), 0.0),
                     new GradientStop(Colors.Transparent, 1.0),
                 ]
             };

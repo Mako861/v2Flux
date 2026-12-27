@@ -62,6 +62,8 @@ internal static class FirewallCommand
                     CreateNoWindow = true,
                 }
             };
+            process.StartInfo.Environment["LC_ALL"] = "C";
+            process.StartInfo.Environment["LANG"] = "C";
             process.Start();
             if (stdin is not null)
             {
@@ -135,6 +137,9 @@ public static class KillSwitchRuleBuilder
         builder.AppendLine("    meta skuid 0 accept");
         if (options.AllowLan)
         {
+            // Block DNS/DoT to LAN routers before allowing general LAN traffic so DNS cannot leak past VPN.
+            builder.AppendLine("    ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } meta l4proto { tcp, udp } th dport { 53, 853 } drop");
+            builder.AppendLine("    ip6 daddr { fc00::/7, fe80::/10 } meta l4proto { tcp, udp } th dport { 53, 853 } drop");
             builder.AppendLine("    ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } accept");
             builder.AppendLine("    ip6 daddr { fc00::/7, fe80::/10 } accept");
             builder.AppendLine("    ip daddr 224.0.0.0/4 accept");
@@ -142,7 +147,8 @@ public static class KillSwitchRuleBuilder
         }
         if (options.AllowDhcp)
         {
-            builder.AppendLine("    udp dport { 67, 68 } accept");
+            builder.AppendLine("    ip daddr 255.255.255.255 udp dport { 67, 68 } accept");
+            builder.AppendLine("    ip6 daddr ff02::1:2 udp dport { 546, 547 } accept");
         }
         builder.AppendLine("  }");
         builder.AppendLine("}");
@@ -165,6 +171,9 @@ public static class KillSwitchRuleBuilder
         }
         if (options.AllowLan)
         {
+            // Block DNS/DoT to LAN routers before allowing general LAN traffic.
+            builder.AppendLine("block drop out quick proto { tcp, udp } to { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } port { 53, 853 }");
+            builder.AppendLine("block drop out quick proto { tcp, udp } to { fc00::/7, fe80::/10 } port { 53, 853 }");
             builder.AppendLine("pass out quick to 10.0.0.0/8 all");
             builder.AppendLine("pass out quick to 172.16.0.0/12 all");
             builder.AppendLine("pass out quick to 192.168.0.0/16 all");
@@ -176,7 +185,8 @@ public static class KillSwitchRuleBuilder
         }
         if (options.AllowDhcp)
         {
-            builder.AppendLine("pass out quick proto udp from any port 68 to any port 67");
+            builder.AppendLine("pass out quick proto udp from any port 68 to 255.255.255.255 port 67");
+            builder.AppendLine("pass out quick proto udp from any port 546 to ff02::1:2 port 547");
         }
         builder.AppendLine("block drop out quick all");
         return builder.ToString();

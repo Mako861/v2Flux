@@ -59,6 +59,32 @@ public sealed class PlanState
     /// that would otherwise run a profile hot-switch for an identical config.
     /// </summary>
     public string? ConfigSemanticHash { get; set; }
+
+    /// <summary>
+    /// True after PUT /configs succeeded but reading /rules failed to confirm
+    /// whether the new configuration or the previous one is active.
+    /// </summary>
+    public bool RulesConfirmationPending { get; set; }
+
+    internal MihomoRuleCheck? PendingRuleCheck { get; set; }
+    public string? PendingMihomoYaml { get; set; }
+    public string? PendingMode { get; set; }
+    public string? PendingConfigSemanticHash { get; set; }
+    public DateTimeOffset? PendingAttemptAtUtc { get; set; }
+
+    // Published routing data is immutable. Reload replaces the snapshot fields
+    // under SyncRoot, so a reader can render its copy without holding the lock.
+    internal PlanState CopyForDisplay() => (PlanState)MemberwiseClone();
+
+    internal void ClearPendingReload()
+    {
+        RulesConfirmationPending = false;
+        PendingRuleCheck = null;
+        PendingMihomoYaml = null;
+        PendingMode = null;
+        PendingConfigSemanticHash = null;
+        PendingAttemptAtUtc = null;
+    }
 }
 
 public sealed class PlanStore
@@ -70,7 +96,19 @@ public sealed class PlanStore
     // context may replace the candidate but not the config already being started.
     private Entry? _prepared;
     private PlanState? _running;
+    // Only generators take this gate. Never wait for it while holding SyncRoot.
+    internal object GenerationGate { get; } = new();
     internal object SyncRoot { get; } = new();
+
+    internal PlanState? RunningSnapshot()
+    {
+        lock (SyncRoot) return _running?.CopyForDisplay();
+    }
+
+    internal bool IsCandidate(PlanState state)
+    {
+        lock (SyncRoot) return ReferenceEquals(state, _candidate?.State);
+    }
     public static PlanStore Instance { get; } = new();
 
     public void Set(string mainId, string preId, PlanState state)
@@ -82,8 +120,9 @@ public sealed class PlanStore
     {
         lock (SyncRoot)
         {
-            state = _candidate?.State!;
-            return _candidate != null && (id == _candidate.MainId || id == _candidate.PreId);
+            state = _candidate is { } entry && (id == entry.MainId || id == entry.PreId)
+                ? entry.State : null!;
+            return state is not null;
         }
     }
 
@@ -91,8 +130,8 @@ public sealed class PlanStore
     {
         lock (SyncRoot)
         {
-            state = _candidate?.State!;
-            return state != null && state.Plan.BridgePort == bridgePort;
+            state = _candidate?.State.Plan.BridgePort == bridgePort ? _candidate.State : null!;
+            return state is not null;
         }
     }
 
@@ -125,6 +164,7 @@ public sealed class PlanStore
             if (_prepared is null || state.Plan.BridgePort != bridgePort ||
                 (!string.IsNullOrEmpty(preId) && preId != _prepared.PreId) || !state.IsAdapted || state.ControllerPort <= 0)
             {
+                state = null!;
                 return false;
             }
 

@@ -161,6 +161,7 @@ def release_problems(dist, release, names):
         hashes[name] = hashlib.sha256((dist / name).read_bytes()).hexdigest()
     remote = {}
     digest_checked = 0
+    digest_missing = []
     for item in release["assets"]:
         if not isinstance(item, dict) or not isinstance(item.get("name"), str):
             raise ReleaseError("Invalid asset in GitHub release response")
@@ -179,12 +180,22 @@ def release_problems(dist, release, names):
         else:
             digest = matches[0].get("digest")
             if isinstance(digest, str):
-                digest_checked += 1
                 actual = digest[7:] if digest.lower().startswith("sha256:") else None
                 if actual is None or not SHA256_RE.fullmatch(actual) or actual != hashes[name]:
                     problems.append((name, f"SHA-256 mismatch: {name} (remote {digest!r}, expected sha256:{hashes[name]})"))
-    if digest_checked == 0:
-        print("Warning: GitHub did not report asset digests; only names, sizes and states were verified.", file=sys.stderr)
+                else:
+                    digest_checked += 1
+            else:
+                digest_missing.append(name)
+    if digest_missing:
+        print(
+            f"Warning: SHA-256 verified for {digest_checked}/{len(names) + 2} assets; "
+            f"GitHub did not report digests for: {', '.join(digest_missing)}. "
+            "Those assets were checked by name, size and state only.",
+            file=sys.stderr,
+        )
+    elif not problems:
+        print(f"SHA-256 verified for {digest_checked}/{len(names) + 2} assets.")
     return problems
 
 
@@ -427,6 +438,12 @@ def publish(dist, dry_run=False, expect_tag=None, verify_release=False, repair=F
 
     backend = choose_backend(dist)
 
+    # Resolve the tag independently of release metadata in both read-only
+    # verification and publishing modes.
+    remote_commit = backend.commit(tag)
+    if remote_commit != commit:
+        raise ReleaseError(f"Remote {tag} resolves to {remote_commit!r}, but the artifacts were built from {commit}")
+
     if verify_release:
         release = backend.find(tag)
         if release["draft"]:
@@ -436,11 +453,6 @@ def publish(dist, dry_run=False, expect_tag=None, verify_release=False, repair=F
             raise ReleaseError("Remote release verification failed:\n  " + "\n  ".join(message for _, message in problems))
         print(f"Verified {tag}: all six assets have the expected sizes (draft={release['draft']}).")
         return
-
-    # The commits endpoint resolves annotated and lightweight tags to the underlying commit.
-    remote_commit = backend.commit(tag)
-    if remote_commit != commit:
-        raise ReleaseError(f"Remote {tag} resolves to {remote_commit!r}, but the artifacts were built from {commit}")
 
     release = backend.find(tag, missing_ok=not repair)
     if repair:

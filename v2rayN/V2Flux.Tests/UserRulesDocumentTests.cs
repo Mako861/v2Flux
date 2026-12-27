@@ -152,4 +152,12 @@ public class UserRulesDocumentTests
         };
         await Assert.That(UserRulesDocument.Serialize([imported])).Contains("DOMAIN,disabled.example,PROXY");
     }
+
+    [Test]
+    public async Task EmptyRuleValueUsesValueSpecificError()
+    {
+        var entry = UserRulesDocument.Parse("DOMAIN,,DIRECT", Proxy).Single();
+        await Assert.That(entry.Kind).IsEqualTo(UserRuleEntryKind.Invalid);
+        await Assert.That(entry.Error).Contains("value");
+    }
 }

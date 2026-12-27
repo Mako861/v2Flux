@@ -513,11 +513,6 @@
                         Fill="{DynamicResource V2FluxHeroGlowPrimaryBrush}"
                         IsHitTestVisible="False" />
                     <Rectangle
-                        Grid.RowSpan="3"
-                        Margin="-18"
-                        Fill="{DynamicResource V2FluxHeroGlowSecondaryBrush}"
-                        IsHitTestVisible="False" />
-                    <Rectangle
                         x:Name="heroPatternLayer"
                         Grid.RowSpan="3"
                         Margin="-18"
@@ -743,8 +738,8 @@
                             Classes="v2f-seg"
                             IsVisible="False">
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
-                                <Button x:Name="btnHeroRouteRules" Grid.Column="0" Classes="v2f-seg-btn" Content="Rules" />
-                                <Button x:Name="btnHeroRouteGlobal" Grid.Column="1" Classes="v2f-seg-btn" Content="Global" />
+                                <Button x:Name="btnHeroRouteRules" Grid.Column="0" Classes="v2f-seg-btn" Content="{DynamicResource V2F_ModeRules}" />
+                                <Button x:Name="btnHeroRouteGlobal" Grid.Column="1" Classes="v2f-seg-btn" Content="{DynamicResource V2F_ModeGlobal}" />
                             </Grid>
                         </Border>
 
@@ -928,8 +923,8 @@
                             x:Name="panelRoutingV2Flux"
                             Classes="v2f-seg">
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
-                                <Button x:Name="btnRouteRules" Grid.Column="0" Classes="v2f-seg-btn" Content="Rules" />
-                                <Button x:Name="btnRouteGlobal" Grid.Column="1" Classes="v2f-seg-btn" Content="Global" />
+                                <Button x:Name="btnRouteRules" Grid.Column="0" Classes="v2f-seg-btn" Content="{DynamicResource V2F_ModeRules}" />
+                                <Button x:Name="btnRouteGlobal" Grid.Column="1" Classes="v2f-seg-btn" Content="{DynamicResource V2F_ModeGlobal}" />
                             </Grid>
                         </Border>
 
@@ -984,24 +979,19 @@
                         <!-- Bordered Update Timestamp + Single prominent Refresh button -->
                         <Border Classes="v2f-announce" Padding="10,9">
                             <StackPanel Spacing="7">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <TextBlock
-                                        x:Name="txtSubUpdatedAt"
-                                        Grid.Column="0"
-                                        VerticalAlignment="Center"
-                                        FontSize="12"
-                                        Foreground="{DynamicResource V2FluxMutedBrush}"
-                                        Text="{DynamicResource V2F_S067}"
-                                        TextTrimming="CharacterEllipsis" />
-                                    <CheckBox
-                                        x:Name="chkUpdateSubViaProxy"
-                                        Grid.Column="1"
-                                        VerticalAlignment="Center"
-                                        FontSize="11.5"
-                                        Foreground="{DynamicResource V2FluxMutedBrush}"
-                                        Content="{DynamicResource V2F_S068}"
-                                        ToolTip.Tip="{DynamicResource V2F_UpdateSubProxyTip}" />
-                                </Grid>
+                                <TextBlock
+                                    x:Name="txtSubUpdatedAt"
+                                    FontSize="12"
+                                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                                    Text="{DynamicResource V2F_S067}"
+                                    TextWrapping="Wrap" />
+                                <CheckBox
+                                    x:Name="chkUpdateSubViaProxy"
+                                    HorizontalAlignment="Left"
+                                    FontSize="11.5"
+                                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                                    Content="{DynamicResource V2F_S068}"
+                                    ToolTip.Tip="{DynamicResource V2F_UpdateSubProxyTip}" />
                                 <Button
                                     x:Name="btnUpdateSub"
                                     HorizontalAlignment="Stretch"

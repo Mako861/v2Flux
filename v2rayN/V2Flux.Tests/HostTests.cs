@@ -143,22 +143,23 @@ public class HostTests
             """;
         var expected = JsonNode.Parse("""
             {
-              "password":"***","secret":"***","id":"stable-id","key":"label","username":"my-user",
+              "password":"***","secret":"***","id":"stable-id","key":"label","username":"***",
               "outbounds":[{"settings":{
                 "id":"***","secretKey":"***",
-                "vnext":[{"address":"example.test","port":443,"users":[{"id":"***","key":"***","level":0}]}],
+                "vnext":[{"address":"***","port":443,"users":[{"id":"***","key":"***","level":0}]}],
                 "peers":[{"publicKey":"***","preSharedKey":"***"}],
-                "accounts":[{"user":"bridge-user","pass":"***"}],"auth":[{"username":"auth-user","token":"***"},"***"]
+                "accounts":[{"user":"***","pass":"***"}],"auth":[{"username":"***","token":"***"},"***"]
               },"streamSettings":{"realitySettings":{"privateKey":"***","public-key":"***"}}}],
               "ss":{"key":"***"},"wireguard":{"key":"***","psk":"***","private-key":"***"},
-              "dns":{"key":"retained-key","enable":true,"nameservers":["1.1.1.1",null]}
+              "dns":{"key":"retained-key","enable":true,"nameservers":["***",null]}
             }
             """);
 
         var sanitized = ConfigArchiveService.SanitizeArchiveContent("config", input);
 
         await Assert.That(JsonNode.DeepEquals(JsonNode.Parse(sanitized), expected)).IsTrue();
-        await Assert.That(sanitized).DoesNotContain("bridge-password").And.DoesNotContain("d129aa1e-4e51-46d8-9d8d-fc438d89615f");
+        await Assert.That(sanitized).DoesNotContain("bridge-password").And.DoesNotContain("d129aa1e-4e51-46d8-9d8d-fc438d89615f")
+            .And.DoesNotContain("example.test").And.DoesNotContain("1.1.1.1").And.DoesNotContain("my-user");
     }
 
     [Test]
@@ -205,7 +206,7 @@ public class HostTests
                 password: '***'
             proxies:
               - "uuid": '***'
-                username: 'bridge-user'
+                username: '***'
                 password: "***"
                 private-key: '***'
                 public-key: '***'
@@ -213,7 +214,7 @@ public class HostTests
               auth: '***'
               enable: true
               nameserver:
-                - 'https://1.1.1.1/dns-query'
+                - 'https://<ip>/dns-query'
             """.ReplaceLineEndings("\r\n");
 
         var sanitized = ConfigArchiveService.SanitizeArchiveContent("configPre", input);
@@ -355,7 +356,6 @@ public class HostTests
     [Test]
     public async Task HeadlessSubscriptionModeDefaultsToV2RayN()
     {
-        V2FluxHostImpl.DialogHandler = null;
         var mode = await new V2FluxHostImpl(new PlanStore()).AskSubscriptionModeAsync(["https://example.test/sub"]);
         await Assert.That(mode).IsEqualTo(SubscriptionMode.V2RayN);
     }
@@ -635,50 +635,17 @@ public class HostTests
         });
 
     [Test]
-    public async Task ShowErrorAsyncInvokesTheRegisteredDialogHandler()
+    public async Task InjectedUiHostIsIsolatedFromHeadlessInstances()
     {
-        var oldHandler = V2FluxHostImpl.ErrorDialogHandler;
-        string? shown = null;
-        try
-        {
-            V2FluxHostImpl.ErrorDialogHandler = message =>
-            {
-                shown = message;
-                return Task.CompletedTask;
-            };
-            var host = new V2FluxHostImpl(new PlanStore());
-            await host.ShowErrorAsync("hot-switch failed");
-        }
-        finally
-        {
-            V2FluxHostImpl.ErrorDialogHandler = oldHandler;
-        }
-        await Assert.That(shown).IsEqualTo("hot-switch failed");
-    }
-
-    [Test]
-    public async Task InjectedUiHostHandlesDialogsWithoutStaticDelegates()
-    {
-        var oldDialog = V2FluxHostImpl.DialogHandler;
-        var oldError = V2FluxHostImpl.ErrorDialogHandler;
-        var staticCalls = 0;
         var ui = new RecordingUiHost();
-        try
-        {
-            V2FluxHostImpl.DialogHandler = _ => { staticCalls++; return Task.FromResult<SubscriptionMode?>(SubscriptionMode.V2RayN); };
-            V2FluxHostImpl.ErrorDialogHandler = _ => { staticCalls++; return Task.CompletedTask; };
-            var host = new V2FluxHostImpl(new PlanStore(), ui);
-            var mode = await host.AskSubscriptionModeAsync(["https://example.test/sub"]);
-            await host.ShowErrorAsync("injected error");
-            await Assert.That(mode).IsEqualTo(SubscriptionMode.V2Flux);
-            await Assert.That(ui.Errors).IsEquivalentTo(["injected error"]);
-            await Assert.That(staticCalls).IsEqualTo(0);
-        }
-        finally
-        {
-            V2FluxHostImpl.DialogHandler = oldDialog;
-            V2FluxHostImpl.ErrorDialogHandler = oldError;
-        }
+        var host = new V2FluxHostImpl(new PlanStore(), ui);
+        var headless = new V2FluxHostImpl(new PlanStore());
+        var mode = await host.AskSubscriptionModeAsync(["https://example.test/sub"]);
+        await headless.ShowErrorAsync("headless error");
+        await host.ShowErrorAsync("injected error");
+        await Assert.That(mode).IsEqualTo(SubscriptionMode.V2Flux);
+        await Assert.That(ui.Errors).IsEquivalentTo(["injected error"]);
+        await Assert.That(await headless.AskSubscriptionModeAsync([])).IsEqualTo(SubscriptionMode.V2RayN);
     }
 
     private sealed class RecordingUiHost : IV2FluxUiHost

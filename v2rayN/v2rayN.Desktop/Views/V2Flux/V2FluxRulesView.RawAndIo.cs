@@ -27,7 +27,14 @@ public partial class V2FluxRulesView
         {
             LoadFromText(GetRawText());
         }
-        _rawMode = raw;
+        Draft.Raw = raw;
+        ShowEditorMode();
+    }
+
+    private void ShowEditorMode()
+    {
+        RefreshUndo();
+        var raw = _rawMode;
         gridRules.IsVisible = !raw;
         panelRaw.IsVisible = raw;
         btnToggleRaw.Content = raw ? Loc.Get("V2F_Table") : Loc.Get("V2F_S128");
@@ -72,14 +79,13 @@ public partial class V2FluxRulesView
 
     private void RawText_Changed(object? sender, EventArgs e)
     {
-        if (txtRawStatus is not null)
-        {
-            RefreshRawStatus();
-        }
+        _rawTimer.Stop();
+        if (_rawMode) _rawTimer.Start();
     }
 
     private void RefreshRawStatus()
     {
+        _rawTimer.Stop();
         if (txtRawStatus is null || txtRawErrorCount is null || txtRawFirstError is null || emptyState is null || txtRawEditor is null)
         {
             return;
@@ -113,10 +119,7 @@ public partial class V2FluxRulesView
         txtRawCaret.Text = Loc.Format("V2F_Caret", caret.Line, caret.Column);
     }
 
-    private IBrush? ThemeBrush(string key)
-        => this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush
-            ? brush
-            : Application.Current?.TryFindResource(key, ActualThemeVariant, out var appVal) == true ? appVal as IBrush : null;
+    private IBrush? ThemeBrush(string key) => V2FluxBrushes.Resolve(this, key);
 
     private string GetRawText() => txtRawEditor?.Text ?? string.Empty;
 
@@ -131,6 +134,18 @@ public partial class V2FluxRulesView
 
     private string CurrentDocumentText()
         => _rawMode ? GetRawText() : SerializeDocument();
+
+    internal static async Task WriteExportAsync(Stream output, string text)
+    {
+        await using var stream = output;
+        if (stream.CanSeek)
+        {
+            stream.Position = 0;
+            stream.SetLength(0);
+        }
+        await using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true);
+        await writer.WriteAsync(text);
+    }
 
     private async Task ExportRulesAsync()
     {
@@ -151,9 +166,8 @@ public partial class V2FluxRulesView
             {
                 return;
             }
-            await using var stream = await file.OpenWriteAsync();
-            await using var writer = new StreamWriter(stream, new UTF8Encoding(false));
-            await writer.WriteAsync(CurrentDocumentText());
+            var text = CurrentDocumentText();
+            await WriteExportAsync(await file.OpenWriteAsync(), text);
             NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_ExportDone"));
         }
         catch (Exception ex)
@@ -207,7 +221,7 @@ public partial class V2FluxRulesView
         }
     }
 
-    private async void BtnPreview_Click(object? sender, RoutedEventArgs e)
+    private void BtnPreview_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         if (TopLevel.GetTopLevel(this) is not Window owner)
         {
@@ -217,9 +231,10 @@ public partial class V2FluxRulesView
         {
             RefreshRowErrors();
             var text = CurrentDocumentText();
+            var global = _globalRules;
             var host = V2FluxHost.Current;
-            var yaml = _globalRules
-                ? (host as V2FluxHostImpl)?.BuildPreviewMihomoConfig(userRulesText: null, globalRulesText: text)
+            var yaml = global
+                ? host.BuildPreviewMihomoConfig(userRulesText: null, globalRulesText: text)
                 : host.BuildPreviewMihomoConfig(text);
             var beforeStart = false;
             if (yaml is null)
@@ -237,8 +252,8 @@ public partial class V2FluxRulesView
                 }
                 yaml = host.BuildPreviewMihomoConfig(
                     activeProfile,
-                    userRulesText: _globalRules ? null : text,
-                    globalRulesText: _globalRules ? text : null);
+                    userRulesText: global ? null : text,
+                    globalRulesText: global ? text : null);
                 if (yaml is null)
                 {
                     NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_MissingSource"));
@@ -246,7 +261,7 @@ public partial class V2FluxRulesView
                 }
                 beforeStart = true;
             }
-            var previewTitle = _globalRules
+            var previewTitle = global
                 ? Loc.Get("V2F_GlobalPreview")
                 : Loc.Get("V2F_MihomoPreview");
             var subtitle = beforeStart
@@ -267,9 +282,9 @@ public partial class V2FluxRulesView
         {
             NoticeManager.Instance.SendMessageEx(Loc.Format("V2F_PreviewFailed", ex.GetType().Name));
         }
-    }
+    });
 
-    private async void BtnSave_Click(object? sender, RoutedEventArgs e)
+    private void BtnSave_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         if (_saving)
         {
@@ -282,19 +297,27 @@ public partial class V2FluxRulesView
         {
             var text = CurrentDocumentText();
             var globalRules = _globalRules;
-            var result = await RuleSaveService.Instance.SaveAsync(text, globalRules);
+            var result = await SaveDraftAsync(text, globalRules);
+            if (result.Outcome == RuleSaveOutcome.Conflict)
+            {
+                if (_globalRules == globalRules) txtError.Text = Loc.Get("V2F_RulesConflict");
+                return;
+            }
+            if (result.Outcome is RuleSaveOutcome.Applied or RuleSaveOutcome.Unconfirmed or RuleSaveOutcome.RestartRequired or RuleSaveOutcome.Inactive or RuleSaveOutcome.ApplyFailed)
+            {
+                UpdateLoadedButtons();
+            }
             var error = RuleSaveFeedback.Show(result, globalRules);
             if (error is not null)
             {
-                txtError.Text = error;
+                if (_globalRules == globalRules) txtError.Text = error;
                 return;
             }
 
             // Keep edits made while the save or reload was in progress.
             if (_globalRules == globalRules && CurrentDocumentText() == text)
             {
-                LoadFromText(text);
-                SetRawText(SerializeDocument());
+                Draft.CleanText = CurrentDocumentText();
                 ClearUndo();
             }
         }
@@ -306,6 +329,7 @@ public partial class V2FluxRulesView
         {
             _saving = false;
             btnSave.IsEnabled = true;
+            SyncDraft();
         }
-    }
+    });
 }

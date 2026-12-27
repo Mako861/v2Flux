@@ -1,3 +1,5 @@
+using ServiceLib.V2Flux.Security;
+
 namespace ServiceLib.V2Flux.Runtime;
 
 internal sealed class CoreConfigCandidate : IDisposable
@@ -28,6 +30,11 @@ internal sealed class CoreConfigCandidate : IDisposable
 
     internal async Task<string?> PrepareAsync(CancellationToken token, Action checkLoad, bool skipExternalValidation = false)
     {
+        var binConfigDir = Path.GetDirectoryName(_mainFile);
+        if (!string.IsNullOrEmpty(binConfigDir))
+        {
+            FileAclHelper.EnsureOwnerOnlyDirectory(binConfigDir);
+        }
         var watch = Stopwatch.StartNew();
         RetResult result;
         if (UseInMemoryMainConfig)
@@ -39,6 +46,7 @@ internal sealed class CoreConfigCandidate : IDisposable
         {
             _candidateMain = ConfigRollback.CandidatePath(_mainFile);
             result = await CoreConfigHandler.GenerateClientConfig(_mainContext, _candidateMain);
+            FileAclHelper.RestrictFileToCurrentUser(_candidateMain);
         }
         checkLoad();
         if (!result.Success)
@@ -57,6 +65,7 @@ internal sealed class CoreConfigCandidate : IDisposable
         {
             _candidatePre = ConfigRollback.CandidatePath(PreFile);
             var preResult = await CoreConfigHandler.GenerateClientConfig(_preContext, _candidatePre);
+            FileAclHelper.RestrictFileToCurrentUser(_candidatePre);
             PreConfigContent = preResult.Data?.ToString();
             checkLoad();
             if (!preResult.Success)
@@ -104,7 +113,7 @@ internal sealed class CoreConfigCandidate : IDisposable
         if (_candidatePre is not null) _preRollback = new ConfigRollback(PreFile);
     }
 
-    internal void Install()
+    internal void Install(bool installPreFile = true)
     {
         if (UseInMemoryMainConfig)
         {
@@ -115,7 +124,7 @@ internal sealed class CoreConfigCandidate : IDisposable
         {
             _mainRollback!.InstallCandidate(_candidateMain!);
         }
-        if (_candidatePre is not null) _preRollback!.InstallCandidate(_candidatePre);
+        if (installPreFile && _candidatePre is not null) _preRollback!.InstallCandidate(_candidatePre);
     }
 
     internal bool Restore()

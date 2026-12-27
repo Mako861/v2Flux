@@ -17,14 +17,17 @@ internal static class RuleSaveFeedback
             case RuleSaveOutcome.ApplyFailed:
                 return Loc.Format("V2F_RuleApplyFailed", count, result.Error);
             case RuleSaveOutcome.Inactive:
-                var target = globalRules ? "Global" : "Rules";
-                NoticeManager.Instance.SendMessageEx(Loc.Format("V2F_RuleInactive", count, target));
+                var target = Loc.Get(globalRules ? "V2F_ModeGlobal" : "V2F_ModeRules");
+                NoticeManager.Instance.SendMessageAndEnqueue(Loc.Format("V2F_RuleInactive", count, target));
                 break;
             case RuleSaveOutcome.Applied:
-                NoticeManager.Instance.SendMessageEx(Loc.Format("V2F_RuleApplied", count));
+                NoticeManager.Instance.SendMessageAndEnqueue(Loc.Format("V2F_RuleApplied", count));
+                break;
+            case RuleSaveOutcome.Unconfirmed:
+                NoticeManager.Instance.SendMessageAndEnqueue(Loc.Format("V2F_RuleUnconfirmed", count));
                 break;
             case RuleSaveOutcome.RestartRequired:
-                NoticeManager.Instance.SendMessageEx(Loc.Format("V2F_RuleRestart", count));
+                NoticeManager.Instance.SendMessageAndEnqueue(Loc.Format("V2F_RuleRestart", count));
                 StatusBarViewModel.Instance.ReloadRequested.Publish();
                 break;
             default:

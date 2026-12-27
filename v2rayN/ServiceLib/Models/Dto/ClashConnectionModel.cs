@@ -48,6 +48,7 @@ public class ClashConnectionModel : INotifyPropertyChanged
     public string? Destination { get; set; }
     public string? DestinationPort { get; set; }
     public bool IsClosed { get => _isClosed; set => SetField(ref _isClosed, value); }
+    public DateTimeOffset? ClosedAtUtc { get; set; }
 
     public void UpdateFrom(ClashConnectionModel source)
     {
@@ -73,6 +74,7 @@ public class ClashConnectionModel : INotifyPropertyChanged
         Destination = source.Destination;
         DestinationPort = source.DestinationPort;
         IsClosed = source.IsClosed;
+        ClosedAtUtc = null;
     }
 
     private void SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)

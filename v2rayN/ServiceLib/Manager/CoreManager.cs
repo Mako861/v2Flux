@@ -16,15 +16,15 @@ public partial class CoreManager
     [SupportedOSPlatform("windows")]
     private WindowsJobService? _processJob;
 
-    private ProcessService? _processService;
-    private ProcessService? _processPreService;
-    private bool _linuxSudo = false;
+    private volatile ProcessService? _processService;
+    private volatile ProcessService? _processPreService;
+    private volatile bool _linuxSudo = false;
     private readonly CoreLifecycle _lifecycle = new();
     private DateTime _startedAtUtc;
-    private bool _runningPairUsesTun;
-    private string? _runningProfileId;
-    private string? _runningMainConfigContent;
-    private TunWatchdog? _tunWatchdog;
+    private volatile bool _runningPairUsesTun;
+    private string? _runningProfileId; // Accessed via Volatile.Read/Write.
+    private volatile string? _runningMainConfigContent;
+    private TunWatchdog? _tunWatchdog; // Accessed via Volatile.Read / Interlocked.Exchange.
     private Func<bool, string, Task>? _updateFunc;
     private volatile bool _lastLoadHotSwitchFailed;
     private volatile bool _lastLoadCandidatePortBusy;
@@ -228,11 +228,13 @@ public partial class CoreManager
 
     private async Task HandleTunLostAsync(TunWatchdog watchdog)
     {
+        string? tunLostMsg = null;
+        var notifyDirect = false;
         await _lifecycle.Gate.WaitAsync();
         try
         {
             // A reload may have replaced the pair while confirmation was pending.
-            if (!CanMonitorTun(watchdog))
+            if (IsTransitioning || !CanMonitorTun(watchdog))
             {
                 return;
             }
@@ -254,11 +256,10 @@ public partial class CoreManager
             {
                 await StopPairAsync();
             }
-            var tunLostMsg = killSwitchEnabled
+            tunLostMsg = killSwitchEnabled
                 ? "TUN-интерфейс пропал при живых ядрах. Подключение остановлено; проверьте статус Kill Switch и запустите профиль снова."
                 : "Ошибка: TUN-интерфейс потерян! VPN остановлен, трафик сейчас идёт DIRECT. Проверьте Wintun и перезапустите профиль.";
-            await UpdateFunc(true, tunLostMsg);
-            if (!killSwitchEnabled) NoticeManager.Instance.Enqueue(tunLostMsg);
+            notifyDirect = !killSwitchEnabled;
         }
         catch (Exception ex)
         {
@@ -267,6 +268,11 @@ public partial class CoreManager
         finally
         {
             _lifecycle.Gate.Release();
+        }
+        if (tunLostMsg is not null)
+        {
+            await UpdateFunc(true, tunLostMsg);
+            if (notifyDirect) NoticeManager.Instance.Enqueue(tunLostMsg);
         }
     }
 
@@ -449,9 +455,11 @@ public partial class CoreManager
 
         await _lifecycle.Gate.WaitAsync();
         var shouldStop = false;
+        string? uiMessage = null;
+        var notifyDirect = false;
         try
         {
-            if (!IsCurrentExit())
+            if (IsTransitioning || !IsCurrentExit())
             {
                 return;
             }
@@ -481,17 +489,16 @@ public partial class CoreManager
             if (unstable)
             {
                 Logging.SaveLog($"{_tag}: {role} exited {stableFor.TotalSeconds:F1}s after start (pid={process.Id}, exitCode={exitCode?.ToString() ?? "unknown"}); unstable start; recent output:\n{recentOutput}");
-                await UpdateFunc(true, "Ядро v2Flux не смогло стабильно запуститься. Проверьте правила и конфигурацию; блокировка сети не включается.");
+                uiMessage = "Ядро v2Flux не смогло стабильно запуститься. Проверьте правила и конфигурацию; блокировка сети не включается.";
             }
             else
             {
                 Logging.SaveLog($"{_tag}: unexpected {role} exit after {stableFor.TotalSeconds:F0}s (pid={process.Id}, exitCode={exitCode?.ToString() ?? "unknown"}); stopping both cores (fail-closed); recent output:\n{recentOutput}");
                 var ksEnabled = managedTunPair && V2FluxHost.Guard.KillSwitchEnabled;
-                var exitMsg = ksEnabled
+                uiMessage = ksEnabled
                     ? "Ядро v2Flux остановилось неожиданно. Подключение остановлено; проверьте статус Kill Switch."
                     : "Ошибка: ядро v2Flux остановилось! VPN отключён, трафик сейчас идёт DIRECT. Проверьте подключение и перезапустите профиль.";
-                await UpdateFunc(true, exitMsg);
-                if (!ksEnabled) NoticeManager.Instance.Enqueue(exitMsg);
+                notifyDirect = !ksEnabled;
             }
         }
         catch (Exception ex)
@@ -512,6 +519,12 @@ public partial class CoreManager
             {
                 _lifecycle.Gate.Release();
             }
+        }
+        // Notify UI strictly after StopPairAsync() and releasing _lifecycle.Gate.
+        if (uiMessage is not null)
+        {
+            await UpdateFunc(true, uiMessage);
+            if (notifyDirect) NoticeManager.Instance.Enqueue(uiMessage);
         }
 
         bool IsCurrentExit() => !_lifecycle.ShuttingDown && _exits == subscription &&
@@ -725,15 +738,12 @@ public partial class CoreManager
 
         try
         {
-            Task launch;
-            lock (_lifecycle.RequestLock)
-            {
-                token.ThrowIfCancellationRequested();
-                // When passing config via stdin:, write UTF-8 without BOM and close EOF immediately.
-                launch = isStdin
-                    ? procService.StartAsync(stdinConfigContent, closeStdinAfterWrite: true)
-                    : procService.StartAsync();
-            }
+            token.ThrowIfCancellationRequested();
+            // Launch and stdin: writing stay outside RequestLock so a slow antivirus
+            // scan or full pipe cannot stall all lifecycle requests.
+            var launch = isStdin
+                ? procService.StartAsync(stdinConfigContent, closeStdinAfterWrite: true, cancellationToken: token)
+                : procService.StartAsync(cancellationToken: token);
             await launch;
             await Task.Delay(30, token);
             if (procService.HasExited)

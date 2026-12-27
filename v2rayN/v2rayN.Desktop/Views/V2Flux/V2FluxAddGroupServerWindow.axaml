@@ -21,15 +21,27 @@
     <DockPanel Margin="18" LastChildFill="True">
 
         <!-- Header -->
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="2">
-            <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S000}" />
-            <TextBlock
-                x:Name="txtHeaderTitle"
-                FontSize="{StaticResource V2FluxFontDialogTitle}"
-                FontWeight="SemiBold"
-                Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                Text="{x:Static resx:ResUI.menuServers}" />
-        </StackPanel>
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,12" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Grid.Column="0" Spacing="2">
+                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S000}" />
+                <TextBlock
+                    x:Name="txtHeaderTitle"
+                    FontSize="{StaticResource V2FluxFontDialogTitle}"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="{x:Static resx:ResUI.menuServers}" />
+            </StackPanel>
+            <Button
+                x:Name="btnAutofitColumnWidth"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Classes="v2f-icon-sq"
+                ToolTip.Tip="{x:Static resx:ResUI.menuProfileAutofitColumnWidth}">
+                <Button.Content>
+                    <PathIcon Width="16" Height="16" Data="{StaticResource SemiIconExpand}" />
+                </Button.Content>
+            </Button>
+        </Grid>
 
         <!-- Footer -->
         <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" ColumnDefinitions="*,Auto">

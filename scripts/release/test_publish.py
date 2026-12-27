@@ -258,7 +258,7 @@ class PublisherTests(unittest.TestCase):
         with fake as run, contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(1, publish.main(["--dist", str(self.dist), "--verify-release"]))
         self.assertIn(self.assets[0]["name"], err.getvalue())
-        self.assertEqual(1, run.call_count)
+        self.assertEqual(2, run.call_count)
         self.assertIn("--slurp", run.call_args.args[0])
         self.assertEqual({}, state["assets"])
 
@@ -275,7 +275,7 @@ class PublisherTests(unittest.TestCase):
         state, fake = self.release_fake(exists=True, draft=False, initial=initial)
         with fake as run, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(0, publish.main(["--dist", str(self.dist), "--verify-release"]))
-        self.assertEqual(1, run.call_count)
+        self.assertEqual(2, run.call_count)
         self.assertFalse(state["draft"])
 
     def test_verify_rejects_draft_release(self):
@@ -304,7 +304,42 @@ class PublisherTests(unittest.TestCase):
         state, fake = self.release_fake(exists=True, draft=False, initial=initial)
         with fake, contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(0, publish.main(["--dist", str(self.dist), "--verify-release"]))
-        self.assertIn("did not report asset digests", err.getvalue())
+        self.assertIn("SHA-256 verified for 0/6 assets", err.getvalue())
+        self.assertIn(self.assets[0]["name"], err.getvalue())
+
+    def test_verify_reports_partial_digest_coverage(self):
+        names = [entry["name"] for entry in self.assets] + [publish.CHECKSUMS, publish.MANIFEST]
+        initial = {name: (self.dist / name).stat().st_size for name in names}
+        first = self.assets[0]
+        digests = {first["name"]: "sha256:" + first["sha256"]}
+        _, fake = self.release_fake(exists=True, draft=False, initial=initial, digests=digests)
+        with fake, contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(0, publish.main(["--dist", str(self.dist), "--verify-release"]))
+        self.assertIn("SHA-256 verified for 1/6 assets", err.getvalue())
+        self.assertIn(self.assets[1]["name"], err.getvalue())
+
+    def test_verify_reports_complete_digest_coverage(self):
+        names = [entry["name"] for entry in self.assets] + [publish.CHECKSUMS, publish.MANIFEST]
+        initial = {name: (self.dist / name).stat().st_size for name in names}
+        digests = {
+            entry["name"]: "sha256:" + entry["sha256"]
+            for entry in self.assets
+        }
+        digests[publish.CHECKSUMS] = "sha256:" + hashlib.sha256(
+            (self.dist / publish.CHECKSUMS).read_bytes()).hexdigest()
+        digests[publish.MANIFEST] = "sha256:" + hashlib.sha256(
+            (self.dist / publish.MANIFEST).read_bytes()).hexdigest()
+        _, fake = self.release_fake(exists=True, draft=False, initial=initial, digests=digests)
+        with fake, contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(0, publish.main(["--dist", str(self.dist), "--verify-release"]))
+        self.assertIn("SHA-256 verified for 6/6 assets", out.getvalue())
+        self.assertNotIn("Warning:", err.getvalue())
+
+    def test_verify_stops_on_remote_commit_mismatch(self):
+        with self.fake_gh(sha="f" * 40) as run:
+            with self.assertRaisesRegex(publish.ReleaseError, "Remote .* resolves to"):
+                publish.publish(self.dist, verify_release=True)
+        self.assertEqual(1, run.call_count)
 
     def test_publish_stops_on_remote_commit_mismatch(self):
         with self.fake_gh(sha="f" * 40) as run:
@@ -420,7 +455,7 @@ class RestTests(unittest.TestCase):
         state["exists"] = True
         with fake, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(1, publish.main(["--dist", str(self.dist), "--verify-release"]))
-        self.assertEqual(["GET"], [method for method, _ in state["calls"]])
+        self.assertEqual(["GET", "GET"], [method for method, _ in state["calls"]])
 
     def test_draft_tag_endpoint_404_then_reuse_by_list(self):
         state, fake = self.rest_fake()

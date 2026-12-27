@@ -44,6 +44,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
     public event Action? NavigateToSettingsSubsRequested;
     public event Action? OpenSubscriptionWorkflowRequested;
     public event Action<bool>? MinimalModeChanged;
+    public Func<bool, Action, Task>? MinimalModeTransitionRequested { get; set; }
 
     public V2FluxHomeView() : this(ConfigTextHandler.SaveSettingsAsync, NoticeManager.Instance.SendMessageEx)
     {
@@ -73,14 +74,14 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         btnUpdateSub.Click += BtnUpdateSub_Click;
         btnMinimalMode.Click += BtnMinimalMode_Click;
         pillActiveServer.Tapped += PillActiveServer_Tapped;
-        btnRouteRules.Click += async (_, _) => await StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("rule");
-        btnRouteGlobal.Click += async (_, _) => await StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("global");
-        btnHeroRouteRules.Click += async (_, _) => await StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("rule");
-        btnHeroRouteGlobal.Click += async (_, _) => await StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("global");
+        btnRouteRules.Click += (_, _) => V2FluxUiAction.Dispatch(() => StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("rule"));
+        btnRouteGlobal.Click += (_, _) => V2FluxUiAction.Dispatch(() => StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("global"));
+        btnHeroRouteRules.Click += (_, _) => V2FluxUiAction.Dispatch(() => StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("rule"));
+        btnHeroRouteGlobal.Click += (_, _) => V2FluxUiAction.Dispatch(() => StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("global"));
         btnGoRules.Click += (_, _) => NavigateToRulesRequested?.Invoke();
         btnManageSubs.Click += (_, _) => NavigateToSettingsSubsRequested?.Invoke();
         btnHeroEmptyAdd.Click += (_, _) => NavigateToSettingsSubsRequested?.Invoke();
-        btnServerListMenu.Click += async (_, _) =>
+        btnServerListMenu.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (ViewModel is null)
             {
@@ -98,9 +99,9 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             {
                 dlg.Show();
             }
-        };
-        btnHideTraffic.Click += async (_, _) => await SetTrafficHiddenAsync(true);
-        btnShowTraffic.Click += async (_, _) => await SetTrafficHiddenAsync(false);
+        });
+        btnHideTraffic.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetTrafficHiddenAsync(true));
+        btnShowTraffic.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetTrafficHiddenAsync(false));
         canvasTrafficChart.SizeChanged += (_, _) => RenderTrafficChart();
         SizeChanged += (_, e) => ApplyResponsiveLayout(e.NewSize.Width);
         ApplyMinimalMode();
@@ -147,7 +148,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             }
         };
 
-        lstServerCards.SelectionChanged += async (_, _) =>
+        lstServerCards.SelectionChanged += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (_syncingSelection || ViewModel is null)
             {
@@ -162,9 +163,9 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                     await ViewModel.ProfilesViewModel.SetDefaultServer(row.Profile.IndexId);
                 }
             }
-        };
+        });
 
-        lstServerCards.DoubleTapped += async (_, _) =>
+        lstServerCards.DoubleTapped += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (ViewModel is null || lstServerCards.SelectedItem is not ServerCardRow row)
             {
@@ -179,9 +180,9 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                 Logging.SaveLog("V2FluxHomeView", ex);
                 NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_ProfileActionFailed"));
             }
-        };
+        });
 
-        lstServerCards.KeyDown += async (_, e) =>
+        lstServerCards.KeyDown += (_, e) => V2FluxUiAction.Dispatch(async () =>
         {
             if (e.Key != Key.F2 || ViewModel is null || lstServerCards.SelectedItem is not ServerCardRow)
             {
@@ -197,7 +198,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                 Logging.SaveLog("V2FluxHomeView", ex);
                 NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_ProfileActionFailed"));
             }
-        };
+        });
 
         lstServerCards.AddHandler(InputElement.PointerPressedEvent, OnServerCardPointerPressed, RoutingStrategies.Tunnel);
         lstServerCards.AddHandler(InputElement.PointerMovedEvent, OnServerCardPointerMoved, RoutingStrategies.Tunnel);
@@ -565,7 +566,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         }
     }
 
-    private async void BtnRowActions_Click(object? sender, RoutedEventArgs e)
+    private void BtnRowActions_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         e.Handled = true;
         if (_openingRowActions || ViewModel is null || (sender as Button)?.DataContext is not ServerCardRow row)
@@ -590,7 +591,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         {
             _openingRowActions = false;
         }
-    }
+    });
 
     private void BtnUpdateSub_Click(object? sender, RoutedEventArgs e)
     {
@@ -601,7 +602,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         var cmd = chkUpdateSubViaProxy.IsChecked == true
             ? ViewModel.SubGroupUpdateViaProxyCmd
             : ViewModel.SubGroupUpdateCmd;
-        _ = cmd.Execute().Subscribe(_ => { });
+        cmd.ExecuteSafe("Home.UpdateSub");
     }
 
     private void OnServerCardPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -696,7 +697,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         }
     }
 
-    private async void OnServerCardPointerReleased(object? sender, PointerReleasedEventArgs e)
+    private void OnServerCardPointerReleased(object? sender, PointerReleasedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         var sourceRow = _dragSourceRow;
         var wasDragging = _dragActive;
@@ -730,7 +731,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         {
             Logging.SaveLog("V2FluxHomeView.DragDropSort", ex);
         }
-    }
+    });
 
     private void ClearDragHighlight()
     {
@@ -786,7 +787,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             .Subscribe(_ => Dispatcher.UIThread.Post(UpdateHeroAndBanner));
     }
 
-    private async void BtnDisarmKs_Click(object? sender, RoutedEventArgs e)
+    private void BtnDisarmKs_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         btnBannerDisarmKs.IsEnabled = false;
         btnDisarmKs.IsEnabled = false;
@@ -808,6 +809,6 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             btnBannerDisarmKs.IsEnabled = true;
             btnDisarmKs.IsEnabled = true;
         }
-    }
+    });
 
 }

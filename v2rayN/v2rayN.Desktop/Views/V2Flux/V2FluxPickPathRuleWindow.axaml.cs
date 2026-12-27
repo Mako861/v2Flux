@@ -1,3 +1,4 @@
+using v2rayN.Desktop.Common;
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -73,7 +74,7 @@ public partial class V2FluxPickPathRuleWindow : Window
         }
     }
 
-    private async void BtnBrowse_Click(object? sender, RoutedEventArgs e)
+    private void BtnBrowse_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
         if (storage is null)
@@ -115,7 +116,7 @@ public partial class V2FluxPickPathRuleWindow : Window
             var item = files[0];
             txtPath.Text = item.TryGetLocalPath() ?? item.Path.LocalPath;
         }
-    }
+    });
 
     private void UpdatePreview()
     {

@@ -83,6 +83,7 @@ public static class V2FluxLocalization
         {
             window.Opened += (_, _) =>
             {
+                LanguageChanged -= refresh;
                 LanguageChanged += refresh;
                 refresh();
             };
@@ -92,6 +93,7 @@ public static class V2FluxLocalization
 
         owner.AttachedToVisualTree += (_, _) =>
         {
+            LanguageChanged -= refresh;
             LanguageChanged += refresh;
             refresh();
         };

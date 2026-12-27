@@ -349,8 +349,8 @@ public partial class V2FluxAddServerWindow : WindowBase<AddServerViewModel>
 
     private void btnGUID_Click(object? sender, RoutedEventArgs e)
     {
-        txtId.Text =
-        txtId5.Text = Utils.GetGuid();
+        if (ReferenceEquals(sender, btnGUID)) txtId.Text = Utils.GetGuid();
+        else if (ReferenceEquals(sender, btnGUID5)) txtId5.Text = Utils.GetGuid();
     }
 
     private void SetTransportGridVisibility()

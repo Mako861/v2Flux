@@ -61,170 +61,127 @@ internal static class CoreConfigValidator
     internal static async Task<(bool Success, string? Message)> ValidateConfigContentAsync(
         ECoreType coreType, string configContent, CoreInfo? info, CancellationToken token, string? semanticKey = null, bool skipProcessCheck = false)
     {
-        string? failureHint = null;
-        try
+        token.ThrowIfCancellationRequested();
+        var exe = info?.CoreExes is { Count: > 0 } ? CoreInfoManager.Instance.GetCoreExecFile(info, out _) : null;
+        if (!File.Exists(exe))
         {
-            token.ThrowIfCancellationRequested();
-            var exe = info?.CoreExes is { Count: > 0 } ? CoreInfoManager.Instance.GetCoreExecFile(info, out _) : null;
-            if (!File.Exists(exe))
-            {
-                Logging.SaveLog($"{_tag}: {coreType} binary not found; reload rejected");
-                V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["binary not found"]);
-                return (false, $"Не найден исполняемый файл {coreType}. Установите ядро и повторите загрузку (работающее подключение не остановлено).");
-            }
-            if (string.IsNullOrWhiteSpace(configContent))
-            {
-                Logging.SaveLog($"{_tag}: {coreType} config content is empty; reload rejected");
-                V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["config content is empty"]);
-                return (false, $"Конфигурация {coreType} пуста (работающее подключение не остановлено).");
-            }
-            if (coreType != ECoreType.Xray || skipProcessCheck)
-            {
-                return (true, null);
-            }
-
-            var cacheKey = !string.IsNullOrWhiteSpace(semanticKey)
-                ? BuildValidationKeyCore(coreType, $"semantic:{semanticKey}", exe)
-                : BuildValidationKeyForContent(coreType, configContent, exe);
-            if (cacheKey.Length > 0 && _validatedConfigs.ContainsKey(cacheKey))
-            {
-                return (true, null);
-            }
-
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = exe,
-                WorkingDirectory = Utils.GetBinConfigPath(),
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            foreach (var arg in new[] { "run", "-test", "-c", "stdin:" }) startInfo.ArgumentList.Add(arg);
-            foreach (var (key, value) in info!.Environment) startInfo.Environment[key] = value;
-
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(30));
-            token.ThrowIfCancellationRequested();
-            using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Validator did not start.");
-            try
-            {
-                // Start reading stdout/stderr before writing stdin to avoid pipe deadlocks.
-                var stdoutTask = ReadBoundedLinesAsync(process.StandardOutput, 25, 4096, timeout.Token);
-                var stderrTask = ReadBoundedLinesAsync(process.StandardError, 25, 4096, timeout.Token);
-                await process.StandardInput.WriteAsync(configContent.AsMemory(), timeout.Token);
-                await process.StandardInput.FlushAsync(timeout.Token);
-                process.StandardInput.Close();
-
-                await process.WaitForExitAsync(timeout.Token);
-                var stdoutLines = await stdoutTask.WaitAsync(timeout.Token);
-                var stderrLines = await stderrTask.WaitAsync(timeout.Token);
-                if (process.ExitCode == 0)
-                {
-                    if (cacheKey.Length > 0)
-                    {
-                        if (_validatedConfigs.Count > 64) _validatedConfigs.Clear();
-                        _validatedConfigs.TryAdd(cacheKey, 0);
-                    }
-                    V2FluxDiagnosticRecorder.RecordValidationSuccess(coreType.ToString());
-                    return (true, null);
-                }
-                Logging.SaveLog($"{_tag}: {coreType} config validation failed (exit {process.ExitCode})");
-                var lines = stderrLines.Concat(stdoutLines).Take(25).ToList();
-                V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), process.ExitCode, lines);
-                if (lines.Count > 0)
-                {
-                    var lastLine = lines[^1];
-                    failureHint = lastLine.Length > 160 ? lastLine[..160] + "…" : lastLine;
-                    foreach (var line in lines)
-                    {
-                        Logging.SaveLog($"{_tag}: {coreType} validator: {line}");
-                    }
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                try
-                {
-                    if (!process.HasExited) process.Kill(entireProcessTree: true);
-                    process.WaitForExit(1000);
-                }
-                catch (Exception ex)
-                {
-                    Logging.SaveLog($"{_tag}: could not stop {coreType} validator: {ex.GetType().Name}");
-                }
-                token.ThrowIfCancellationRequested();
-                Logging.SaveLog($"{_tag}: {coreType} config validation timed out");
-                V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["validation timed out after 30s"]);
-            }
+            Logging.SaveLog($"{_tag}: {coreType} binary not found; reload rejected");
+            V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["binary not found"]);
+            return (false, $"Не найден исполняемый файл {coreType}. Установите ядро и повторите загрузку (работающее подключение не остановлено).");
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        if (string.IsNullOrWhiteSpace(configContent))
         {
-            Logging.SaveLog($"{_tag}: {coreType} config validation failed: {ex.GetType().Name}: {ex.Message}");
-            V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, [$"{ex.GetType().Name}: {ex.Message}"]);
+            Logging.SaveLog($"{_tag}: {coreType} config content is empty; reload rejected");
+            V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["config content is empty"]);
+            return (false, $"Конфигурация {coreType} пуста (работающее подключение не остановлено).");
         }
-        var hintSuffix = string.IsNullOrWhiteSpace(failureHint) ? string.Empty : $" Причина: {failureHint}";
-        return (false, $"Конфигурация {coreType} не прошла проверку.{hintSuffix} Проверьте профиль и настройки ядра (работающее подключение не остановлено).");
+        if (coreType != ECoreType.Xray || skipProcessCheck)
+        {
+            return (true, null);
+        }
+
+        var cacheKey = !string.IsNullOrWhiteSpace(semanticKey)
+            ? BuildValidationKeyCore(coreType, $"semantic:{semanticKey}", exe!)
+            : BuildValidationKeyForContent(coreType, configContent, exe!);
+        var env = info?.Environment ?? new Dictionary<string, string?>();
+        return await RunValidationProcessAsync(
+            coreType,
+            exe!,
+            ["run", "-test", "-c", "stdin:"],
+            env,
+            cacheKey,
+            configContent,
+            token);
     }
 
     internal static async Task<(bool Success, string? Message)> ValidateConfigAsync(
         ECoreType coreType, string configFile, CoreInfo? info, CancellationToken token, string? semanticKey = null, bool skipProcessCheck = false)
     {
+        token.ThrowIfCancellationRequested();
+        var exe = info?.CoreExes is { Count: > 0 } ? CoreInfoManager.Instance.GetCoreExecFile(info, out _) : null;
+        if (!File.Exists(exe))
+        {
+            Logging.SaveLog($"{_tag}: {coreType} binary not found; reload rejected");
+            V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["binary not found"]);
+            return (false, $"Не найден исполняемый файл {coreType}. Установите ядро и повторите загрузку (работающее подключение не остановлено).");
+        }
+        if (!File.Exists(configFile))
+        {
+            Logging.SaveLog($"{_tag}: {coreType} config file was not created; reload rejected");
+            V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["config file was not created"]);
+            return (false, $"Файл конфигурации {coreType} не был создан (работающее подключение не остановлено).");
+        }
+        if (coreType is not (ECoreType.Xray or ECoreType.mihomo) || skipProcessCheck)
+        {
+            return (true, null);
+        }
+
+        var cacheKey = !string.IsNullOrWhiteSpace(semanticKey)
+            ? BuildValidationKeyCore(coreType, $"semantic:{semanticKey}", exe!)
+            : BuildValidationKey(coreType, configFile, exe!);
+        var args = coreType == ECoreType.mihomo
+            ? new[] { "-t", "-f", configFile, "-d", Utils.GetBinPath("") }
+            : new[] { "run", "-test", "-c", configFile };
+        var env = info?.Environment ?? new Dictionary<string, string?>();
+        return await RunValidationProcessAsync(coreType, exe!, args, env, cacheKey, stdinContent: null, token);
+    }
+
+    private static async Task<(bool Success, string? Message)> RunValidationProcessAsync(
+        ECoreType coreType,
+        string exe,
+        IReadOnlyList<string> args,
+        IReadOnlyDictionary<string, string?> env,
+        string cacheKey,
+        string? stdinContent,
+        CancellationToken token)
+    {
+        if (cacheKey.Length > 0 && _validatedConfigs.ContainsKey(cacheKey))
+        {
+            return (true, null);
+        }
+
         string? failureHint = null;
         try
         {
-            token.ThrowIfCancellationRequested();
-            var exe = info?.CoreExes is { Count: > 0 } ? CoreInfoManager.Instance.GetCoreExecFile(info, out _) : null;
-            if (!File.Exists(exe))
-            {
-                Logging.SaveLog($"{_tag}: {coreType} binary not found; reload rejected");
-                V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["binary not found"]);
-                return (false, $"Не найден исполняемый файл {coreType}. Установите ядро и повторите загрузку (работающее подключение не остановлено).");
-            }
-            if (!File.Exists(configFile))
-            {
-                Logging.SaveLog($"{_tag}: {coreType} config file was not created; reload rejected");
-                V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["config file was not created"]);
-                return (false, $"Файл конфигурации {coreType} не был создан (работающее подключение не остановлено).");
-            }
-            if (coreType is not (ECoreType.Xray or ECoreType.mihomo) || skipProcessCheck)
-            {
-                return (true, null);
-            }
-
             var startInfo = new ProcessStartInfo
             {
                 FileName = exe,
                 WorkingDirectory = Utils.GetBinConfigPath(),
+                RedirectStandardInput = stdinContent is not null,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                StandardInputEncoding = stdinContent is not null ? new UTF8Encoding(encoderShouldEmitUTF8Identifier: false) : null,
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };
-            var cacheKey = !string.IsNullOrWhiteSpace(semanticKey)
-                ? BuildValidationKeyCore(coreType, $"semantic:{semanticKey}", exe)
-                : BuildValidationKey(coreType, configFile, exe);
-            if (cacheKey.Length > 0 && _validatedConfigs.ContainsKey(cacheKey))
-            {
-                return (true, null);
-            }
-
-            var args = coreType == ECoreType.mihomo
-                ? new[] { "-t", "-f", configFile, "-d", Utils.GetBinPath("") }
-                : new[] { "run", "-test", "-c", configFile };
             foreach (var arg in args) startInfo.ArgumentList.Add(arg);
-            foreach (var (key, value) in info!.Environment) startInfo.Environment[key] = value;
+            foreach (var (key, value) in env) startInfo.Environment[key] = value;
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
             token.ThrowIfCancellationRequested();
+
             using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Validator did not start.");
+            // Start reading stdout/stderr before writing stdin to avoid pipe deadlocks.
+            var stdoutTask = ReadBoundedLinesAsync(process.StandardOutput, 25, 4096, timeout.Token);
+            var stderrTask = ReadBoundedLinesAsync(process.StandardError, 25, 4096, timeout.Token);
             try
             {
-                var stdoutTask = ReadBoundedLinesAsync(process.StandardOutput, 25, 4096, timeout.Token);
-                var stderrTask = ReadBoundedLinesAsync(process.StandardError, 25, 4096, timeout.Token);
+                if (stdinContent is not null)
+                {
+                    try
+                    {
+                        await process.StandardInput.WriteAsync(stdinContent.AsMemory(), timeout.Token);
+                        await process.StandardInput.FlushAsync(timeout.Token);
+                        process.StandardInput.Close();
+                    }
+                    catch (IOException)
+                    {
+                        // Child exited early (Broken pipe / pipe ended) while rejecting the config;
+                        // continue to WaitForExitAsync so stderr/stdout diagnostics are collected.
+                    }
+                }
+
                 // Cancellation must not wait on a pipe read until the child exits.
                 await process.WaitForExitAsync(timeout.Token);
                 var stdoutLines = await stdoutTask.WaitAsync(timeout.Token);
@@ -239,6 +196,7 @@ internal static class CoreConfigValidator
                     V2FluxDiagnosticRecorder.RecordValidationSuccess(coreType.ToString());
                     return (true, null);
                 }
+
                 Logging.SaveLog($"{_tag}: {coreType} config validation failed (exit {process.ExitCode})");
                 var lines = stderrLines.Concat(stdoutLines).Take(25).ToList();
                 V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), process.ExitCode, lines);
@@ -261,7 +219,8 @@ internal static class CoreConfigValidator
                 try
                 {
                     if (!process.HasExited) process.Kill(entireProcessTree: true);
-                    process.WaitForExit(1000);
+                    using var exitCts = new CancellationTokenSource(1000);
+                    await process.WaitForExitAsync(exitCts.Token);
                 }
                 catch (Exception ex)
                 {
@@ -271,12 +230,26 @@ internal static class CoreConfigValidator
                 Logging.SaveLog($"{_tag}: {coreType} config validation timed out");
                 V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["validation timed out after 30s"]);
             }
+            finally
+            {
+                // Always observe pipe-reader tasks before disposing the process handle.
+                using var drainCts = new CancellationTokenSource(250);
+                try
+                {
+                    await Task.WhenAll(stdoutTask, stderrTask).WaitAsync(drainCts.Token);
+                }
+                catch
+                {
+                    // Best-effort drain after timeout/cancellation.
+                }
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Logging.SaveLog($"{_tag}: {coreType} config validation failed: {ex.GetType().Name}: {ex.Message}");
             V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, [$"{ex.GetType().Name}: {ex.Message}"]);
         }
+
         var guidance = coreType == ECoreType.mihomo
             ? "Проверьте пользовательские правила и обновите подписку"
             : "Проверьте профиль и настройки ядра";

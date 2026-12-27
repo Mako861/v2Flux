@@ -1,0 +1,183 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxPickProcessWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:common="using:v2rayN.Desktop.Common"
+    Title="{DynamicResource V2F_PickProcessTitle}"
+    Width="860"
+    Height="740"
+    MinWidth="700"
+    MinHeight="560"
+    Background="{DynamicResource V2FluxBgBrush}"
+    WindowStartupLocation="CenterOwner"
+    x:CompileBindings="True">
+    <DockPanel Margin="18" LastChildFill="True">
+
+        <!-- Header -->
+        <StackPanel Margin="0,0,0,12" DockPanel.Dock="Top" Spacing="3">
+            <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S108}" />
+            <TextBlock
+                FontSize="{StaticResource V2FluxFontDialogTitle}"
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                Text="{DynamicResource V2F_PickProcessTitle}" />
+        </StackPanel>
+
+        <!-- Filter & rule defaults toolbar -->
+        <Grid
+            Margin="0,0,0,10"
+            ColumnDefinitions="*,Auto,Auto,Auto"
+            ColumnSpacing="8"
+            DockPanel.Dock="Top">
+            <TextBox
+                x:Name="txtSearch"
+                Grid.Column="0"
+                Height="36"
+                VerticalContentAlignment="Center"
+                PlaceholderText="{DynamicResource V2F_PickProcessSearch}" />
+            <ComboBox
+                x:Name="cmbPlacement"
+                Grid.Column="1"
+                Width="235"
+                Height="36"
+                VerticalContentAlignment="Center" />
+            <ComboBox
+                x:Name="cmbPolicy"
+                Grid.Column="2"
+                Width="112"
+                Height="36"
+                VerticalContentAlignment="Center" />
+            <Button
+                x:Name="btnRefresh"
+                Grid.Column="3"
+                Height="36"
+                Padding="12,0"
+                Classes="v2f-btn-ghost"
+                Content="{DynamicResource V2F_RefreshList}" />
+        </Grid>
+
+        <!-- System filter row -->
+        <Grid
+            Margin="0,0,0,10"
+            ColumnDefinitions="*,Auto"
+            ColumnSpacing="12"
+            DockPanel.Dock="Top">
+            <CheckBox
+                x:Name="chkHideSystem"
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                Content="{DynamicResource V2F_HideSystemProcesses}"
+                FontSize="12.5"
+                Foreground="{DynamicResource V2FluxTextBrush}"
+                IsChecked="True" />
+            <TextBlock
+                x:Name="txtProcessCount"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                FontSize="12"
+                Foreground="{DynamicResource V2FluxMutedBrush}" />
+        </Grid>
+
+        <!-- Footer -->
+        <Grid
+            Margin="0,12,0,0"
+            ColumnDefinitions="*,Auto"
+            ColumnSpacing="12"
+            DockPanel.Dock="Bottom">
+            <TextBlock
+                x:Name="txtStatus"
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                FontSize="12.5"
+                Foreground="{DynamicResource V2FluxMutedBrush}"
+                TextTrimming="CharacterEllipsis" />
+            <Button
+                x:Name="btnClose"
+                Grid.Column="1"
+                Padding="16,7"
+                Classes="v2f-btn-ghost"
+                Content="{DynamicResource V2F_S104}" />
+        </Grid>
+
+        <!-- Process list -->
+        <Border Classes="v2f-card" Padding="8">
+            <ListBox
+                x:Name="lstProcesses"
+                Background="Transparent"
+                BorderThickness="0"
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="common:RunningProcessEntry">
+                        <Border
+                            Margin="0,0,6,6"
+                            Padding="10,8"
+                            Background="{DynamicResource V2FluxPanel2Brush}"
+                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <Border
+                                    Grid.Column="0"
+                                    Width="32"
+                                    Height="32"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
+                                    BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <Panel>
+                                        <Image
+                                            Width="22"
+                                            Height="22"
+                                            IsVisible="{Binding HasIcon}"
+                                            RenderOptions.BitmapInterpolationMode="HighQuality"
+                                            Source="{Binding Icon}" />
+                                        <PathIcon
+                                            Width="16"
+                                            Height="16"
+                                            Data="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5v2h2a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h2v-2H5a2 2 0 0 1-2-2V5zm2 0v10h14V5H5z"
+                                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                                            IsVisible="{Binding !HasIcon}" />
+                                    </Panel>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock
+                                        FontSize="13.5"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                        Text="{Binding DisplayTitle}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{DynamicResource V2FluxDimBrush}"
+                                        Text="{Binding DisplayPath}"
+                                        TextTrimming="CharacterEllipsis"
+                                        ToolTip.Tip="{Binding DisplayPath}" />
+                                </StackPanel>
+                                <StackPanel
+                                    Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    Orientation="Horizontal"
+                                    Spacing="6">
+                                    <Button
+                                        Padding="10,5"
+                                        Classes="v2f-btn-accent"
+                                        Click="AddExactExe_Click"
+                                        Content="{DynamicResource V2F_AddExactExe}"
+                                        FontSize="12" />
+                                    <Button
+                                        Padding="10,5"
+                                        Classes="v2f-btn-ghost"
+                                        Click="AddProcessFolder_Click"
+                                        Content="{DynamicResource V2F_AddThisFolder}"
+                                        FontSize="12"
+                                        IsEnabled="{Binding CanAddFolder}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+    </DockPanel>
+</Window>

@@ -15,6 +15,7 @@ using ServiceLib.Models.Entities;
 using ServiceLib.V2Flux;
 using ServiceLib.V2Flux.Runtime;
 using ServiceLib.V2Flux.Application;
+using V2Flux.Core;
 using V2Flux.Integration;
 
 namespace V2Flux.Tests;
@@ -44,19 +45,30 @@ public class LoadedConfigSnapshotTests
     [Test]
     public async Task LiveRuleCheckRejectsStaleDisabledAndMisplacedRules()
     {
-        var check = new MihomoRuleCheck(3, 1, [new("DOMAIN", "new.test", "DIRECT")]);
+        var check = new MihomoRuleCheck(3, 1, [new("DOMAIN", "new.test", "DIRECT")])
+        {
+            ExpectedRules =
+            [
+                new("GEOSITE", "private", "DIRECT"),
+                new("DOMAIN", "new.test", "DIRECT", IsUserRule: true),
+                new("MATCH", string.Empty, MihomoConfigGenerator.ProxyName)
+            ]
+        };
         bool Matches(string json)
         {
             using var doc = System.Text.Json.JsonDocument.Parse(json);
             return check.Matches(doc.RootElement);
         }
+        const string first = """{"type":"GeoSite","payload":"private","proxy":"DIRECT"}""";
         const string rule = """{"type":"Domain","payload":"new.test","proxy":"DIRECT","extra":{"disabled":false}}""";
-        var current = "[{}," + rule + ",{}]";
+        var last = $"{{\"type\":\"Match\",\"payload\":\"\",\"proxy\":\"{MihomoConfigGenerator.ProxyName}\"}}";
+        var current = $"[{first},{rule},{last}]";
         await Assert.That(Matches(current)).IsTrue();
         await Assert.That(Matches(current.Replace("new.test", "old.test"))).IsFalse();
         await Assert.That(Matches(current.Replace("false", "true"))).IsFalse();
-        await Assert.That(Matches(current.Replace("DIRECT", "REJECT"))).IsFalse();
-        await Assert.That(Matches("[" + rule + ",{}]")).IsFalse();
+        await Assert.That(Matches(current.Replace("new.test\",\"proxy\":\"DIRECT", "new.test\",\"proxy\":\"REJECT"))).IsFalse();
+        await Assert.That(Matches($"[{rule},{last}]")).IsFalse();
+        await Assert.That(Matches($"[{{}},{rule},{{}}]")).IsFalse();
     }
 
     [Test]
@@ -166,8 +178,15 @@ public class LoadedConfigSnapshotTests
                     .Where(line => line.StartsWith("  - "))
                     .Select(line =>
                     {
-                        var parts = line.Trim()[3..^1].Split(',');
-                        return new { type = parts[0].Replace("-", ""), payload = parts[1], proxy = parts[^1] };
+                        var text = line.Trim()[3..^1];
+                        if (text.EndsWith(",no-resolve", StringComparison.Ordinal)) text = text[..^11];
+                        var first = text.IndexOf(',');
+                        var last = text.LastIndexOf(',');
+                        if (first == last)
+                        {
+                            return new { type = text[..first].Replace("-", ""), payload = string.Empty, proxy = text[(first + 1)..] };
+                        }
+                        return new { type = text[..first].Replace("-", ""), payload = text[(first + 1)..last], proxy = text[(last + 1)..] };
                     });
                 var response = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { rules });
                 readback.Response.ContentLength64 = response.Length;

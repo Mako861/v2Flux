@@ -9,12 +9,14 @@ using ServiceLib.Models.CoreConfigs;
 using ServiceLib.Models.Dto;
 using ServiceLib.Models.Entities;
 using ServiceLib.V2Flux;
+using System.Text;
 using V2Flux.Core;
 
 namespace V2Flux.Integration;
 
-internal sealed class ManagedPlanService(PlanStore planStore)
+internal sealed class ManagedPlanService(PlanStore planStore, Action<string, string, string>? archive = null)
 {
+    private readonly Action<string, string, string> _archive = archive ?? ConfigArchiveService.ArchiveConfig;
     private const string PreIdPrefix = "v2fl-pre-";
 
     public ProfileItem? CreateTunPreCore(ProfileItem node, Config config)
@@ -25,7 +27,7 @@ internal sealed class ManagedPlanService(PlanStore planStore)
         }
         // Do not mutate the live TUN setting here. The UI preflight acquires
         // privileges first; CoreManager rejects a managed start without them.
-        lock (planStore.SyncRoot)
+        lock (planStore.GenerationGate)
         {
             var excluded = new HashSet<int>();
             if (planStore.TryGetRunning(out var current))
@@ -65,12 +67,16 @@ internal sealed class ManagedPlanService(PlanStore planStore)
             // Keep the controller secret stable for the duration of one app run:
             // Mihomo's controller ignores a changed secret on hot reload, and the
             // profile hot-switch relies on the same auth before/after promotion.
-            var controllerSecret = planStore.TryGetRunning(out var running) && !string.IsNullOrWhiteSpace(running.ControllerSecret)
-                ? running.ControllerSecret
-                : ManagedConfigInputs.NewControllerSecret();
-            var state = new PlanState { Plan = plan, ControllerSecret = controllerSecret, ProfileId = node.IndexId, ProfileName = node.Remarks };
             var preId = PreIdPrefix + Guid.NewGuid().ToString("N");
-            planStore.Set(node.IndexId, preId, state);
+            lock (planStore.SyncRoot)
+            {
+                planStore.TryGetRunning(out var running);
+                if (!ReferenceEquals(current, running))
+                    return null;
+                var controllerSecret = running?.ControllerSecret ?? ManagedConfigInputs.NewControllerSecret();
+                var state = new PlanState { Plan = plan, ControllerSecret = controllerSecret, ProfileId = node.IndexId, ProfileName = node.Remarks };
+                planStore.Set(node.IndexId, preId, state);
+            }
 
             return new ProfileItem
             {
@@ -86,7 +92,7 @@ internal sealed class ManagedPlanService(PlanStore planStore)
 
     public RetResult GenerateAdaptedXrayConfig(ProfileItem node, string fileName)
     {
-        lock (planStore.SyncRoot) return Adapt(node);
+        lock (planStore.GenerationGate) return Adapt(node);
     }
 
     private RetResult Adapt(ProfileItem node)
@@ -102,7 +108,11 @@ internal sealed class ManagedPlanService(PlanStore planStore)
                 return Failure("v2Flux runtime plan was not initialized.");
             }
 
-            state.IsAdapted = false;
+            lock (planStore.SyncRoot)
+            {
+                if (!planStore.IsCandidate(state)) return Failure("Xray candidate changed.");
+                state.IsAdapted = false;
+            }
             var sourcePath = ManagedConfigInputs.ResolveSourcePath(node.Address);
             if (!File.Exists(sourcePath))
             {
@@ -120,20 +130,25 @@ internal sealed class ManagedPlanService(PlanStore planStore)
                 key,
                 item.SourceHash,
                 state.Plan.DirectInterface));
-            state.Plan = adapted.Plan;
             var (converted, serverDomains) = ManagedConfigInputs.ConvertRouting(item.Source, adapted.Plan, adapted.OutboundProtocols);
-            state.Converted = converted;
             var warningCount = adapted.Warnings.Count + item.Warnings.Count;
             if (warningCount > 0) Logging.SaveLog($"v2Flux adaptation warnings: {warningCount}");
-            if (state.Converted.Report.Incomplete)
+            if (converted.Report.Incomplete)
             {
-                Logging.SaveLog($"v2Flux routing conversion incomplete: skipped={state.Converted.Report.Skipped.Count}");
+                Logging.SaveLog($"v2Flux routing conversion incomplete: skipped={converted.Report.Skipped.Count}");
             }
-            state.ServerDomainsOrIps = serverDomains;
-            state.IsAdapted = true;
             var json = adapted.Config.ToJsonString();
-            state.AdaptedXrayJson = json;
-            ConfigArchiveService.ArchiveConfig("config", json, state.Plan.SourceHash);
+            lock (planStore.SyncRoot)
+            {
+                if (!planStore.IsCandidate(state)) return Failure("Xray candidate changed.");
+                state.Plan = adapted.Plan;
+                state.Converted = converted;
+                state.ServerDomainsOrIps = serverDomains;
+                state.AdaptedXrayJson = json;
+                state.IsAdapted = true;
+            }
+            _archive("config", json, adapted.Plan.SourceHash);
+            if (!planStore.IsCandidate(state)) return Failure("Xray candidate changed.");
 
             return new RetResult(true, "v2Flux Xray configuration generated.", json);
         }
@@ -146,7 +161,7 @@ internal sealed class ManagedPlanService(PlanStore planStore)
 
     public RetResult GenerateMihomoConfig(CoreConfigContext preContext, string fileName)
     {
-        lock (planStore.SyncRoot) return GeneratePre(preContext);
+        lock (planStore.GenerationGate) return GeneratePre(preContext);
     }
 
     public bool IsCandidateRedundant(ProfileItem preNode)
@@ -240,28 +255,35 @@ internal sealed class ManagedPlanService(PlanStore planStore)
                 state.ControllerSecret,
                 GlobalUserRules: globalRules,
                 IncludeSubscriptionRejectInGlobal: includeRejectInGlobal);
-            var yaml = MihomoConfigGenerator.Generate(input, out var count);
-            state.RuleCheck = MihomoRuleCheck.Create(input, count);
-            var emittedRuleLines = state.Converted.Lines.Count(line => line.Length > 0 && !line.StartsWith('#'));
+            var yaml = MihomoConfigGenerator.Generate(input, out _, out var expectedRules);
+            var check = MihomoRuleCheck.Create(input, expectedRules);
+            var emittedRuleLines = MihomoConfigGenerator.CountSubscriptionRules(state.Converted, mode, includeRejectInGlobal);
             var header = string.Join('\n',
                 "# v2Flux generated config",
                 $"# mode: {mode}",
-                $"# routing: {preContext.RoutingItem?.Remarks ?? "unknown"}",
+                $"# routing: {SanitizeHeaderValue(preContext.RoutingItem?.Remarks)}",
                 $"# subscription-rules: {emittedRuleLines} lines",
                 $"# skipped-rules: {state.Converted.Report.Skipped.Count}",
                 $"# warnings: {state.Converted.Report.Warnings.Count}",
                 $"# incomplete: {state.Converted.Report.Incomplete.ToString().ToLowerInvariant()}",
-                $"# user-rules: {userRules.Count(x => x.Enabled)}",
+                $"# user-rules: {(mode == MihomoMode.Global ? globalRules : userRules).Count(x => x.Enabled)}",
                 string.Empty);
             yaml = header + yaml;
-            state.GeneratedMihomoYaml = yaml;
-            state.MihomoHotReloaded = false;
-            ConfigArchiveService.ArchiveConfig("configPre", yaml, state.Plan.SourceHash);
-            state.ControllerPort = controllerPort;
-            state.TunFingerprint = ManagedConfigInputs.TunFingerprint(tun);
-            state.Mode = mode.ToString();
-            state.ConfigSemanticHash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules, includeRejectInGlobal);
-            planStore.MarkPrepared(state);
+            MihomoConfigGenerator.ValidateYaml(yaml);
+            var hash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules, includeRejectInGlobal);
+            _archive("configPre", yaml, state.Plan.SourceHash);
+            lock (planStore.SyncRoot)
+            {
+                if (!planStore.IsCandidate(state)) return Failure("Mihomo candidate changed.");
+                state.GeneratedMihomoYaml = yaml;
+                state.RuleCheck = check;
+                state.MihomoHotReloaded = false;
+                state.ControllerPort = controllerPort;
+                state.TunFingerprint = ManagedConfigInputs.TunFingerprint(tun);
+                state.Mode = mode.ToString();
+                state.ConfigSemanticHash = hash;
+                planStore.MarkPrepared(state);
+            }
             return new RetResult(true, "v2Flux Mihomo configuration generated.", yaml);
         }
         catch (Exception ex)
@@ -269,6 +291,41 @@ internal sealed class ManagedPlanService(PlanStore planStore)
             LogFailure(nameof(GenerateMihomoConfig), ex);
             return Failure("Failed to generate v2Flux Mihomo configuration.");
         }
+    }
+
+    internal static string SanitizeHeaderValue(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return "unknown";
+        }
+        var builder = new StringBuilder(value.Length);
+        var lastWasSpace = true;
+        foreach (var ch in value)
+        {
+            if (ch is '\r' or '\n' or '\u2028' or '\u2029' or '\u0085' || ch < 0x20 || ch == 0x7F)
+            {
+                if (!lastWasSpace)
+                {
+                    builder.Append(' ');
+                    lastWasSpace = true;
+                }
+                continue;
+            }
+            if (char.IsWhiteSpace(ch))
+            {
+                if (!lastWasSpace)
+                {
+                    builder.Append(' ');
+                    lastWasSpace = true;
+                }
+                continue;
+            }
+            builder.Append(ch);
+            lastWasSpace = false;
+        }
+        var sanitized = builder.ToString().Trim();
+        return sanitized.Length == 0 ? "unknown" : sanitized;
     }
 
     private static MihomoMode ResolveMode(CoreConfigContext preContext)
@@ -319,6 +376,7 @@ internal sealed class ManagedPlanService(PlanStore planStore)
             state.LoadedAtUtc = DateTimeOffset.UtcNow;
             state.MihomoReloadedAtUtc = null;
             state.MihomoHotReloaded = false;
+            state.ClearPendingReload();
             ClashApiManager.Instance.SetControllerSecret(state.ControllerSecret);
         }
     }
@@ -336,7 +394,11 @@ internal sealed class ManagedPlanService(PlanStore planStore)
     {
         lock (planStore.SyncRoot)
         {
-            return planStore.TryGetRunning(out var state) ? state.GeneratedMihomoYaml : null;
+            if (!planStore.TryGetRunning(out var state) || state.RulesConfirmationPending)
+            {
+                return null;
+            }
+            return state.GeneratedMihomoYaml;
         }
     }
 
@@ -353,6 +415,7 @@ internal sealed class ManagedPlanService(PlanStore planStore)
             state.LoadedAtUtc = DateTimeOffset.UtcNow;
             state.MihomoReloadedAtUtc = null;
             state.MihomoHotReloaded = false;
+            state.ClearPendingReload();
         }
     }
 

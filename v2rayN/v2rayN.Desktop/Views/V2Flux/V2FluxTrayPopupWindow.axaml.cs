@@ -46,20 +46,20 @@ public partial class V2FluxTrayPopupWindow : Window
 
         btnTrayClose.Click += (_, _) => Hide();
         togTrayTun.IsCheckedChanged += TogTrayTun_IsCheckedChanged;
-        btnTrayRules.Click += async (_, _) =>
+        btnTrayRules.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             await StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("rule");
             RefreshState();
-        };
-        btnTrayGlobal.Click += async (_, _) =>
+        });
+        btnTrayGlobal.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             await StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("global");
             RefreshState();
-        };
+        });
         cmbTraySub.SelectionChanged += CmbTraySub_SelectionChanged;
         cmbTrayServer.SelectionChanged += CmbTrayServer_SelectionChanged;
 
-        btnTrayDisarmKs.Click += async (_, _) =>
+        btnTrayDisarmKs.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             btnTrayDisarmKs.IsEnabled = false;
             try
@@ -80,7 +80,7 @@ public partial class V2FluxTrayPopupWindow : Window
                 StatusBarViewModel.Instance.RefreshHealth();
                 RefreshState();
             }
-        };
+        });
 
         btnTrayKs.Click += (_, _) =>
         {
@@ -97,13 +97,13 @@ public partial class V2FluxTrayPopupWindow : Window
         btnTrayUpdate.Click += (_, _) =>
         {
             Hide();
-            _ = StatusBarViewModel.Instance.SubUpdateCmd.Execute().Subscribe(_ => { });
+            StatusBarViewModel.Instance.SubUpdateCmd.ExecuteSafe("Tray.SubUpdate");
         };
 
         btnTrayDiag.Click += (_, _) =>
         {
             Hide();
-            _ = StatusBarViewModel.Instance.ExportDiagnosticLogCmd.Execute().Subscribe(_ => { });
+            StatusBarViewModel.Instance.ExportDiagnosticLogCmd.ExecuteSafe("Tray.ExportDiag");
         };
 
         btnTrayOpen.Click += (_, _) =>
@@ -149,6 +149,14 @@ public partial class V2FluxTrayPopupWindow : Window
             }
         };
 
+        SizeChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                PositionNearTray();
+            }
+        };
+
         Loc.Watch(this, RefreshState);
     }
 
@@ -168,6 +176,7 @@ public partial class V2FluxTrayPopupWindow : Window
     {
         _lastDeactivatedHideUtc = DateTimeOffset.MinValue;
         RefreshState();
+        PositionNearTray();
         Show();
         Dispatcher.UIThread.Post(() =>
         {
@@ -276,7 +285,36 @@ public partial class V2FluxTrayPopupWindow : Window
         }
     }
 
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out NativePoint lpPoint);
+
+    private static PixelPoint? TryGetCursorPosition()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+        try
+        {
+            return GetCursorPos(out var pt) ? new PixelPoint(pt.X, pt.Y) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public static PixelPoint ComputePopupPosition(PixelRect bounds, PixelRect workingArea, int popupWidth, int popupHeight, int margin)
+        => ComputePopupPosition(bounds, workingArea, popupWidth, popupHeight, margin, anchorPos: null);
+
+    public static PixelPoint ComputePopupPosition(PixelRect bounds, PixelRect workingArea, int popupWidth, int popupHeight, int margin, PixelPoint? anchorPos)
     {
         var bottomInset = Math.Max(0, bounds.Bottom - workingArea.Bottom);
         var topInset = Math.Max(0, workingArea.Y - bounds.Y);
@@ -289,18 +327,23 @@ public partial class V2FluxTrayPopupWindow : Window
         int rawY;
         if (maxInset > 0 && topInset == maxInset)
         {
-            rawX = workingArea.Right - popupWidth - margin;
+            rawX = anchorPos is { } a ? a.X - (popupWidth / 2) : workingArea.Right - popupWidth - margin;
             rawY = workingArea.Y + margin;
         }
         else if (maxInset > 0 && leftInset == maxInset)
         {
             rawX = workingArea.X + margin;
-            rawY = workingArea.Bottom - popupHeight - margin;
+            rawY = anchorPos is { } a ? a.Y - popupHeight + 18 : workingArea.Bottom - popupHeight - margin;
+        }
+        else if (maxInset > 0 && rightInset == maxInset)
+        {
+            rawX = workingArea.Right - popupWidth - margin;
+            rawY = anchorPos is { } a ? a.Y - popupHeight + 18 : workingArea.Bottom - popupHeight - margin;
         }
         else
         {
-            // Bottom or right (or auto-hidden) taskbar anchors bottom-right.
-            rawX = workingArea.Right - popupWidth - margin;
+            // Bottom or auto-hidden taskbar: hug right against the taskbar edge near the clicked icon.
+            rawX = anchorPos is { } a ? a.X - (popupWidth / 2) : workingArea.Right - popupWidth - margin;
             rawY = workingArea.Bottom - popupHeight - margin;
         }
 
@@ -314,8 +357,10 @@ public partial class V2FluxTrayPopupWindow : Window
 
     private void PositionNearTray()
     {
+        var anchor = TryGetCursorPosition();
         var mainWindow = (_app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        var screen = (mainWindow is not null ? Screens.ScreenFromWindow(mainWindow) : null)
+        var screen = (anchor is { } pt ? Screens.ScreenFromPoint(pt) : null)
+            ?? (mainWindow is not null ? Screens.ScreenFromWindow(mainWindow) : null)
             ?? Screens.Primary
             ?? Screens.All.FirstOrDefault();
         if (screen is null)
@@ -325,10 +370,10 @@ public partial class V2FluxTrayPopupWindow : Window
 
         var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
         var w = (int)Math.Ceiling((Bounds.Width > 0 ? Bounds.Width : Width) * scaling);
-        var h = (int)Math.Ceiling((Bounds.Height > 0 ? Bounds.Height : 460) * scaling);
-        var margin = (int)Math.Ceiling(10 * scaling);
+        var h = (int)Math.Ceiling((Bounds.Height > 0 ? Bounds.Height : 420) * scaling);
+        var margin = (int)Math.Ceiling(2 * scaling);
 
-        Position = ComputePopupPosition(screen.Bounds, screen.WorkingArea, w, h, margin);
+        Position = ComputePopupPosition(screen.Bounds, screen.WorkingArea, w, h, margin, anchor);
     }
 
     private void TogTrayTun_IsCheckedChanged(object? sender, RoutedEventArgs e)
@@ -355,14 +400,31 @@ public partial class V2FluxTrayPopupWindow : Window
         var mainVm = (_app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is MainWindow mw
             ? mw.ViewModel
             : null;
-        if (mainVm?.ProfilesViewModel is not null)
+        if (mainVm?.ProfilesViewModel is { } profilesVm)
         {
-            mainVm.ProfilesViewModel.SelectedSub = choice.Model;
-            DispatcherTimer.RunOnce(RefreshState, TimeSpan.FromMilliseconds(200));
+            var items = profilesVm.ProfileItems;
+            System.Collections.Specialized.NotifyCollectionChangedEventHandler? handler = null;
+            var completed = 0;
+            void Complete()
+            {
+                if (Interlocked.Exchange(ref completed, 1) != 0)
+                {
+                    return;
+                }
+                if (handler is not null)
+                {
+                    items.CollectionChanged -= handler;
+                }
+                Dispatcher.UIThread.Post(RefreshState);
+            }
+            handler = (_, _) => Complete();
+            items.CollectionChanged += handler;
+            profilesVm.SelectedSub = choice.Model;
+            DispatcherTimer.RunOnce(Complete, TimeSpan.FromMilliseconds(500));
         }
     }
 
-    private async void CmbTrayServer_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void CmbTrayServer_SelectionChanged(object? sender, SelectionChangedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         if (_updatingUi || _switchingServer || cmbTrayServer.SelectedItem is not ServerChoice choice)
         {
@@ -389,5 +451,5 @@ public partial class V2FluxTrayPopupWindow : Window
         {
             _switchingServer = false;
         }
-    }
+    });
 }

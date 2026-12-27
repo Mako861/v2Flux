@@ -12,6 +12,7 @@ namespace V2Flux.Tests;
 public class RuntimeNoSecretFilesTests
 {
     [Test]
+    [NotInParallel("RuntimeConfigFiles")]
     public async Task CandidateForXrayUsesInMemoryConfigAndDeletesStaleConfigJson()
     {
         var mainFile = Utils.GetBinConfigPath(Global.CoreConfigFileName);

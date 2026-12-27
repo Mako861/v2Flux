@@ -56,27 +56,22 @@ public static class XrayConfigAdapter
             }
         }
 
-        var stream = main["streamSettings"] as JsonObject ?? new JsonObject();
-        main["streamSettings"] = stream;
-        RequireCanonicalKeys(stream, "sockopt");
-        var sockopt = stream["sockopt"] as JsonObject ?? new JsonObject();
-        stream["sockopt"] = sockopt;
-        RequireCanonicalKeys(sockopt, "dialerProxy", "domainStrategy", "interface");
-        if (sockopt["dialerProxy"] is not null)
-        {
-            report.Skipped.Add("Main outbound already has streamSettings.sockopt.dialerProxy; adaptation refused.");
-            throw new InvalidOperationException(report.Skipped[0]);
-        }
         var directInterface = string.IsNullOrWhiteSpace(options.DirectInterface) ? null : options.DirectInterface.Trim();
-        if (directInterface is not null)
+        ApplyEgressProtection(main, directInterface, report, isMain: true);
+
+        // Protect secondary outbounds as well so observatory/balancing probes
+        // never loop back into TUN or bypass the bound physical interface.
+        foreach (var outbound in outbounds.Cast<JsonObject>().Skip(1))
         {
-            sockopt["interface"] = directInterface;
-            sockopt["domainStrategy"] = "AsIs";
-        }
-        else
-        {
-            sockopt["dialerProxy"] = "v2fl-protect";
-            sockopt["domainStrategy"] = "AsIs";
+            var tag = JsonSupport.StrictString(outbound["tag"]);
+            var protocol = JsonSupport.StrictString(outbound["protocol"]);
+            if (string.Equals(tag, "v2fl-protect", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(protocol, "blackhole", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(protocol, "dns", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            ApplyEgressProtection(outbound, directInterface, report, isMain: false);
         }
 
         foreach (var keyName in new[] { "env", "api", "metrics", "stats", "reverse" })
@@ -180,6 +175,35 @@ public static class XrayConfigAdapter
         return keys.Count > 0;
     }
 
+    private static void ApplyEgressProtection(JsonObject outbound, string? directInterface, ConversionReport report, bool isMain)
+    {
+        var stream = outbound["streamSettings"] as JsonObject ?? new JsonObject();
+        outbound["streamSettings"] = stream;
+        RequireCanonicalKeys(stream, "sockopt");
+        var sockopt = stream["sockopt"] as JsonObject ?? new JsonObject();
+        stream["sockopt"] = sockopt;
+        RequireCanonicalKeys(sockopt, "dialerProxy", "domainStrategy", "interface");
+        if (sockopt["dialerProxy"] is not null)
+        {
+            if (isMain)
+            {
+                report.Skipped.Add("Main outbound already has streamSettings.sockopt.dialerProxy; adaptation refused.");
+                throw new InvalidOperationException(report.Skipped[0]);
+            }
+            return;
+        }
+        if (directInterface is not null)
+        {
+            sockopt["interface"] = directInterface;
+            sockopt["domainStrategy"] = "AsIs";
+        }
+        else
+        {
+            sockopt["dialerProxy"] = "v2fl-protect";
+            sockopt["domainStrategy"] = "AsIs";
+        }
+    }
+
     private static bool HasTransportDownlink(JsonNode? settings, bool inXhttp = false) => settings switch
     {
         JsonObject obj => obj.Any(pair =>
@@ -225,7 +249,7 @@ public static class XrayConfigAdapter
                 && vnext.Count > 0
                 && vnext[0] is JsonObject v0)
             {
-                outbound["settings"] = FlattenLegacyEntry(settings, "vnext", v0);
+                outbound["settings"] = FlattenLegacyEntry(settings, "vnext", v0, report);
                 report.Converted.Add($"Migrated legacy '{protocol}' settings.vnext to flat settings for Xray 26.12+ compatibility.");
             }
             else if (protocol is "trojan" or "shadowsocks" or "socks" or "http"
@@ -233,14 +257,18 @@ public static class XrayConfigAdapter
                 && servers.Count > 0
                 && servers[0] is JsonObject s0)
             {
-                outbound["settings"] = FlattenLegacyEntry(settings, "servers", s0);
+                outbound["settings"] = FlattenLegacyEntry(settings, "servers", s0, report);
                 report.Converted.Add($"Migrated legacy '{protocol}' settings.servers to flat settings for Xray 26.12+ compatibility.");
             }
         }
     }
 
-    private static JsonObject FlattenLegacyEntry(JsonObject settings, string arrayKey, JsonObject entry)
+    private static JsonObject FlattenLegacyEntry(JsonObject settings, string arrayKey, JsonObject entry, ConversionReport report)
     {
+        if (settings[arrayKey] is JsonArray { Count: > 1 } alternatives)
+            report.Warnings.Add($"Legacy settings.{arrayKey}: kept first entry, omitted {alternatives.Count - 1} additional entries.");
+        if (entry["users"] is JsonArray { Count: > 1 } accounts)
+            report.Warnings.Add($"Legacy settings.{arrayKey}[0].users: kept first user, omitted {accounts.Count - 1} additional users.");
         var flat = new JsonObject();
         foreach (var (k, v) in settings)
         {

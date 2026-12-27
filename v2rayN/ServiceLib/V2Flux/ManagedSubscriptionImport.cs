@@ -1,3 +1,5 @@
+using ServiceLib.V2Flux.Security;
+
 namespace ServiceLib.V2Flux;
 
 internal static class ManagedSubscriptionImport
@@ -40,12 +42,8 @@ internal static class ManagedSubscriptionImport
                 profile.IsSub = true;
                 profile.IsV2FluxManaged = true;
                 var path = Path.GetFullPath(Utils.GetConfigPath(fileName));
-                await using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                {
-                    stagedPaths.Add(path);
-                    await using var writer = new StreamWriter(stream);
-                    await writer.WriteAsync(json.ToJsonString());
-                }
+                stagedPaths.Add(path);
+                V2FluxSecretFiles.WriteEncryptedText(path, json.ToJsonString());
                 replacement.Add(profile);
                 newContents.Add(profile, json);
             }

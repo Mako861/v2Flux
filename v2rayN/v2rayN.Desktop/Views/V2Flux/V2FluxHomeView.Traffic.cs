@@ -10,9 +10,6 @@ public partial class V2FluxHomeView
     private V2FluxTrafficSampler? _trafficSampler;
     private ViewUpdateScope? _trafficSamplerScope;
 
-    private bool IsTrafficMonitoringEnabled =>
-        _config.GuiItem.DisplayRealTimeSpeed;
-
     private bool IsRealTimeSpeedEnabled =>
         _config.GuiItem.DisplayRealTimeSpeed;
 
@@ -46,6 +43,7 @@ public partial class V2FluxHomeView
         finally
         {
             ReloadTrafficVisibility();
+            _ = StatisticsManager.Instance.Reconfigure(_config);
             btnHideTraffic.IsEnabled = btnShowTraffic.IsEnabled = true;
             _savingTraffic = false;
         }
@@ -58,7 +56,7 @@ public partial class V2FluxHomeView
 
     private void ApplyTrafficVisibility(bool hidden)
     {
-        if (!IsTrafficMonitoringEnabled)
+        if (!IsRealTimeSpeedEnabled)
         {
             panelTrafficHost.IsVisible = false;
             StopTrafficSampler();

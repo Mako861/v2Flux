@@ -12,7 +12,9 @@ public sealed class V2FluxTrafficSampler : IDisposable
 {
     private readonly Action<long, long, bool> _onSample;
     private readonly CancellationTokenSource _cts = new();
+    private readonly object _gate = new();
     private Task? _loopTask;
+    private bool _disposed;
 
     /// <param name="onSample">Callback invoked with (downBytesPerSec, upBytesPerSec, isMihomoActive).</param>
     public V2FluxTrafficSampler(Action<long, long, bool> onSample)
@@ -22,16 +24,20 @@ public sealed class V2FluxTrafficSampler : IDisposable
 
     public void Start()
     {
-        if (_loopTask is not null)
+        lock (_gate)
         {
-            return;
+            if (_disposed || _loopTask is not null)
+            {
+                return;
+            }
+            _loopTask = Task.Run(() => RunLoopAsync(_cts.Token));
         }
-        _loopTask = Task.Run(() => RunLoopAsync(_cts.Token));
     }
 
     private async Task RunLoopAsync(CancellationToken token)
     {
-        using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        using var handler = new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false };
+        using var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
         var wasActive = false;
 
         while (!token.IsCancellationRequested)
@@ -60,6 +66,11 @@ public sealed class V2FluxTrafficSampler : IDisposable
                 using var resp = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode)
                 {
+                    if (wasActive)
+                    {
+                        wasActive = false;
+                        _onSample(0, 0, false);
+                    }
                     await DelayQuietly(1500, token).ConfigureAwait(false);
                     continue;
                 }
@@ -174,14 +185,22 @@ public sealed class V2FluxTrafficSampler : IDisposable
 
     public void Dispose()
     {
-        try
+        lock (_gate)
         {
-            _cts.Cancel();
-            _cts.Dispose();
-        }
-        catch
-        {
-            // Best-effort cleanup.
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            try
+            {
+                _cts.Cancel();
+                _cts.Dispose();
+            }
+            catch
+            {
+                // Best-effort cleanup.
+            }
         }
     }
 }

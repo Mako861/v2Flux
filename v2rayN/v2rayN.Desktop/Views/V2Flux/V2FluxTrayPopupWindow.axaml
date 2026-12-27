@@ -15,7 +15,7 @@
     WindowDecorations="None"
     mc:Ignorable="d">
     <Border
-        Margin="6"
+        Margin="3"
         Padding="14"
         Background="{DynamicResource V2FluxPanelBrush}"
         BorderBrush="{DynamicResource V2FluxBorderStrongBrush}"
@@ -88,13 +88,13 @@
                             Classes="v2f-nav-tab active"
                             Padding="10,4"
                             FontSize="12"
-                            Content="Rules" />
+                            Content="{DynamicResource V2F_ModeRules}" />
                         <Button
                             x:Name="btnTrayGlobal"
                             Classes="v2f-nav-tab"
                             Padding="10,4"
                             FontSize="12"
-                            Content="Global" />
+                            Content="{DynamicResource V2F_ModeGlobal}" />
                     </StackPanel>
                 </Border>
             </Grid>

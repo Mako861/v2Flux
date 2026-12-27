@@ -32,14 +32,14 @@ public partial class V2FluxQrcodeView : UserControl
 
     private void WireButtons()
     {
-        btnCopy.Click += async (_, _) =>
+        btnCopy.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (!string.IsNullOrEmpty(txtContent.Text))
             {
                 await AvaUtils.SetClipboardData(this, txtContent.Text);
                 NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_LinkCopied"));
             }
-        };
+        });
         btnClose.Click += (_, _) => DialogHost.Close(null);
     }
 

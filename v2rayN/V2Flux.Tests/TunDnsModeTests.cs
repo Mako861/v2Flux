@@ -117,17 +117,48 @@ public class TunDnsModeTests
     {
         var settings = new TunSettings();
         await Assert.That(settings.Stack).IsEqualTo("system");
+        await Assert.That(settings.Mtu).IsEqualTo(1500);
+        await Assert.That(settings.UdpTimeoutSeconds).IsEqualTo(60);
         await Assert.That(settings.DirectDnsForDirectRules).IsTrue();
 
         var built = ManagedConfigInputs.BuildTunSettings(new TunModeItem());
         await Assert.That(built.Stack).IsEqualTo("system");
+        await Assert.That(built.Mtu).IsEqualTo(1500);
+        await Assert.That(built.UdpTimeoutSeconds).IsEqualTo(60);
         await Assert.That(built.DirectDnsForDirectRules).IsTrue();
 
         var directYaml = Generate(built);
         await Assert.That(directYaml).Contains("stack: 'system'");
+        await Assert.That(directYaml).Contains("mtu: 1500");
+        await Assert.That(directYaml).Contains("udp-timeout: 60");
         await Assert.That(directYaml).Contains("find-process-mode: strict");
         await Assert.That(directYaml).Contains("direct-nameserver-follow-policy: false");
         await Assert.That(directYaml).Contains("    - 'system'");
+        await Assert.That(directYaml).Contains("    - 'https://1.1.1.1/dns-query'");
+        await Assert.That(directYaml).Contains("    - 'https://8.8.8.8/dns-query'");
+        foreach (var filter in new[]
+        {
+            "'+.discord.media'",
+            "'+.stun.*.*'",
+            "'+.stun.*.*.*'",
+            "'+.stun.*.*.*.*'",
+            "'stun.*.*'",
+            "'stun.*.*.*'",
+            "'+.pool.ntp.org'",
+            "'time.windows.com'",
+            "'time.cloudflare.com'",
+            "'engage.cloudflareclient.com'",
+            "'+.argotunnel.com'",
+            "'+.tailscale.com'",
+            "'+.ts.net'",
+            "'+.msftconnecttest.com'",
+            "'+.msftncsi.com'",
+            "'connectivitycheck.gstatic.com'",
+            "'captive.apple.com'",
+        })
+        {
+            await Assert.That(directYaml).Contains($"    - {filter}");
+        }
 
         var proxied = ManagedConfigInputs.BuildTunSettings(new TunModeItem(), new V2FluxItem { DirectDnsForDirectRules = false });
         var proxiedYaml = Generate(proxied);
@@ -135,6 +166,8 @@ public class TunDnsModeTests
         await Assert.That(proxiedYaml).DoesNotContain("    - 'system'");
         await Assert.That(ManagedConfigInputs.TunFingerprint(built))
             .IsNotEqualTo(ManagedConfigInputs.TunFingerprint(proxied));
+        await Assert.That(ManagedConfigInputs.TunFingerprint(built))
+            .IsNotEqualTo(ManagedConfigInputs.TunFingerprint(built with { UdpTimeoutSeconds = 120 }));
     }
 
     private static string Generate(TunSettings tun)

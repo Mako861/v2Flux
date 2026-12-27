@@ -22,6 +22,7 @@ public partial class CoreManager
                 await ReportLaunchErrorAsync($"Не удалось взвести Kill Switch на время переключения TUN: {guard.Msg ?? "неизвестная ошибка"}. Прежний профиль оставлен работать, переключение отменено.");
                 return false;
             }
+            _transitionGuardPending = true;
         }
 
         launch.ReplacingPair = true;
@@ -45,7 +46,7 @@ public partial class CoreManager
         }
         if (Utils.IsWindows() && usesTun)
         {
-            var removedStale = await V2FluxTunCleanup.RemoveTunDevicesAsync();
+            var removedStale = await V2FluxTunCleanup.RemoveTunDevicesAsync(token);
             if (removedStale)
             {
                 await Task.Delay(50, token);

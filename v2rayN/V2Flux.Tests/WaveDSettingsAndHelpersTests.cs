@@ -137,6 +137,47 @@ public class WaveDSettingsAndHelpersTests
     }
 
     [Test]
+    public async Task BatchedPingRunnerHonorsConcurrencyAboveDefaultWithoutSchedulingEveryItem()
+    {
+        var items = Enumerable.Range(0, 100).ToArray();
+        var active = 0;
+        var maxActive = 0;
+        var results = await BatchedPingRunner.RunAsync(
+            items,
+            async (item, ct) =>
+            {
+                var now = Interlocked.Increment(ref active);
+                int seen;
+                do
+                {
+                    seen = Volatile.Read(ref maxActive);
+                    if (now <= seen) break;
+                } while (Interlocked.CompareExchange(ref maxActive, now, seen) != seen);
+                try
+                {
+                    await Task.Delay(1, ct);
+                    return true;
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref active);
+                }
+            },
+            maxConcurrency: 16);
+
+        await Assert.That(results.Count).IsEqualTo(items.Length);
+        await Assert.That(maxActive).IsEqualTo(16);
+    }
+
+    [Test]
+    public async Task BatchedPingRunnerRejectsNonPositiveConcurrency()
+    {
+        await Assert.That(async () => await BatchedPingRunner.RunAsync(
+            new[] { 1 }, (_, _) => Task.FromResult(true), maxConcurrency: 0))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
     public async Task BatchedPingRunnerSupportsCancellation()
     {
         var items = Enumerable.Range(0, 20).ToList();

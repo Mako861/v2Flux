@@ -88,8 +88,9 @@ public class UserRulePlacementTests
             new UserRule("DOMAIN", "down.test", "REJECT", Placement: UserRulePlacement.Bottom)
         };
 
-        var yaml = MihomoConfigGenerator.Generate(new MihomoGenerationInput(
-            DummyPlan(), converted, userRules, MihomoMode.Rule), out var count);
+        var input = new MihomoGenerationInput(
+            DummyPlan(), converted, userRules, MihomoMode.Rule);
+        var yaml = MihomoConfigGenerator.Generate(input, out _, out var expected);
         var rules = ExtractRules(yaml);
 
         var sysIdx = rules.FindIndex(r => r == "GEOIP,private,DIRECT,no-resolve");
@@ -104,8 +105,7 @@ public class UserRulePlacementTests
         await Assert.That(subTwoIdx).IsLessThan(downIdx);
         await Assert.That(downIdx).IsEqualTo(matchIdx - 1);
 
-        var check = MihomoRuleCheck.Create(new MihomoGenerationInput(
-            DummyPlan(), converted, userRules, MihomoMode.Rule), count);
+        var check = MihomoRuleCheck.Create(input, expected);
         var liveTable = JsonSerializer.SerializeToElement(rules.Select(line =>
         {
             var noResolve = line.EndsWith(",no-resolve", StringComparison.Ordinal);
@@ -209,8 +209,9 @@ public class UserRulePlacementTests
             new UserRule("DOMAIN", "down.test", "REJECT", Placement: UserRulePlacement.Bottom)
         };
 
-        var yaml = MihomoConfigGenerator.Generate(new MihomoGenerationInput(
-            DummyPlan(), converted, userRules, MihomoMode.Rule), out var count);
+        var input = new MihomoGenerationInput(
+            DummyPlan(), converted, userRules, MihomoMode.Rule);
+        var yaml = MihomoConfigGenerator.Generate(input, out _, out var expected);
         var rules = ExtractRules(yaml);
 
         var pass1Dns = rules.FindIndex(r => r == $"IP-CIDR,8.8.8.8/32,{MihomoConfigGenerator.ProxyName},no-resolve");
@@ -228,8 +229,7 @@ public class UserRulePlacementTests
         await Assert.That(pass2Ru).IsLessThan(downIdx);
         await Assert.That(downIdx).IsEqualTo(matchIdx - 1);
 
-        var check = MihomoRuleCheck.Create(new MihomoGenerationInput(
-            DummyPlan(), converted, userRules, MihomoMode.Rule), count);
+        var check = MihomoRuleCheck.Create(input, expected);
         var liveTable = JsonSerializer.SerializeToElement(rules.Select(line =>
         {
             var noResolve = line.EndsWith(",no-resolve", StringComparison.Ordinal);

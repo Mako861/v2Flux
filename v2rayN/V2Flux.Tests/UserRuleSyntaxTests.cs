@@ -198,6 +198,28 @@ public class UserRuleSyntaxTests
     }
 
     [Test]
+    public async Task RuntimeParserRejectsRulesThatEditorRejectsAndNormalizesPaths()
+    {
+        foreach (var invalid in new[]
+        {
+            "IP-CIDR,10.0.0.0/33,DIRECT",
+            "DST-PORT,70000,DIRECT",
+            "DOMAIN,example.com\u2028DIRECT",
+        })
+        {
+            await Assert.That(UserRuleTextParser.Parse(invalid, "→ Xray")).IsEmpty();
+        }
+
+        await Assert.That(UserRuleTextParser.Parse("SRC-IP-CIDR,2001:db8::/32,DIRECT", "→ Xray").Count).IsEqualTo(1);
+        await Assert.That(UserRuleTextParser.Parse("SRC-IP-CIDR,10.1/8,DIRECT", "→ Xray")).IsEmpty();
+        await Assert.That(UserRuleTextParser.Parse("DOMAIN,bad\u2028host,DIRECT", "→ Xray")).IsEmpty();
+        var windowsPath = UserRuleTextParser.Parse(
+            @"PROCESS-PATH-REGEX,C:\Games\App.exe,PROXY", "→ Xray").Single();
+        await Assert.That(windowsPath.Type).IsEqualTo("PROCESS-PATH-REGEX");
+        await Assert.That(windowsPath.Value).Contains(@"C:\\Games\\App\.exe");
+    }
+
+    [Test]
     [Arguments("ru", "пробелы")]
     [Arguments("en", "spaces")]
     public async Task RegexWithWhitespaceAroundCommaIsRejectedInsteadOfChanged(string language, string message)

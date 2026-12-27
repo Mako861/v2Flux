@@ -5,14 +5,20 @@ using YamlDotNet.RepresentationModel;
 
 namespace V2Flux.Core;
 
+internal sealed record MihomoExpectedRule(string Type, string Payload, string Policy, bool IsUserRule = false);
+
 public static class MihomoConfigGenerator
 {
     public const string ProxyName = "→ Xray";
 
 
-    public static string Generate(MihomoGenerationInput input) => Generate(input, out _);
+    public static string Generate(MihomoGenerationInput input) => Generate(input, out _, out _);
 
     internal static string Generate(MihomoGenerationInput input, out int ruleCount)
+        => Generate(input, out ruleCount, out _);
+
+    internal static string Generate(MihomoGenerationInput input, out int ruleCount,
+        out IReadOnlyList<MihomoExpectedRule> expectedRules)
     {
         var tun = input.Tun ?? new TunSettings();
         if (tun.DnsMode is not ("fake-ip" or "redir-host"))
@@ -32,14 +38,20 @@ public static class MihomoConfigGenerator
             throw new ArgumentException("Invalid or conflicting controller port.");
         }
         var builder = new StringBuilder();
+        var expected = new List<MihomoExpectedRule>();
         AppendGeneralSettings(builder, input, tun);
         AppendTun(builder, tun);
         AppendBridge(builder, input.Plan);
         AppendDns(builder, tun, input.ServerDomainsOrIps ?? []);
-        AppendRouting(builder, input);
+        AppendRouting(builder, input, expected);
 
         var yaml = builder.ToString();
         ruleCount = ValidateYaml(yaml);
+        if (expected.Count != ruleCount)
+        {
+            throw new InvalidOperationException($"Generated rule count mismatch: YAML has {ruleCount}, expected list has {expected.Count}.");
+        }
+        expectedRules = expected;
         return yaml;
     }
 
@@ -69,6 +81,10 @@ public static class MihomoConfigGenerator
         builder.AppendLine("  auto-detect-interface: true");
         if (!OperatingSystem.IsMacOS()) builder.AppendLine($"  device: {Quote(tun.Device)}");
         builder.AppendLine($"  mtu: {tun.Mtu}");
+        if (tun.UdpTimeoutSeconds > 0)
+        {
+            builder.AppendLine($"  udp-timeout: {tun.UdpTimeoutSeconds}");
+        }
         if (tun.TunDnsMode is { } tunDnsMode)
         {
             // System DNS handling of sing-tun: disabled / native / hijack.
@@ -133,14 +149,17 @@ public static class MihomoConfigGenerator
             builder.AppendLine("    - 'system'");
         }
         builder.AppendLine("    - 'https://1.1.1.1/dns-query'");
+        builder.AppendLine("    - 'https://8.8.8.8/dns-query'");
         builder.AppendLine("  nameserver:");
         builder.AppendLine("    - 'https://1.1.1.1/dns-query'");
+        builder.AppendLine("    - 'https://8.8.8.8/dns-query'");
         builder.AppendLine("  proxy-server-nameserver:");
         if (tun.DirectDnsForDirectRules)
         {
             builder.AppendLine("    - 'system'");
         }
         builder.AppendLine("    - 'https://1.1.1.1/dns-query'");
+        builder.AppendLine("    - 'https://8.8.8.8/dns-query'");
         builder.AppendLine("  fake-ip-filter:");
         builder.AppendLine("    - '+.lan'");
         builder.AppendLine("    - '+.local'");
@@ -151,26 +170,62 @@ public static class MihomoConfigGenerator
         builder.AppendLine("    - '+.localhost'");
         builder.AppendLine("    - '+.in-addr.arpa'");
         builder.AppendLine("    - '+.ip6.arpa'");
+        // VoIP / WebRTC / STUN
+        builder.AppendLine("    - '+.discord.media'");
+        builder.AppendLine("    - '+.stun.*.*'");
+        builder.AppendLine("    - '+.stun.*.*.*'");
+        builder.AppendLine("    - '+.stun.*.*.*.*'");
+        builder.AppendLine("    - 'stun.*.*'");
+        builder.AppendLine("    - 'stun.*.*.*'");
+        // NTP
+        builder.AppendLine("    - '+.pool.ntp.org'");
+        builder.AppendLine("    - 'time.windows.com'");
+        builder.AppendLine("    - 'time.cloudflare.com'");
+        builder.AppendLine("    - 'time.google.com'");
+        builder.AppendLine("    - 'time.apple.com'");
+        builder.AppendLine("    - 'time.nist.gov'");
+        // Tunnels / Mesh VPNs
+        builder.AppendLine("    - 'engage.cloudflareclient.com'");
+        builder.AppendLine("    - '+.argotunnel.com'");
+        builder.AppendLine("    - '+.tailscale.com'");
+        builder.AppendLine("    - '+.ts.net'");
+        // OS connectivity checks
+        builder.AppendLine("    - '+.msftconnecttest.com'");
+        builder.AppendLine("    - '+.msftncsi.com'");
+        builder.AppendLine("    - 'connectivitycheck.gstatic.com'");
+        builder.AppendLine("    - 'captive.apple.com'");
         foreach (var value in serverValues.Where(x => !IsIp(x))) builder.AppendLine($"    - {Quote(value)}");
     }
 
-    private static void AppendRouting(StringBuilder builder, MihomoGenerationInput input)
+    private static void AppendRouting(StringBuilder builder, MihomoGenerationInput input, List<MihomoExpectedRule> expected)
     {
         var report = input.ConvertedRules.Report;
         builder.AppendLine("rules:");
         builder.AppendLine("  #region v2Flux system rules");
-        var processRule = input.XrayProcessPath.Contains('/') || input.XrayProcessPath.Contains('\\')
-            ? $"PROCESS-PATH,{input.XrayProcessPath}"
-            : $"PROCESS-NAME,{input.XrayProcessPath}";
-        builder.AppendLine($"  - {Quote($"{processRule},DIRECT")}");
-        var processName = System.IO.Path.GetFileName(input.XrayProcessPath);
-        if (processRule.StartsWith("PROCESS-PATH", StringComparison.Ordinal)
-            && !string.IsNullOrWhiteSpace(processName))
+        // In direct Xray egress mode, Xray binds to the physical interface via
+        // sockopt.interface and bypasses TUN. Omitting top PROCESS-* rules lets
+        // find-process-mode: strict skip OS process-table scans on every new
+        // connection when no user/subscription rule needs process matching.
+        if (string.IsNullOrWhiteSpace(input.Plan.DirectInterface))
         {
-            builder.AppendLine($"  - {Quote($"PROCESS-NAME,{processName},DIRECT")}");
+            if (input.XrayProcessPath.Contains(','))
+                throw new ArgumentException("Xray process path cannot contain a comma.");
+            var isPath = input.XrayProcessPath.Contains('/') || input.XrayProcessPath.Contains('\\');
+            var processType = isPath ? "PROCESS-PATH" : "PROCESS-NAME";
+            var processRule = $"{processType},{input.XrayProcessPath}";
+            builder.AppendLine($"  - {Quote($"{processRule},DIRECT")}");
+            expected.Add(new(processType, input.XrayProcessPath, "DIRECT"));
+            var processName = System.IO.Path.GetFileName(input.XrayProcessPath);
+            if (isPath && !string.IsNullOrWhiteSpace(processName))
+            {
+                builder.AppendLine($"  - {Quote($"PROCESS-NAME,{processName},DIRECT")}");
+                expected.Add(new("PROCESS-NAME", processName, "DIRECT"));
+            }
         }
         builder.AppendLine("  - 'GEOSITE,private,DIRECT'");
+        expected.Add(new("GEOSITE", "private", "DIRECT"));
         builder.AppendLine("  - 'GEOIP,private,DIRECT,no-resolve'");
+        expected.Add(new("GEOIP", "private", "DIRECT"));
         builder.AppendLine("  #endregion v2Flux system rules");
         if (input.Mode == MihomoMode.Global)
         {
@@ -180,7 +235,7 @@ public static class MihomoConfigGenerator
             if (directLines.Count > 0)
             {
                 builder.AppendLine("  #region subscription direct rules");
-                foreach (var line in directLines) AppendRuleLine(builder, line);
+                foreach (var line in directLines) AppendRuleLine(builder, line, expected);
                 builder.AppendLine("  #endregion subscription direct rules");
             }
         }
@@ -196,7 +251,7 @@ public static class MihomoConfigGenerator
             // Fallback for USER_UP_RULES when absent: below system rules, before subscription rules.
             if (!hasUpMarker && !hasLegacyMarker)
             {
-                AppendUserRules(builder, upRules, downRules.Count > 0 ? "v2Flux user up rules" : "v2Flux user rules", skipEmpty: true);
+                AppendUserRules(builder, upRules, expected, downRules.Count > 0 ? "v2Flux user up rules" : "v2Flux user rules", skipEmpty: true);
             }
 
             builder.AppendLine("  #region subscription rules");
@@ -204,22 +259,22 @@ public static class MihomoConfigGenerator
             {
                 if (line == XrayRuleConverter.UserUpRulesInsertion)
                 {
-                    AppendUserRules(builder, upRules, "v2Flux user up rules");
+                    AppendUserRules(builder, upRules, expected, "v2Flux user up rules");
                 }
                 else if (line == XrayRuleConverter.UserDownRulesInsertion)
                 {
-                    AppendUserRules(builder, downRules, "v2Flux user down rules");
+                    AppendUserRules(builder, downRules, expected, "v2Flux user down rules");
                 }
                 else if (line == XrayRuleConverter.UserRulesInsertion)
                 {
                     if (!hasUpMarker)
                     {
-                        AppendUserRules(builder, upRules);
+                        AppendUserRules(builder, upRules, expected);
                     }
                 }
                 else
                 {
-                    AppendRuleLine(builder, line);
+                    AppendRuleLine(builder, line, expected);
                 }
             }
             builder.AppendLine("  #endregion subscription rules");
@@ -227,13 +282,13 @@ public static class MihomoConfigGenerator
             // Fallback for USER_DOWN_RULES when absent: right before final MATCH.
             if (!hasDownMarker)
             {
-                AppendUserRules(builder, downRules, "v2Flux user down rules", skipEmpty: true);
+                AppendUserRules(builder, downRules, expected, "v2Flux user down rules", skipEmpty: true);
             }
         }
         var fallback = ProxyName;
         if (input.Mode == MihomoMode.Global)
         {
-            AppendUserRules(builder, input.GlobalUserRules, "v2Flux global rules", skipEmpty: true);
+            AppendUserRules(builder, input.GlobalUserRules, expected, "v2Flux global rules", skipEmpty: true);
         }
         else
         {
@@ -241,7 +296,13 @@ public static class MihomoConfigGenerator
             else fallback = input.ConvertedRules.CatchAllPolicy ?? ProxyName;
         }
         builder.AppendLine($"  - {Quote($"MATCH,{fallback}")}");
+        expected.Add(new("MATCH", string.Empty, fallback));
     }
+
+    internal static int CountSubscriptionRules(ConvertedRules rules, MihomoMode mode, bool includeReject)
+        => rules.Lines.Count(line => mode == MihomoMode.Global
+            ? IsSubscriptionGlobalAllowedRule(line, includeReject)
+            : !string.IsNullOrWhiteSpace(line) && !line.StartsWith('#'));
 
     private static bool IsSubscriptionGlobalAllowedRule(string line, bool includeReject)
     {
@@ -272,7 +333,7 @@ public static class MihomoConfigGenerator
     }
 
     private static void AppendUserRules(StringBuilder builder, IReadOnlyList<UserRule>? rules,
-        string regionName = "v2Flux user rules", bool skipEmpty = false)
+        List<MihomoExpectedRule> expected, string regionName = "v2Flux user rules", bool skipEmpty = false)
     {
         var active = rules?.Where(x => x.Enabled).ToList() ?? [];
         if (skipEmpty && active.Count == 0)
@@ -297,21 +358,44 @@ public static class MihomoConfigGenerator
                 }
             }
             var flags = rule.Flags is { Count: > 0 } ? "," + string.Join(',', rule.Flags) : string.Empty;
-            var policy = UserRulesDocument.TryNormalizePolicy(rule.Policy, out var normalized) && normalized == "PROXY"
-                ? ProxyName : rule.Policy;
+            var policy = UserRulesDocument.TryNormalizePolicy(rule.Policy, out var normalized)
+                ? normalized == "PROXY" ? ProxyName : normalized
+                : rule.Policy;
             var line = $"{rule.Type},{rule.Value},{policy}{flags}";
             ValidateRuleLine(line);
             builder.AppendLine($"  # user-rule-{i + 1}: {rule.Type} -> {policy}");
             builder.AppendLine($"  - {Quote(line)}");
+            expected.Add(new(rule.Type, rule.Value, policy, IsUserRule: true));
         }
         builder.AppendLine($"  #endregion {regionName}");
     }
 
-    private static void AppendRuleLine(StringBuilder builder, string line)
+    private static void AppendRuleLine(StringBuilder builder, string line, List<MihomoExpectedRule> expected)
     {
         ValidateRuleLine(line);
-        if (line.StartsWith('#')) builder.AppendLine($"  {line}");
-        else builder.AppendLine($"  - {Quote(line)}");
+        if (line.StartsWith('#'))
+        {
+            builder.AppendLine($"  {line}");
+            return;
+        }
+        builder.AppendLine($"  - {Quote(line)}");
+        expected.Add(ParseExpectedRule(line));
+    }
+
+    internal static MihomoExpectedRule ParseExpectedRule(string line)
+    {
+        var clean = line.EndsWith(",no-resolve", StringComparison.OrdinalIgnoreCase) ? line[..^11] : line;
+        var first = clean.IndexOf(',');
+        var last = clean.LastIndexOf(',');
+        if (first < 0 || last < 0)
+        {
+            return new(clean.Trim(), string.Empty, string.Empty);
+        }
+        if (first == last)
+        {
+            return new(clean[..first].Trim(), string.Empty, clean[(first + 1)..].Trim());
+        }
+        return new(clean[..first].Trim(), clean[(first + 1)..last], clean[(last + 1)..].Trim());
     }
 
     private static void ValidateRuleLine(string line)
@@ -342,7 +426,7 @@ public static class MihomoConfigGenerator
     }
     private static string Bool(bool value) => value ? "true" : "false";
 
-    private static int ValidateYaml(string yaml)
+    internal static int ValidateYaml(string yaml)
     {
         using var reader = new StringReader(yaml);
         var stream = new YamlStream();

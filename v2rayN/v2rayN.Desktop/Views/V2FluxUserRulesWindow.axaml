@@ -4,6 +4,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+    xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
     Title="{DynamicResource V2F_UserRulesTitle}"
     Width="1180"
     Height="780"
@@ -52,6 +53,14 @@
                         <Button x:Name="btnRaw" Content="{DynamicResource V2F_S128}" />
                         <Button x:Name="btnExportRules" Content="{DynamicResource V2F_S130}" />
                         <Button x:Name="btnImportRules" Content="{DynamicResource V2F_S129}" />
+                        <Button
+                            x:Name="btnAutofitColumnWidth"
+                            Classes="v2f-icon-sq"
+                            ToolTip.Tip="{x:Static resx:ResUI.menuProfileAutofitColumnWidth}">
+                            <Button.Content>
+                                <PathIcon Width="16" Height="16" Data="{StaticResource SemiIconExpand}" />
+                            </Button.Content>
+                        </Button>
                     </StackPanel>
                     <Grid
                         Grid.Row="1"

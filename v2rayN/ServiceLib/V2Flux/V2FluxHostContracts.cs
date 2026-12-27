@@ -144,7 +144,31 @@ public interface IV2FluxPlanHost
     /// updates the "loaded at" metadata so the UI does not show stale load times.
     /// </summary>
     void OnHotSwitchRolledBack();
+
+    /// <summary>
+    /// Dynamically updates Mihomo's runtime find-process-mode via PATCH /configs
+    /// (allowed values: "strict", "always", "off"). Returns false when no managed
+    /// pair is running or the controller call fails.
+    /// </summary>
+    Task<bool> SetFindProcessModeAsync(string mode);
 }
+
+public sealed record SubscriptionRuleEntry(
+    int Order,
+    string Section,
+    string Type,
+    string Value,
+    string Policy,
+    string Flags,
+    bool IsMarker);
+
+public sealed record ActiveProfileRulesSnapshot(
+    string ProfileName,
+    bool FromRunningPlan,
+    bool Incomplete,
+    IReadOnlyList<SubscriptionRuleEntry> Rules,
+    IReadOnlyList<string> Skipped,
+    IReadOnlyList<string> Warnings);
 
 /// <summary>
 /// Read-only configuration preview, loaded config snapshots, and diagnostic export contract.
@@ -156,6 +180,9 @@ public interface IV2FluxConfigViewHost
     /// plan, using the supplied user rules text. Null when no plan is active.
     /// </summary>
     string? BuildPreviewMihomoConfig(string? userRulesText);
+
+    string? BuildPreviewMihomoConfig(string? userRulesText, string? globalRulesText)
+        => globalRulesText is null ? BuildPreviewMihomoConfig(userRulesText) : null;
 
     /// <summary>
     /// Returns a pre-start preview of the Mihomo configuration for the supplied
@@ -179,6 +206,13 @@ public interface IV2FluxConfigViewHost
     /// running managed pair. Null when no managed pair is running. Secrets are masked.
     /// </summary>
     LoadedCoreConfig? GetLoadedXrayConfig();
+
+    /// <summary>
+    /// Returns the parsed routing rules coming from the active managed profile
+    /// (from the running plan when active, or converted read-only from the
+    /// profile source file before start). Null when unavailable.
+    /// </summary>
+    ActiveProfileRulesSnapshot? GetActiveProfileRules(ProfileItem? fallbackProfile = null) => null;
 
     Task<RetResult> ExportDiagnosticLogAsync();
 }

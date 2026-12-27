@@ -441,6 +441,7 @@
     <sys:String x:Key="V2F_RuleApplyFailed">Saved {0} rules, but could not apply them ({1}).</sys:String>
     <sys:String x:Key="V2F_RuleInactive">Saved {0} rules. They apply only in {1} mode.</sys:String>
     <sys:String x:Key="V2F_RuleApplied">Mihomo loaded {0} rules. They apply to new connections.</sys:String>
+    <sys:String x:Key="V2F_RuleUnconfirmed">Saved ({0}). Active rules are not confirmed.</sys:String>
     <sys:String x:Key="V2F_RuleRestart">Saved {0} rules. Restarting cores…</sys:String>
     <sys:String x:Key="V2F_MihomoMissing">Neither a snapshot nor configPre.json is available. Restart the profile.</sys:String>
     <sys:String x:Key="V2F_MihomoStopped">No managed profile is running. Start the VPN to see the loaded Mihomo configuration.</sys:String>
@@ -560,6 +561,7 @@
     <sys:String x:Key="V2F_ExportDone">v2Flux rules exported.</sys:String>
     <sys:String x:Key="V2F_ExportFailed">Could not export rules ({0}).</sys:String>
     <sys:String x:Key="V2F_ImportRules">Import v2Flux rules</sys:String>
+    <sys:String x:Key="V2F_RulesConflict">Rules changed elsewhere. Your draft is still in the editor. Overwrite external changes?</sys:String>
     <sys:String x:Key="V2F_ConfirmReplace">Replace the current rules with the contents of the file?</sys:String>
     <sys:String x:Key="V2F_CheckImport">Rules imported. Check the table and select Save and apply.</sys:String>
     <sys:String x:Key="V2F_ImportDone">v2Flux rules imported. Select Save and apply.</sys:String>
@@ -693,7 +695,7 @@
     <sys:String x:Key="V2F_ThemesDark">DARK</sys:String>
     <sys:String x:Key="V2F_ThemesLight">LIGHT</sys:String>
     <sys:String x:Key="V2F_RulesConfigMenu">Config ▾</sys:String>
-    <sys:String x:Key="V2F_RulesFromFileMenu">App / Folder ▾</sys:String>
+    <sys:String x:Key="V2F_RulesFromFileMenu">+ Add app / folder ▾</sys:String>
     <sys:String x:Key="V2F_RulesMoreTip">Import &amp; Export</sys:String>
     <sys:String x:Key="V2F_ConnectionDetailsTitle">Connection details</sys:String>
     <sys:String x:Key="V2F_RulesHelpBtn">Help</sys:String>
@@ -704,4 +706,46 @@
     <sys:String x:Key="V2F_MinimalModeTip">Toggle minimal Home view</sys:String>
     <sys:String x:Key="V2F_SwitchServerTip">Click to switch server</sys:String>
     <sys:String x:Key="V2F_DragSortingHint">Drop to reorder</sys:String>
+    <sys:String x:Key="V2F_PickRunningProcess">Pick from running processes…</sys:String>
+    <sys:String x:Key="V2F_PickProcessTitle">Pick a running process</sys:String>
+    <sys:String x:Key="V2F_PickProcessSearch">Search by process name or path…</sys:String>
+    <sys:String x:Key="V2F_AddExactExe">Add exact .exe</sys:String>
+    <sys:String x:Key="V2F_AddThisFolder">Add this folder</sys:String>
+    <sys:String x:Key="V2F_RuleAddedNotice">Rule added: {0}</sys:String>
+    <sys:String x:Key="V2F_RuleDuplicateNotice">Rule already exists: {0}</sys:String>
+    <sys:String x:Key="V2F_RuleNoPathNotice">Could not determine process path.</sys:String>
+    <sys:String x:Key="V2F_RefreshList">Refresh</sys:String>
+    <sys:String x:Key="V2F_QuickRuleSection">Quick add to rules</sys:String>
+    <sys:String x:Key="V2F_HideSystemProcesses">Hide system processes (C:\Windows)</sys:String>
+    <sys:String x:Key="V2F_ProcessCount">Shown: {0}</sys:String>
+    <sys:String x:Key="V2F_RuleAddedAppliedNotice">Rule added and applied in Mihomo: {0}</sys:String>
+    <sys:String x:Key="V2F_RuleAddedRestartNotice">Rule added, restarting core: {0}</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRules">Active profile rules</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesKicker">ACTIVE CONFIGURATION</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesTitle">Rules from active configuration</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesEmpty">No rules available for the active v2Flux profile.</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesSearch">Search by section, type, value, or action…</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesRunning">Running plan</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesPreview">From profile file</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesSummary">Rules: {0} • Skipped: {1} • Warnings: {2}</sys:String>
+    <sys:String x:Key="V2F_ActiveProfileRulesShown">Shown: {0} of {1}</sys:String>
+    <sys:String x:Key="V2F_ProfileRulesColSection">Section</sys:String>
+    <sys:String x:Key="V2F_ProfileRulesColFlags">Flags</sys:String>
+    <sys:String x:Key="V2F_PolicyFilterAll">All actions</sys:String>
+    <sys:String x:Key="V2F_PolicyFilterMarkers">Insertion markers</sys:String>
+    <sys:String x:Key="V2F_CopyRulesList">Copy list</sys:String>
+    <sys:String x:Key="V2F_CopiedRulesList">Rules list copied ({0})</sys:String>
+    <sys:String x:Key="V2F_ModeRules">Rules</sys:String>
+    <sys:String x:Key="V2F_ModeGlobal">Global</sys:String>
+    <sys:String x:Key="V2F_HotReloadLabel">hot-reload</sys:String>
+    <sys:String x:Key="V2F_ClearField">Clear</sys:String>
+    <sys:String x:Key="V2F_TunStackHelpTip">TUN network stack help</sys:String>
+    <sys:String x:Key="V2F_TunStackHelpTitle">TUN Network Stack</sys:String>
+    <sys:String x:Key="V2F_TunStackHelpBody" xml:space="preserve">The network stack controls how Mihomo processes IP packets captured from the TUN interface.&#10;&#10;## system&#10;&#10;Uses the operating system's native TCP/IP stack.&#10;- Pros: lowest RAM and CPU usage, highest throughput, very stable on Windows.&#10;- Cons: can be sensitive to local firewall or driver quirks.&#10;- Best for: the recommended default for most users.&#10;&#10;## gvisor&#10;&#10;A full user-space network stack by Google.&#10;- Pros: isolated from the OS stack, strong compatibility in restricted or virtualized setups.&#10;- Cons: noticeably higher CPU and memory overhead at high speeds.&#10;- Best for: troubleshooting routing issues, packet drops, or firewall/driver conflicts under system.&#10;&#10;## mixed&#10;&#10;Hybrid mode: TCP uses system, UDP uses gvisor.&#10;- Pros: fast TCP like system with reliable UDP handling (gaming, voice, WebRTC) like gvisor.&#10;- Cons: slightly higher memory usage than pure system.&#10;- Best for: setups where TCP is fine but UDP/calls/games misbehave.</sys:String>
+    <sys:String x:Key="V2F_ResetSubName">Reset subscription name</sys:String>
+    <sys:String x:Key="V2F_HelpPingTitle">How Ping works</sys:String>
+    <sys:String x:Key="V2F_HelpPingBody" xml:space="preserve">Ping in v2Flux measures the real end-to-end latency to the internet through the selected server, not just an ICMP reply from its IP.&#10;&#10;• The &quot;Check ping&quot; button on Home sends a lightweight HTTP request to a probe URL (gstatic.com/generate_204 by default) through the active tunnel and measures how long the response takes.&#10;• Batch testing from the server list starts a temporary test path and sends the same real request through each selected server. If no response arrives before the timeout, a timeout or error is shown.&#10;• Unlike a standard system ping that only checks whether the server address responds, this measurement covers the whole journey: encryption, tunneling, and the remote site reply.</sys:String>
+    <sys:String x:Key="V2F_SettingsSearch">Search settings…</sys:String>
+    <sys:String x:Key="V2F_SettingsApplied">Settings applied</sys:String>
+    <sys:String x:Key="V2F_SettingsSavedReady">Settings saved</sys:String>
 </ResourceDictionary>

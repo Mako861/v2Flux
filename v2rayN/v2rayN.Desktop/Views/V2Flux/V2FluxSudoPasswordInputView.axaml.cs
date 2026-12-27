@@ -1,3 +1,4 @@
+using v2rayN.Desktop.Common;
 using CliWrap.Buffered;
 using DialogHostAvalonia;
 
@@ -11,7 +12,7 @@ public partial class V2FluxSudoPasswordInputView : UserControl
 
         Loaded += (_, _) => txtPassword.Focus();
 
-        btnSave.Click += async (_, _) => await SavePasswordAsync();
+        btnSave.Click += (_, _) => V2FluxUiAction.Dispatch(() => SavePasswordAsync());
         btnCancel.Click += (_, _) => DialogHost.Close(null);
     }
 

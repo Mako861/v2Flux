@@ -54,7 +54,9 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
         clearRunningController();
         // A failed retry can arrive while a previous crash is still arming.
         // Never enqueue cleanup here, even if the platform still reports idle.
-        if (reason is not ("unexpected-core-exit" or "tun-lost"))
+        // For "start-failed", only reconcile an already-armed transition guard.
+        if (reason is not ("unexpected-core-exit" or "tun-lost")
+            && !(reason == "start-failed" && platform.IsArmed))
         {
             return;
         }

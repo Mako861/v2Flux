@@ -45,8 +45,15 @@ public static class UserRuleTextParser
 
             // The editor and runtime use the same grammar. Runtime deliberately
             // tolerates legacy flags instead of discarding a whole rule.
-            if (!UserRulesDocument.TryParseRule(raw, out var rule, out _) ||
+            if (!UserRulesDocument.TryParseRule(raw, out var rule, out _, proxyName) ||
                 !SupportedTypes.Contains(rule.Type) || rule.Value.Any(char.IsControl))
+            {
+                continue;
+            }
+            IReadOnlyList<string> flags = RuleValueUtil.SupportsNoResolve(rule.Type)
+                ? rule.Flags?.Where(flag => flag == "no-resolve").ToList() ?? []
+                : [];
+            if (UserRulesDocument.Validate(rule with { Flags = flags }) is not null)
             {
                 continue;
             }
@@ -54,18 +61,15 @@ public static class UserRuleTextParser
             var value = rule.Value;
             if (RuleValueUtil.IsRegexType(rule.Type) &&
                 (RuleValueUtil.HasRegexWhitespaceHazard(value) ||
-                 !RuleValueUtil.TryNormalizeRegex(value, escapeWindowsPath: rule.Type != "DOMAIN-REGEX", out value)))
+                 !RuleValueUtil.TryNormalizeRegex(value, escapeWindowsPath: rule.Type == "PROCESS-PATH-REGEX", out value)))
             {
                 continue;
             }
 
-            IReadOnlyList<string> flags = RuleValueUtil.SupportsNoResolve(rule.Type)
-                ? rule.Flags?.Where(flag => flag == "no-resolve").ToList() ?? []
-                : [];
             result.Add(rule with
             {
                 Value = value,
-                Policy = rule.Policy == "PROXY" ? proxyName : rule.Policy,
+                Policy = rule.Policy.Equals("PROXY", StringComparison.OrdinalIgnoreCase) ? proxyName : rule.Policy,
                 Flags = flags,
                 Placement = currentPlacement
             });

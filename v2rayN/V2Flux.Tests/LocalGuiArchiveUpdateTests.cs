@@ -122,6 +122,49 @@ public class LocalGuiArchiveUpdateTests
     }
 
     [Test]
+    public async Task StageArchiveAsyncDeletesPartialFileWhenCopyIsCancelled()
+    {
+        var dir = CreateTempDir();
+        var tempDir = CreateTempDir();
+        try
+        {
+            var sourceZip = CreateZip(dir, "source.zip", ("v2Flux.exe", new string('x', 2_000_000)));
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+            await Assert.That(async () => await LocalGuiArchiveUpdate.StageArchiveAsync(sourceZip, tempDir, cts.Token))
+                .Throws<OperationCanceledException>();
+            await Assert.That(Directory.GetFiles(tempDir)).IsEmpty();
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Test]
+    public async Task ValidateArchiveRejectsOversizedExpandedContent()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var path = CreateZip(dir, "large.zip", ("v2Flux.exe", "abcd"), ("data", "1234"));
+            await Assert.That(LocalGuiArchiveUpdate.ValidateArchive(path, 8).IsValid).IsTrue();
+            await Assert.That(LocalGuiArchiveUpdate.ValidateArchive(path, 7).IsValid).IsFalse();
+
+            using (var archive = ZipFile.Open(path, ZipArchiveMode.Update))
+            {
+                archive.CreateEntry("link").ExternalAttributes = unchecked((int)0xA1FF0000);
+            }
+            await Assert.That(LocalGuiArchiveUpdate.ValidateArchive(path).IsValid).IsFalse();
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Test]
     public async Task SameVersionArchivePassesValidationAndAppliesWithoutVersionBump()
     {
         var dir = CreateTempDir();

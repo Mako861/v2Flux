@@ -1,9 +1,12 @@
+using ServiceLib.V2Flux.Security;
+
 namespace ServiceLib.V2Flux.Runtime;
 
 internal sealed class ConfigRollback
 {
     private const string _tag = "CoreHandler";
     private readonly string _target;
+    private readonly bool _originalExisted;
     private string? _backup;
     private bool _targetChanged;
     private bool _finished;
@@ -18,15 +21,16 @@ internal sealed class ConfigRollback
         }
         catch (FileNotFoundException)
         {
+            _originalExisted = false;
             return;
         }
 
         var backup = $"{target}.{Guid.NewGuid():N}.v2fl-rollback";
         try
         {
-            File.Copy(target, backup);
-            Utils.RestrictSensitiveFile(backup);
+            FileAclHelper.CopyFileOwnerOnly(target, backup);
             _backup = backup;
+            _originalExisted = true;
         }
         catch
         {
@@ -44,8 +48,9 @@ internal sealed class ConfigRollback
     }
 
     /// <summary>
-    /// Restores the backup immediately for a hot-switch restart.
-    /// Returns false if the target was changed but no backup exists.
+    /// Restores the target to its pre-install state (moves the backup back or removes
+    /// the target if it did not originally exist). Returns false only if restoration
+    /// fails or a backup is unexpectedly missing for an existing original file.
     /// </summary>
     internal bool Restore()
     {
@@ -53,7 +58,7 @@ internal sealed class ConfigRollback
         {
             return true;
         }
-        if (_backup is null)
+        if (_originalExisted && _backup is null)
         {
             return false;
         }
@@ -86,6 +91,12 @@ internal sealed class ConfigRollback
             return;
         }
 
+        if (_originalExisted && _backup is null)
+        {
+            Logging.SaveLog($"{_tag}: could not roll back {Path.GetFileName(_target)}: backup is missing");
+            return;
+        }
+
         try
         {
             RestoreTarget();
@@ -101,17 +112,17 @@ internal sealed class ConfigRollback
     private void RestoreTarget()
     {
         ClearReadOnly(_target);
-        if (_backup is null)
+        if (!_originalExisted)
         {
             File.Delete(_target);
         }
         else
         {
-            File.Move(_backup, _target, overwrite: true);
+            File.Move(_backup!, _target, overwrite: true);
             _backup = null;
+            Utils.RestrictSensitiveFile(_target);
         }
         _targetChanged = false;
-        Utils.RestrictSensitiveFile(_target);
     }
 
     internal static string CandidatePath(string target)

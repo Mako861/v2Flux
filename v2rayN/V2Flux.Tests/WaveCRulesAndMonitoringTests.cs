@@ -52,6 +52,13 @@ public class WaveCRulesAndMonitoringTests
     }
 
     [Test]
+    public async Task BuildFolderRuleRejectsEmptyFolder()
+    {
+        var rule = PickedPathRuleBuilder.BuildFolderRule("", "DIRECT");
+        await Assert.That(UserRulesDocument.Validate(rule)).IsNotNull();
+    }
+
+    [Test]
     public async Task ConnectionProcessMatcherSelectsByFullPathWhenAvailable()
     {
         var connections = new List<ConnectionItem>

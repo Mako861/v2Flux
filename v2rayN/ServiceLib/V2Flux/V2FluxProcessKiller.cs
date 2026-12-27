@@ -70,6 +70,56 @@ public static class V2FluxProcessKiller
         return false;
     }
 
+    public static (bool Success, string Message) TryKillByPid(int pid, string? expectedName = null)
+    {
+        if (pid <= 0 || pid == Environment.ProcessId)
+        {
+            return (false, "Завершение этого PID запрещено.");
+        }
+        var normalizedExpected = NormalizeProcessName(expectedName);
+        if (!string.IsNullOrEmpty(normalizedExpected) && IsProtectedProcessName(normalizedExpected))
+        {
+            return (false, $"Завершение системного или служебного процесса «{normalizedExpected}» заблокировано.");
+        }
+
+        try
+        {
+            using var proc = Process.GetProcessById(pid);
+            var actualName = NormalizeProcessName(proc.ProcessName);
+            if (IsProtectedProcessName(actualName))
+            {
+                return (false, $"Завершение системного или служебного процесса «{actualName}» заблокировано.");
+            }
+            if (!string.IsNullOrEmpty(normalizedExpected) && !ProcessNameMatches(actualName, normalizedExpected))
+            {
+                return (false, $"PID {pid} больше не принадлежит процессу «{normalizedExpected}».");
+            }
+            if (proc.HasExited)
+            {
+                return (false, $"Процесс PID {pid} уже завершён.");
+            }
+            proc.Kill(entireProcessTree: true);
+            return (true, $"Процесс «{actualName}» (PID {pid}) завершён.");
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog($"V2FluxProcessKiller: failed to kill pid {pid}: {ex.GetType().Name}");
+            return (false, $"Не удалось завершить процесс PID {pid}: {ex.Message}");
+        }
+    }
+
+    private static bool ProcessNameMatches(string actual, string expected)
+    {
+        if (string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        // Linux /proc/<pid>/comm truncates process names to 15 characters.
+        return OperatingSystem.IsLinux()
+            && expected.Length > 15
+            && string.Equals(actual, expected[..15], StringComparison.OrdinalIgnoreCase);
+    }
+
     public static (bool Success, int KilledCount, string Message) TryKillByName(string? processName)
     {
         var normalized = NormalizeProcessName(processName);
@@ -86,9 +136,14 @@ public static class V2FluxProcessKiller
         try
         {
             processes = Process.GetProcessesByName(normalized);
+            if (processes.Length == 0 && OperatingSystem.IsLinux() && normalized.Length > 15)
+            {
+                processes = Process.GetProcessesByName(normalized[..15]);
+            }
         }
         catch (Exception ex)
         {
+            Logging.SaveLog($"V2FluxProcessKiller: failed to enumerate '{normalized}': {ex.GetType().Name}");
             return (false, 0, $"Не удалось найти процесс «{normalized}»: {ex.Message}");
         }
 
@@ -110,12 +165,25 @@ public static class V2FluxProcessKiller
                     {
                         continue;
                     }
+                    if (!ProcessNameMatches(NormalizeProcessName(proc.ProcessName), normalized))
+                    {
+                        continue;
+                    }
+                    if (OperatingSystem.IsLinux() && normalized.Length > 15)
+                    {
+                        var exeName = TryReadLinuxExeName(proc.Id);
+                        if (!string.IsNullOrEmpty(exeName) && !string.Equals(exeName, normalized, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+                    }
                     proc.Kill(entireProcessTree: true);
                     killed++;
                 }
-                catch
+                catch (Exception ex)
                 {
                     errors++;
+                    Logging.SaveLog($"V2FluxProcessKiller: failed to kill '{normalized}' (pid {SafePid(proc)}): {ex.GetType().Name}");
                 }
             }
         }
@@ -126,5 +194,24 @@ public static class V2FluxProcessKiller
             return (true, killed, $"Процесс «{normalized}» завершён (экземпляров: {killed}){suffix}.");
         }
         return (false, 0, $"Не удалось завершить процесс «{normalized}». Возможно, требуются права администратора.");
+    }
+
+    private static string? TryReadLinuxExeName(int pid)
+    {
+        try
+        {
+            var target = File.ResolveLinkTarget($"/proc/{pid}/exe", returnFinalTarget: true)?.FullName;
+            return string.IsNullOrEmpty(target) ? null : NormalizeProcessName(target);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static int SafePid(Process proc)
+    {
+        try { return proc.Id; }
+        catch { return -1; }
     }
 }
