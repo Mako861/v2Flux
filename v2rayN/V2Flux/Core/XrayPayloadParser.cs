@@ -105,7 +105,19 @@ public static class XrayPayloadParser
         return new(source, remarks, tag, protocol, marker, JsonSupport.Hash(source)) { Warnings = warnings.AsReadOnly() };
     }
 
-    internal static bool ContainsMarker(string? tag) => tag?.Contains(Marker, StringComparison.OrdinalIgnoreCase) == true;
+    internal const string UpMarker = "USER_UP_RULES";
+    internal const string DownMarker = "USER_DOWN_RULES";
+
+    internal static bool ContainsMarker(string? tag)
+        => tag?.Contains(Marker, StringComparison.OrdinalIgnoreCase) == true
+           && !IsUpMarker(tag)
+           && !IsDownMarker(tag);
+
+    internal static bool IsUpMarker(string? tag)
+        => tag?.Contains(UpMarker, StringComparison.OrdinalIgnoreCase) == true;
+
+    internal static bool IsDownMarker(string? tag)
+        => tag?.Contains(DownMarker, StringComparison.OrdinalIgnoreCase) == true;
 
     internal static bool IsEnd(string? tag) => ContainsMarker(tag) && ClassifyMarker(tag!) == MarkerKind.End;
 

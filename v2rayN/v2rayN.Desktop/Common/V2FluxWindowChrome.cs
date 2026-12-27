@@ -20,25 +20,30 @@ public static class V2FluxWindowChrome
     public const string RootName = "v2fChromeRoot";
     public const string TitleBarName = "v2fChromeTitleBar";
 
-    private static Bitmap? _cachedIcon;
-    private static bool _iconLoadAttempted;
+    private static readonly Dictionary<int, Bitmap?> CachedIcons = new();
+    private static readonly object IconLock = new();
 
-    private static Bitmap? GetBrandIcon()
+    internal static Bitmap? GetBrandIcon(int width = 36)
     {
-        if (!_iconLoadAttempted)
+        lock (IconLock)
         {
-            _iconLoadAttempted = true;
+            if (CachedIcons.TryGetValue(width, out var cached))
+            {
+                return cached;
+            }
+            Bitmap? bitmap = null;
             try
             {
                 using var stream = AssetLoader.Open(new Uri("avares://v2Flux/Assets/v2Flux-1024.png"));
-                _cachedIcon = Bitmap.DecodeToWidth(stream, 36);
+                bitmap = Bitmap.DecodeToWidth(stream, width);
             }
             catch
             {
-                _cachedIcon = null;
+                bitmap = null;
             }
+            CachedIcons[width] = bitmap;
+            return bitmap;
         }
-        return _cachedIcon;
     }
 
     public static void Apply(Window window)
@@ -49,7 +54,7 @@ public static class V2FluxWindowChrome
         }
 
         window.ExtendClientAreaToDecorationsHint = true;
-        window.ExtendClientAreaTitleBarHeightHint = 40;
+        window.ExtendClientAreaTitleBarHeightHint = 48;
         window.WindowDecorations = WindowDecorations.BorderOnly;
         window[!TemplatedControl.BackgroundProperty] = new DynamicResourceExtension("V2FluxBgBrush");
 
@@ -124,7 +129,7 @@ public static class V2FluxWindowChrome
         var titleBar = new Border
         {
             Name = TitleBarName,
-            Padding = new Thickness(12, 6, 6, 6),
+            Padding = new Thickness(12, 10, 6, 6),
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = headerGrid
         };

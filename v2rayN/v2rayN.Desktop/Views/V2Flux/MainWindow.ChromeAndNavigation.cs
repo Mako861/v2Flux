@@ -110,6 +110,22 @@ public partial class MainWindow
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         btnWinClose.Click += (_, _) => Close();
 
+        windowDragStrip.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+            if (e.ClickCount == 2)
+            {
+                WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            }
+            else
+            {
+                BeginMoveDrag(e);
+            }
+        };
+
         titleBarHost.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -195,18 +211,6 @@ public partial class MainWindow
             return;
         }
 
-        _msgView ??= new V2FluxMsgView { DataContext = ViewModel.MsgViewModel };
-        _clashProxiesView ??= new V2FluxClashProxiesView { DataContext = ViewModel.ClashProxiesViewModel };
-        _clashConnectionsView ??= new ClashConnectionsView { DataContext = ViewModel.ClashConnectionsViewModel };
-        _checkUpdateView ??= new CheckUpdateView { ViewModel = ViewModel.CheckUpdateViewModel };
-
-        if (_monitoringView is null)
-        {
-            _monitoringView = new V2FluxMonitoringView();
-            _monitoringView.AttachViews(_msgView, _clashConnectionsView, _clashProxiesView, ViewModel.ClashConnectionsViewModel);
-            _monitoringView.ExportDiagLogRequested += () => MenuV2FluxDiagnosticLog_Click(null, new RoutedEventArgs());
-        }
-
         if (_homeView is null)
         {
             _homeView = new V2FluxHomeView { DataContext = ViewModel };
@@ -214,7 +218,7 @@ public partial class MainWindow
             _homeView.NavigateToMonitorRequested += subTab =>
             {
                 SelectNavTab(2);
-                _monitoringView?.SelectTab(subTab);
+                EnsureMonitoringView()?.SelectTab(subTab);
             };
             _homeView.NavigateToSettingsSubsRequested += () =>
             {
@@ -222,8 +226,143 @@ public partial class MainWindow
                 _settingsView?.SelectCategory(0);
             };
             _homeView.OpenSubscriptionWorkflowRequested += () => MenuSubscriptionWorkflow_Click(null, new RoutedEventArgs());
+            _homeView.MinimalModeChanged += ApplyMinimalWindowMode;
+        }
+    }
+
+    internal static PixelPoint ComputeCenteredPosition(
+        PixelPoint currentPos,
+        int oldPxW,
+        int oldPxH,
+        int newPxW,
+        int newPxH,
+        PixelRect? workingArea)
+    {
+        var centerX = currentPos.X + (oldPxW / 2);
+        var centerY = currentPos.Y + (oldPxH / 2);
+        var x = centerX - (newPxW / 2);
+        var y = centerY - (newPxH / 2);
+
+        if (workingArea is { } area)
+        {
+            x = newPxW >= area.Width
+                ? area.X
+                : Math.Clamp(x, area.X, area.Right - newPxW);
+            y = newPxH >= area.Height
+                ? area.Y
+                : Math.Clamp(y, area.Y, area.Bottom - newPxH);
         }
 
+        return new PixelPoint(x, y);
+    }
+
+    internal void ApplyMinimalWindowMode(bool minimal)
+    {
+        navTabsScroll.IsVisible = !minimal;
+        btnV2FluxMenu.IsVisible = !minimal;
+        btnThemeMenu.IsVisible = !minimal;
+        btnReload.IsVisible = !minimal;
+        sepTopBarControls.IsVisible = !minimal;
+        btnWinMaximize.IsVisible = !minimal;
+
+        var scale = RenderScaling > 0 ? RenderScaling : 1.0;
+        PixelRect? workingArea = null;
+        try
+        {
+            workingArea = (Screens?.ScreenFromWindow(this) ?? Screens?.Primary)?.WorkingArea;
+        }
+        catch
+        {
+            workingArea = null;
+        }
+
+        var oldPos = Position;
+        var oldPxW = (int)Math.Round((Bounds.Width > 0 ? Bounds.Width : Width) * scale);
+        var oldPxH = (int)Math.Round((Bounds.Height > 0 ? Bounds.Height : Height) * scale);
+        if (WindowState == WindowState.Maximized && workingArea is { } maxArea)
+        {
+            oldPos = maxArea.Position;
+            oldPxW = maxArea.Width;
+            oldPxH = maxArea.Height;
+        }
+
+        if (minimal)
+        {
+            if (!_isMinimalWindowMode)
+            {
+                _savedFullWindowState = WindowState;
+                if (WindowState == WindowState.Normal && Width >= 860 && Height >= 600)
+                {
+                    _savedFullWidth = Width;
+                    _savedFullHeight = Height;
+                }
+                if (WindowState == WindowState.Maximized)
+                {
+                    WindowState = WindowState.Normal;
+                }
+            }
+            _isMinimalWindowMode = true;
+            if (_activeNavIndex != 0)
+            {
+                SelectNavTabCore(0);
+            }
+            const double minModeW = 460;
+            const double minModeH = 580;
+            MinWidth = 420;
+            MinHeight = 520;
+            Width = minModeW;
+            Height = minModeH;
+            Position = ComputeCenteredPosition(
+                oldPos,
+                oldPxW,
+                oldPxH,
+                (int)Math.Round(minModeW * scale),
+                (int)Math.Round(minModeH * scale),
+                workingArea);
+        }
+        else if (_isMinimalWindowMode)
+        {
+            _isMinimalWindowMode = false;
+            var targetW = Math.Max(860, _savedFullWidth);
+            var targetH = Math.Max(600, _savedFullHeight);
+            MinWidth = 860;
+            MinHeight = 600;
+            Width = targetW;
+            Height = targetH;
+            Position = ComputeCenteredPosition(
+                oldPos,
+                oldPxW,
+                oldPxH,
+                (int)Math.Round(targetW * scale),
+                (int)Math.Round(targetH * scale),
+                workingArea);
+            if (_savedFullWindowState == WindowState.Maximized)
+            {
+                WindowState = WindowState.Maximized;
+            }
+        }
+    }
+
+    private V2FluxMonitoringView? EnsureMonitoringView()
+    {
+        if (ViewModel is null)
+        {
+            return _monitoringView;
+        }
+        _msgView ??= new V2FluxMsgView { DataContext = ViewModel.MsgViewModel };
+        _clashProxiesView ??= new V2FluxClashProxiesView { DataContext = ViewModel.ClashProxiesViewModel };
+        _clashConnectionsView ??= new ClashConnectionsView { DataContext = ViewModel.ClashConnectionsViewModel };
+        if (_monitoringView is null)
+        {
+            _monitoringView = new V2FluxMonitoringView();
+            _monitoringView.AttachViews(_msgView, _clashConnectionsView, _clashProxiesView, ViewModel.ClashConnectionsViewModel);
+            _monitoringView.ExportDiagLogRequested += () => MenuV2FluxDiagnosticLog_Click(null, new RoutedEventArgs());
+        }
+        return _monitoringView;
+    }
+
+    private V2FluxHelpView EnsureHelpView()
+    {
         if (_helpView is null)
         {
             _helpView = new V2FluxHelpView();
@@ -237,7 +376,11 @@ public partial class MainWindow
             _helpView.NavigateUpdatesRequested += () => SelectNavTab(5);
             _helpView.ExportDiagLogRequested += () => MenuV2FluxDiagnosticLog_Click(null, new RoutedEventArgs());
         }
+        return _helpView;
     }
+
+    private CheckUpdateView EnsureCheckUpdateView()
+        => _checkUpdateView ??= new CheckUpdateView { ViewModel = ViewModel?.CheckUpdateViewModel };
 
     private void SelectNavTab(int index)
     {
@@ -290,17 +433,17 @@ public partial class MainWindow
                 mainSectionHost.Content = _rulesView ??= new V2FluxRulesView { DataContext = ViewModel };
                 break;
             case 2:
-                mainSectionHost.Content = _monitoringView;
+                mainSectionHost.Content = EnsureMonitoringView();
                 break;
             case 3:
                 mainSectionHost.Content = _settingsView ??= CreateSettingsView();
                 break;
             case 4:
-                mainSectionHost.Content = _helpView;
+                mainSectionHost.Content = EnsureHelpView();
                 break;
             case 5:
                 AppEvents.HasUpdateNotified.Publish(false);
-                mainSectionHost.Content = _checkUpdateView;
+                mainSectionHost.Content = EnsureCheckUpdateView();
                 break;
             default:
                 mainSectionHost.Content = _homeView;

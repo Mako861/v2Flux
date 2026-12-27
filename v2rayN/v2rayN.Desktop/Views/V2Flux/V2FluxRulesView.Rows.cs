@@ -1,4 +1,5 @@
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
+using Avalonia.Threading;
 using ServiceLib.V2Flux;
 using V2Flux.Core;
 using v2rayN.Desktop.Common;
@@ -48,7 +49,25 @@ public partial class V2FluxRulesView
         });
     }
 
-    private void AddNewRule()
+    private async Task OpenAddRuleDialogAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+        var dialog = new V2FluxAddRuleWindow();
+        var confirmed = await dialog.ShowDialog<bool>(owner);
+        if (!confirmed || dialog.ResultRule is not { } rule)
+        {
+            return;
+        }
+        AddRule(rule);
+    }
+
+    internal void AddNewRule(UserRulePlacement placement)
+        => AddRule(new UserRule("DOMAIN-SUFFIX", string.Empty, "DIRECT", Placement: placement));
+
+    private void AddRule(UserRule rule)
     {
         if (_rawMode)
         {
@@ -57,18 +76,33 @@ public partial class V2FluxRulesView
         }
         var entry = new UserRuleEntry
         {
-            Kind = UserRuleEntryKind.Rule,
-            Rule = new UserRule("DOMAIN-SUFFIX", string.Empty, "DIRECT"),
+            Kind = rule.Enabled ? UserRuleEntryKind.Rule : UserRuleEntryKind.DisabledRule,
+            Rule = rule,
         };
         entry.Error = UserRulesDocument.Validate(entry.Rule);
-        _entries.Add(entry);
+        if (rule.Placement == UserRulePlacement.Top)
+        {
+            var lastTopIndex = _entries.FindLastIndex(e =>
+                e.Rule is not null && e.Rule.Placement == UserRulePlacement.Top);
+            _entries.Insert(lastTopIndex >= 0 ? lastTopIndex + 1 : 0, entry);
+        }
+        else
+        {
+            _entries.Add(entry);
+        }
         _search = string.Empty;
         txtSearch.Text = string.Empty;
         RebuildRows();
-        if (_rows.Count > 0)
+        var newRow = _rows.FirstOrDefault(x => ReferenceEquals(x.Entry, entry));
+        if (newRow is not null)
         {
-            gridRules.SelectedItem = _rows[^1];
-            gridRules.ScrollIntoView(_rows[^1], null);
+            gridRules.SelectedItem = newRow;
+            gridRules.ScrollIntoView(newRow, null);
+            Dispatcher.UIThread.Post(() =>
+            {
+                gridRules.SelectedItem = newRow;
+                gridRules.ScrollIntoView(newRow, null);
+            }, DispatcherPriority.Loaded);
         }
         ShowUndo(Loc.Get("V2F_NewRule"), () =>
         {
@@ -192,11 +226,15 @@ public partial class V2FluxRulesView
         {
             return true;
         }
+        var placementLabel = row.Placement == UserRulePlacement.Bottom
+            ? Loc.Get("V2F_PlacementBottom")
+            : Loc.Get("V2F_PlacementTop");
         return row.Type.Contains(_search, StringComparison.OrdinalIgnoreCase)
             || row.Value.Contains(_search, StringComparison.OrdinalIgnoreCase)
             || row.Policy.Contains(_search, StringComparison.OrdinalIgnoreCase)
             || row.Flags.Contains(_search, StringComparison.OrdinalIgnoreCase)
-            || row.Error.Contains(_search, StringComparison.OrdinalIgnoreCase);
+            || row.Error.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || placementLabel.Contains(_search, StringComparison.OrdinalIgnoreCase);
     }
 
     private void UpdateStatus()
@@ -210,6 +248,15 @@ public partial class V2FluxRulesView
         if (errors == 0)
         {
             txtError.Text = string.Empty;
+        }
+        UpdateDuplicateButton();
+    }
+
+    private void UpdateDuplicateButton()
+    {
+        if (btnDuplicate is not null && gridRules is not null)
+        {
+            btnDuplicate.IsEnabled = gridRules.SelectedItem is RuleRow;
         }
     }
 

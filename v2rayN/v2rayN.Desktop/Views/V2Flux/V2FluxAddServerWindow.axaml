@@ -36,7 +36,7 @@
                 <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S003}" />
                 <TextBlock
                     x:Name="txtHeaderTitle"
-                    FontSize="19"
+                    FontSize="{StaticResource V2FluxFontDialogTitle}"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
                     Text="{x:Static resx:ResUI.menuServers}" />

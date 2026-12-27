@@ -40,7 +40,30 @@ public sealed class UserRuleEntry
 public static class UserRulesDocument
 {
     public const string DisabledPrefix = "# off:";
+    public const string UpSectionMarker = "# USER_UP_RULES";
+    public const string DownSectionMarker = "# USER_DOWN_RULES";
     private const int MaxCommentLength = 240;
+
+    internal static bool TryParsePlacementMarker(string commentBody, out UserRulePlacement placement)
+    {
+        var trimmed = commentBody.Trim();
+        if (trimmed.Equals("USER_UP_RULES", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("@section: up", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("@section:up", StringComparison.OrdinalIgnoreCase))
+        {
+            placement = UserRulePlacement.Top;
+            return true;
+        }
+        if (trimmed.Equals("USER_DOWN_RULES", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("@section: down", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("@section:down", StringComparison.OrdinalIgnoreCase))
+        {
+            placement = UserRulePlacement.Bottom;
+            return true;
+        }
+        placement = UserRulePlacement.Top;
+        return false;
+    }
 
     public static IReadOnlyList<UserRuleEntry> Parse(string? text, string proxyName)
     {
@@ -51,6 +74,7 @@ public static class UserRulesDocument
         }
 
         var lineNumber = 0;
+        var currentPlacement = UserRulePlacement.Top;
         foreach (var rawLine in text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
         {
             lineNumber++;
@@ -69,7 +93,7 @@ public static class UserRulesDocument
                     var rest = body[4..].Trim();
                     if (TryParseRule(rest, out var disabledRule, out var disabledError))
                     {
-                        disabledRule = disabledRule with { Enabled = false };
+                        disabledRule = disabledRule with { Enabled = false, Placement = currentPlacement };
                         result.Add(new UserRuleEntry
                         {
                             Kind = UserRuleEntryKind.DisabledRule,
@@ -92,6 +116,12 @@ public static class UserRulesDocument
                     continue;
                 }
 
+                if (TryParsePlacementMarker(body, out var sectionPlacement))
+                {
+                    currentPlacement = sectionPlacement;
+                    continue;
+                }
+
                 result.Add(new UserRuleEntry
                 {
                     Kind = UserRuleEntryKind.Comment,
@@ -103,6 +133,7 @@ public static class UserRulesDocument
 
             if (TryParseRule(line, out var rule, out var error))
             {
+                rule = rule with { Placement = currentPlacement };
                 result.Add(new UserRuleEntry
                 {
                     Kind = UserRuleEntryKind.Rule,
@@ -129,6 +160,7 @@ public static class UserRulesDocument
     public static string Serialize(IEnumerable<UserRuleEntry> entries)
     {
         var builder = new StringBuilder();
+        var currentPlacement = UserRulePlacement.Top;
         foreach (var entry in entries)
         {
             switch (entry.Kind)
@@ -140,9 +172,19 @@ public static class UserRulesDocument
                     }
                     break;
                 case UserRuleEntryKind.DisabledRule when entry.Rule is not null:
+                    if (entry.Rule.Placement != currentPlacement)
+                    {
+                        currentPlacement = entry.Rule.Placement;
+                        builder.AppendLine(currentPlacement == UserRulePlacement.Bottom ? DownSectionMarker : UpSectionMarker);
+                    }
                     builder.Append(DisabledPrefix).Append(' ').AppendLine(ToRawLine(entry.Rule));
                     break;
                 case UserRuleEntryKind.Rule when entry.Rule is not null:
+                    if (entry.Rule.Placement != currentPlacement)
+                    {
+                        currentPlacement = entry.Rule.Placement;
+                        builder.AppendLine(currentPlacement == UserRulePlacement.Bottom ? DownSectionMarker : UpSectionMarker);
+                    }
                     builder.AppendLine(ToRawLine(entry.Rule));
                     break;
                 case UserRuleEntryKind.Invalid:

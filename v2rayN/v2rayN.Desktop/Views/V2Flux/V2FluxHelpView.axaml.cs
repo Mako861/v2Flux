@@ -1,6 +1,7 @@
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
 using ServiceLib.V2Flux;
+using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views.V2Flux;
 
@@ -15,6 +16,7 @@ public partial class V2FluxHelpView : UserControl
     public V2FluxHelpView()
     {
         InitializeComponent();
+        imgHelpLogo.Source = V2FluxWindowChrome.GetBrandIcon(96);
 
         var arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
         txtVersion.Text = Utils.GetDisplayVersion();

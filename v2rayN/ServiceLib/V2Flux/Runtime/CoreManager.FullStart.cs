@@ -25,6 +25,7 @@ public partial class CoreManager
         }
 
         launch.ReplacingPair = true;
+        var hadRunningPair = _processService is not null || _processPreService is not null;
         if (!await StopPairAsync())
         {
             await ReportLaunchErrorAsync("Предыдущее ядро не завершилось. Повторите запуск после остановки.");
@@ -38,11 +39,17 @@ public partial class CoreManager
             return false;
         }
         await InstallCandidateAsync(launch);
-        await Task.Delay(100, token);
+        if (hadRunningPair)
+        {
+            await Task.Delay(50, token);
+        }
         if (Utils.IsWindows() && usesTun)
         {
-            await Task.Delay(100, token);
-            await V2FluxTunCleanup.RemoveTunDevicesAsync();
+            var removedStale = await V2FluxTunCleanup.RemoveTunDevicesAsync();
+            if (removedStale)
+            {
+                await Task.Delay(50, token);
+            }
         }
 
         launch.Check();

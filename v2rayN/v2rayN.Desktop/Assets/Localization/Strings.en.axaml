@@ -25,16 +25,16 @@
     <sys:String x:Key="V2F_S021">Help &amp; About</sys:String>
     <sys:String x:Key="V2F_S022">Short and direct – only what users actually need.</sys:String>
     <sys:String x:Key="V2F_S023">How to import a subscription</sys:String>
-    <sys:String x:Key="V2F_S024">Click &quot;+ Add&quot; on Home, paste your link, and click &quot;Import&quot;. By default the request uses UA v2Flux. If the server returns base64 or an error, the client retries with UA v2RayN and notifies about adaptation.</sys:String>
+    <sys:String x:Key="V2F_S024">Click &quot;+ Add&quot; on Home, paste your link, and choose a format. Profiles switch with a single click by default (double-click activation can be enabled under Settings → Interface).</sys:String>
     <sys:String x:Key="V2F_S025">Add subscription</sys:String>
     <sys:String x:Key="V2F_S026">How Kill Switch works</sys:String>
-    <sys:String x:Key="V2F_S027">A binary toggle on Home. When ON, if the VPN drops, all network traffic is blocked so your real IP never leaks. When OFF, traffic currently falls back to your regular network on failure.</sys:String>
+    <sys:String x:Key="V2F_S027">A toggle on Home. When ON, if a core fails or TUN drops, direct egress is blocked (WFP / nftables) so your real IP does not leak. Turning VPN off intentionally always restores direct access.</sys:String>
     <sys:String x:Key="V2F_S028">Open protection settings</sys:String>
-    <sys:String x:Key="V2F_S029">App and folder rules</sys:String>
-    <sys:String x:Key="V2F_S030">In &quot;Rules&quot;, click &quot;App (.exe)&quot; or &quot;Folder&quot;, choose a policy (DIRECT / PROXY / REJECT) – the rule is added without manually typing paths.</sys:String>
+    <sys:String x:Key="V2F_S029">Routing rules</sys:String>
+    <sys:String x:Key="V2F_S030">In &quot;Rules&quot;, click &quot;+ Add rule&quot; or &quot;App / Folder ▾&quot;. &quot;Override subscription&quot; runs before subscription rules; &quot;Sync with subscription&quot; runs after them, right before final MATCH.</sys:String>
     <sys:String x:Key="V2F_S031">Open rules editor</sys:String>
-    <sys:String x:Key="V2F_S032">v2Flux and v2RayN modes</sys:String>
-    <sys:String x:Key="V2F_S033">v2Flux mode is tailored for managed subscriptions and Mihomo rules (Rules / Global). Classic v2RayN mode keeps full compatibility with Xray / sing-box.</sys:String>
+    <sys:String x:Key="V2F_S032">Modes, updates &amp; minimal view</sys:String>
+    <sys:String x:Key="V2F_S033">v2Flux uses Mihomo (Rules / Global) with Xray. Home includes a &quot;Minimal&quot; toggle (power button, server picker, and Rules / Global). Local test builds can be installed under Updates → From archive (.zip)…</sys:String>
     <sys:String x:Key="V2F_S034">Open subscription settings</sys:String>
     <sys:String x:Key="V2F_S035">v2RayN client fork (GPL-3.0). Pipeline: Mihomo (TUN + rules) → Xray (connections).</sys:String>
     <sys:String x:Key="V2F_S036">Check for updates</sys:String>
@@ -51,8 +51,8 @@
     <sys:String x:Key="V2F_S047">Nothing found</sys:String>
     <sys:String x:Key="V2F_S048">Reset the filter or add a subscription.</sys:String>
     <sys:String x:Key="V2F_S049">Reset</sys:String>
-    <sys:String x:Key="V2F_S050">Checking client state…</sys:String>
-    <sys:String x:Key="V2F_S051">Checking TUN, cores, and Kill Switch status.</sys:String>
+    <sys:String x:Key="V2F_S050">Checking status…</sys:String>
+    <sys:String x:Key="V2F_S051">Checking TUN and cores.</sys:String>
     <sys:String x:Key="V2F_S052">Disarm KS</sys:String>
     <sys:String x:Key="V2F_S053">OFF</sys:String>
     <sys:String x:Key="V2F_S054">Tap to turn ON</sys:String>
@@ -411,11 +411,11 @@
     <sys:String x:Key="V2F_S399">Change color theme</sys:String>
     <sys:String x:Key="V2F_S400">Theme</sys:String>
     <sys:String x:Key="V2F_S401">COLOR THEME</sys:String>
-    <sys:String x:Key="V2F_S402">◐ Flux Orbit (default)</sys:String>
-    <sys:String x:Key="V2F_S403">☀ Flux Orbit Light</sys:String>
-    <sys:String x:Key="V2F_S404">▪ Simple Gray (Dark)</sys:String>
-    <sys:String x:Key="V2F_S405">▫ Simple Gray (Light)</sys:String>
-    <sys:String x:Key="V2F_S406">● Midnight (Blue)</sys:String>
+    <sys:String x:Key="V2F_S402">◐ Flux Orbit</sys:String>
+    <sys:String x:Key="V2F_S403">☀ Flux Orbit</sys:String>
+    <sys:String x:Key="V2F_S404">▪ Simple Gray</sys:String>
+    <sys:String x:Key="V2F_S405">▫ Simple Gray</sys:String>
+    <sys:String x:Key="V2F_S406">● Midnight</sys:String>
     <sys:String x:Key="V2F_S407">◆ Graphite</sys:String>
     <sys:String x:Key="V2F_S408">Decrease font size</sys:String>
     <sys:String x:Key="V2F_S409">Standard</sys:String>
@@ -594,6 +594,12 @@
     <sys:String x:Key="V2F_UdpFailChip">UDP ✕</sys:String>
     <sys:String x:Key="V2F_UdpOkTip">UDP works ({0} ms)</sys:String>
     <sys:String x:Key="V2F_UdpFailTip">UDP failed (timeout or blocked)</sys:String>
+    <sys:String x:Key="V2F_ProfileTrafficTitle">TRAFFIC STATISTICS</sys:String>
+    <sys:String x:Key="V2F_ProfileTrafficToday">Today</sys:String>
+    <sys:String x:Key="V2F_ProfileTrafficTotal">Total</sys:String>
+    <sys:String x:Key="V2F_ProfileTrafficDisabled">Statistics collection is disabled in Settings</sys:String>
+    <sys:String x:Key="V2F_ResetProfileData">Reset traffic &amp; tests</sys:String>
+    <sys:String x:Key="V2F_ResetProfileDataDone">Traffic and test results (UDP, speed) cleared.</sys:String>
     <sys:String x:Key="V2F_LastTest">Last test: {0}</sys:String>
     <sys:String x:Key="V2F_Untitled">Untitled</sys:String>
     <sys:String x:Key="V2F_Custom">Custom</sys:String>
@@ -671,6 +677,31 @@
     <sys:String x:Key="V2F_SetupFailed">Could not complete this step ({0}). Try again.</sys:String>
     <sys:String x:Key="V2F_DocSubscriptionTitle">Import a v2Flux subscription</sys:String>
     <sys:String x:Key="V2F_DocKillSwitchTitle">Kill Switch help and recovery</sys:String>
-    <sys:String x:Key="V2F_DocSubscriptionBody" xml:space="preserve">! Cores can take time to start. Open Connections, enable auto-refresh and wait for connections to appear.&#10;&#10;## Import a subscription&#10;&#10;1. Copy your subscription link.&#10;2. Switch to v2Flux and press Ctrl+V (⌘V on macOS).&#10;3. Choose a subscription format (User-Agent).&#10;- v2RayN uses a standard subscription and the classic client mode.&#10;- v2Flux uses a managed subscription. Mihomo handles TUN and routing. Xray connects to servers.&#10;4. You can rename the new Import_sub tab.&#10;5. Switch to that subscription group.&#10;6. In Subscription group, select Update current subscription without proxy and wait for the profiles to appear.&#10;7. Double-click a profile to activate it.&#10;&#10;## Turn the VPN on or off&#10;&#10;Enable TUN controls the VPN.&#10;- ON starts the selected profile, TUN (Mihomo) and the Xray server connection.&#10;- OFF stops the cores and routes traffic directly. If confirmation is enabled, you will be asked first.&#10;- Turning TUN back on restarts the active profile.&#10;&#10;## Export and import rules&#10;&#10;- Open Rules or use the rules editor button.&#10;- Export saves the current rule set to a text file.&#10;- Import replaces it with the file contents. Review the table and save.&#10;&#10;## Global rules&#10;&#10;- Open the Global rules editor in v2Flux.&#10;- The defaults GEOSITE,category-ru,DIRECT and GEOIP,RU,DIRECT route Russian sites and IPs directly.&#10;- These rules run only in Global mode before the final MATCH,→ Xray.&#10;- This shared set is saved separately. Mihomo reloads it without restarting TUN. If that fails, a full reload follows.&#10;&#10;## Change subscription type&#10;&#10;- Edit the subscription and choose v2RayN, v2Flux or Custom.&#10;- Pasting a link offers v2RayN and v2Flux. Custom is available only when editing the User-Agent or core manually.&#10;- Update the subscription to apply the new type to its profiles.&#10;&#10;## Tips&#10;&#10;- If the list is empty, check the link and User-Agent, then update the subscription again.&#10;- v2Flux mode requires TUN and administrator privileges. Starting a profile enables TUN.&#10;- Use Collect diagnostic log in the tray for troubleshooting. Sensitive values are removed.&#10;- Edit routing rules under Rules.&#10;&#10;## Links&#10;&#10;- v2RayN (base project): https://github.com/2dust/v2rayN&#10;- GitHub v2Flux: https://github.com/Mako861/v2Flux&#10;- For updates, open GitHub v2Flux in Help or use the update menu.</sys:String>
+    <sys:String x:Key="V2F_DocSubscriptionBody" xml:space="preserve">! Cores take a moment to load geo databases and create the TUN adapter. Check live traffic under Monitoring → Connections (turn on Auto-refresh).&#10;&#10;## Import a subscription&#10;&#10;1. Copy your subscription link.&#10;2. Press Ctrl+V (⌘V on macOS) or click &quot;+ Add&quot; on Home.&#10;3. Choose a subscription format (User-Agent):&#10;- v2RayN – standard subscription and classic client mode;&#10;- v2Flux – managed subscription: Mihomo handles TUN and routing, Xray connects to servers.&#10;4. Select the subscription on Home and click &quot;Update subscription&quot;.&#10;5. Click a server once to activate it (double-click activation can be enabled under Settings → Interface).&#10;&#10;## Turn the VPN on or off&#10;&#10;The large power orb on Home controls VPN (TUN):&#10;- ON starts the selected profile, brings up TUN (Mihomo), and connects Xray.&#10;- OFF stops the cores and routes traffic directly.&#10;- Use &quot;Minimal&quot; next to the orb to keep only the power button, clickable server picker, and Rules / Global switch.&#10;&#10;## Routing rules&#10;&#10;- Open the Rules tab.&#10;- &quot;+ Add rule&quot; opens a dialog to pick placement, rule type, value, and policy (DIRECT / PROXY / REJECT).&#10;- &quot;Override subscription&quot; (USER_UP_RULES) runs before subscription rules (e.g., force one site DIRECT even from a proxied browser).&#10;- &quot;Sync with subscription (end of list)&quot; (USER_DOWN_RULES) runs after subscription rules before final MATCH (e.g., add another browser while keeping the RU → DIRECT preset).&#10;- &quot;App / Folder ▾&quot; adds an .exe or folder rule without typing paths.&#10;- Click &quot;Help&quot; inside the Rules tab for concise examples.&#10;&#10;## Global rules&#10;&#10;- Switch to &quot;Rules before Global&quot; in the Rules tab.&#10;- Defaults GEOSITE,category-ru,DIRECT and GEOIP,RU,DIRECT keep Russian traffic direct.&#10;- Changes apply via Mihomo hot-reload without restarting TUN; switching Rules / Global closes existing connections cleanly.&#10;&#10;## Local archive updates&#10;&#10;- Open Updates and select a local .zip archive – no version bump required.&#10;&#10;## Diagnostics&#10;&#10;- Collect a redacted diagnostic log from the &quot;v2Flux ▾&quot; menu, Help, or the tray.&#10;&#10;## Links&#10;&#10;- v2RayN (base project): https://github.com/2dust/v2rayN&#10;- GitHub v2Flux: https://github.com/Mako861/v2Flux&#10;</sys:String>
     <sys:String x:Key="V2F_DocKillSwitchBody" xml:space="preserve">## What it does&#10;&#10;If a running core fails or TUN loss is confirmed, Kill Switch blocks network access at the OS level (Windows WFP, Linux nftables). It leaves a working tunnel alone. When disabled, v2Flux shows an error on failure and traffic goes DIRECT. On Windows, if the app itself crashes, its dynamic WFP session ends and this protection stops.&#10;&#10;## Controls&#10;&#10;- The status bar toggle.&#10;- Kill Switch in the tray.&#10;- Disable Kill Switch now in the main v2Flux menu.&#10;- Settings → v2Flux shows the current status.&#10;&#10;## If you lose connectivity&#10;&#10;1. Turn off Kill Switch in the status bar or tray.&#10;2. If that fails, select Disable Kill Switch now in the main menu.&#10;3. Restart v2Flux. The block is lifted on exit and after a successful start.&#10;4. Emergency recovery&#10;- Linux: sudo nft delete table inet v2flux&#10;- Windows: Close the app to end the dynamic WFP session, then reopen it.&#10;5. If the network is still down after closing v2Flux, check your firewall or antivirus and restart your device.&#10;&#10;## Important&#10;&#10;- Turning TUN off intentionally allows direct traffic. Linux permits outbound traffic from root processes. Kill Switch does not cover ordinary profiles without TUN.&#10;- When enabled, the block activates if the running core pair fails or TUN loss is confirmed. An unsuccessful or unstable startup does not lift an existing block. A new block is not armed before TUN is available.&#10;- Do not share configurations or keys. For troubleshooting, include the guard status from Settings and the diagnostic log.</sys:String>
+    <sys:String x:Key="V2F_AddRuleBtn">+ Add rule</sys:String>
+    <sys:String x:Key="V2F_AddRuleTitle">New routing rule</sys:String>
+    <sys:String x:Key="V2F_AddRuleConfirm">Add</sys:String>
+    <sys:String x:Key="V2F_RulePlacement">Position</sys:String>
+    <sys:String x:Key="V2F_PlacementTop">Override subscription</sys:String>
+    <sys:String x:Key="V2F_PlacementTopDesc">Overrides the subscription rule block (runs before subscription rules)</sys:String>
+    <sys:String x:Key="V2F_PlacementBottom">Sync with subscription (end of list)</sys:String>
+    <sys:String x:Key="V2F_PlacementBottomDesc">Connections follow higher-priority subscription rules (runs before final MATCH)</sys:String>
+    <sys:String x:Key="V2F_ConnectionsStableOrder">Freeze order</sys:String>
+    <sys:String x:Key="V2F_ConnectionsStableOrderTip">Update rows in place and append new connections at the bottom without jumping</sys:String>
+    <sys:String x:Key="V2F_UpdateSubProxyTip">Update subscription through active VPN / proxy</sys:String>
+    <sys:String x:Key="V2F_ThemesDark">DARK</sys:String>
+    <sys:String x:Key="V2F_ThemesLight">LIGHT</sys:String>
+    <sys:String x:Key="V2F_RulesConfigMenu">Config ▾</sys:String>
+    <sys:String x:Key="V2F_RulesFromFileMenu">App / Folder ▾</sys:String>
+    <sys:String x:Key="V2F_RulesMoreTip">Import &amp; Export</sys:String>
+    <sys:String x:Key="V2F_ConnectionDetailsTitle">Connection details</sys:String>
+    <sys:String x:Key="V2F_RulesHelpBtn">Help</sys:String>
+    <sys:String x:Key="V2F_RulesHelpTitle">Rules Editor Guide</sys:String>
+    <sys:String x:Key="V2F_RulesHelpBody" xml:space="preserve">## Rule position (priority)&#10;&#10;User rules in v2Flux are split into two blocks that determine whether your rule runs before or after subscription rules:&#10;&#10;## Override subscription (USER_UP_RULES)&#10;&#10;Runs before subscription rules (below system rules that protect LAN and Xray).&#10;- Use when a specific resource or app must override the subscription.&#10;- Example: your browser uses PROXY, but one site must always go DIRECT (or strictly through PROXY).&#10;&#10;## Sync with subscription (end of list) (USER_DOWN_RULES)&#10;&#10;Runs after subscription rules, right before the final MATCH.&#10;- Use when adding a new app (such as another browser or game) whose traffic should still obey higher-priority subscription rules.&#10;- Example: a second browser uses PROXY, while regional presets (RU → DIRECT), ad blocking, and torrent rules continue to apply.&#10;&#10;## Actions&#10;&#10;- DIRECT – bypass VPN and connect directly.&#10;- PROXY – route through the active Xray server.&#10;- REJECT – block the connection.&#10;&#10;## Helpful actions&#10;&#10;- &quot;+ Add rule&quot; – opens a dialog with placement choice and live validation.&#10;- &quot;App / Folder ▾&quot; – adds a rule for an .exe or folder without typing paths.&#10;- &quot;Raw editor&quot; – edit rules as plain text in bulk.&#10;- &quot;Rules before Global&quot; – exceptions for Global mode (RU defaults to DIRECT).</sys:String>
+    <sys:String x:Key="V2F_MinimalMode">Minimal</sys:String>
+    <sys:String x:Key="V2F_FullMode">Full view</sys:String>
+    <sys:String x:Key="V2F_MinimalModeTip">Toggle minimal Home view</sys:String>
+    <sys:String x:Key="V2F_SwitchServerTip">Click to switch server</sys:String>
+    <sys:String x:Key="V2F_DragSortingHint">Drop to reorder</sys:String>
 </ResourceDictionary>

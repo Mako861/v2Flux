@@ -6,6 +6,7 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
     {
         _config = ConfigTextHandler.Config;
         AutoRefresh = _config.ClashUIItem.ConnectionsAutoRefresh;
+        StableOrder = _config.ClashUIItem.ConnectionsStableOrder;
 
         var canEditRemove = this.WhenAnyValue(
             x => x.SelectedSource,
@@ -14,6 +15,17 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
         this.WhenAnyValue(
                 x => x.AutoRefresh)
             .Subscribe(_ => { _config.ClashUIItem.ConnectionsAutoRefresh = AutoRefresh; });
+        this.WhenAnyValue(
+                x => x.StableOrder)
+            .Skip(1)
+            .Subscribe(stable =>
+            {
+                _config.ClashUIItem.ConnectionsStableOrder = stable;
+                if (!stable)
+                {
+                    _ = RefreshConnections(_lastConnections);
+                }
+            });
         ConnectionCloseCmd = ReactiveCommand.CreateFromTask(async () =>
         {
             await ClashConnectionClose(false);
@@ -66,10 +78,12 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
     /// <summary>User-facing controller error; empty when the last refresh succeeded.</summary>
     [Reactive] public partial string ControllerError { get; set; } = string.Empty;
 
+    private const int MaxStableOrderRows = 500;
     private List<ConnectionItem>? _lastConnections;
     private readonly Dictionary<string, (ulong Upload, ulong Download, DateTime At)> _speedSamples = [];
 
     [Reactive] public partial bool AutoRefresh { get; set; }
+    [Reactive] public partial bool StableOrder { get; set; }
 
     private async Task GetClashConnections()
     {
@@ -186,12 +200,97 @@ public partial class ClashConnectionsViewModel : MyReactiveObject
             _speedSamples.Remove(stale);
         }
 
-        ConnectionItems.ReplaceRange(lstModel);
-        if (selectedId is not null)
+        if (StableOrder)
         {
-            SelectedSource = lstModel.FirstOrDefault(x => x.Id == selectedId);
+            ApplyStableDiff(lstModel, selectedId);
+        }
+        else
+        {
+            ApplyLiveOrder(lstModel, selectedId);
         }
         await Task.CompletedTask;
+    }
+
+    private void ApplyStableDiff(List<ClashConnectionModel> liveModels, string? selectedId)
+    {
+        var liveById = new Dictionary<string, ClashConnectionModel>(liveModels.Count, StringComparer.Ordinal);
+        foreach (var model in liveModels)
+        {
+            if (!string.IsNullOrEmpty(model.Id))
+            {
+                liveById[model.Id] = model;
+            }
+        }
+
+        var handled = new HashSet<string>(StringComparer.Ordinal);
+        var hasFilter = HostFilter.IsNotEmpty();
+        for (var i = ConnectionItems.Count - 1; i >= 0; i--)
+        {
+            var existing = ConnectionItems[i];
+            if (!string.IsNullOrEmpty(existing.Id) && liveById.TryGetValue(existing.Id, out var updated))
+            {
+                existing.UpdateFrom(updated);
+                handled.Add(existing.Id);
+            }
+            else if (hasFilter && !MatchesCurrentFilter(existing))
+            {
+                ConnectionItems.RemoveAt(i);
+            }
+            else
+            {
+                existing.IsClosed = true;
+                existing.UploadSpeed = "0 B/s";
+                existing.DownloadSpeed = "0 B/s";
+                existing.ElapsedText = "закрыто";
+            }
+        }
+
+        // Append brand-new connections at the bottom so existing rows never jump.
+        foreach (var model in liveModels)
+        {
+            if (!string.IsNullOrEmpty(model.Id) && handled.Contains(model.Id))
+            {
+                continue;
+            }
+            ConnectionItems.Add(model);
+        }
+
+        // Keep memory bounded by pruning oldest closed rows when above the cap.
+        for (var i = 0; i < ConnectionItems.Count && ConnectionItems.Count > MaxStableOrderRows;)
+        {
+            if (ConnectionItems[i].IsClosed && ConnectionItems[i].Id != selectedId)
+            {
+                ConnectionItems.RemoveAt(i);
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        if (selectedId is not null && SelectedSource?.Id != selectedId)
+        {
+            SelectedSource = ConnectionItems.FirstOrDefault(x => x.Id == selectedId);
+        }
+    }
+
+    private void ApplyLiveOrder(List<ClashConnectionModel> liveModels, string? selectedId)
+    {
+        ConnectionItems.ReplaceRange(liveModels);
+        if (selectedId is not null)
+        {
+            SelectedSource = liveModels.FirstOrDefault(x => x.Id == selectedId);
+        }
+    }
+
+    private bool MatchesCurrentFilter(ClashConnectionModel model)
+    {
+        if (!HostFilter.IsNotEmpty())
+        {
+            return true;
+        }
+        var search = string.Join(' ', model.Host, model.Rule, model.Chains, model.Process, model.ProcessPath, model.Source, model.Destination, model.Type, model.Network);
+        return search.Contains(HostFilter, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string BuildConnectionType(string? type, string? network)

@@ -7,6 +7,12 @@
          When any of the 6 v2Flux themes is active, its ThemeDictionary overrides all of these. -->
     <Styles.Resources>
         <ResourceDictionary>
+            <x:Double x:Key="V2FluxFontPageTitle">18</x:Double>
+            <x:Double x:Key="V2FluxFontDialogTitle">17</x:Double>
+            <x:Double x:Key="V2FluxFontSectionTitle">15.5</x:Double>
+            <x:Double x:Key="V2FluxFontCardTitle">14.5</x:Double>
+            <x:Double x:Key="V2FluxFontBody">13</x:Double>
+            <x:Double x:Key="V2FluxFontCaption">12</x:Double>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
                     <SolidColorBrush x:Key="V2FluxBgBrush" Color="#F3F3F5" />
@@ -28,6 +34,7 @@
                     <SolidColorBrush x:Key="V2FluxAccentBorderBrush" Color="#ADD2FF" />
                     <SolidColorBrush x:Key="V2FluxAmberBrush" Color="#D97706" />
                     <SolidColorBrush x:Key="V2FluxSuccessBrush" Color="#28A745" />
+                    <SolidColorBrush x:Key="V2FluxOrbOnBorderBrush" Color="#28A745" />
                     <SolidColorBrush x:Key="V2FluxSuccessSoftBrush" Color="#1C28A745" />
                     <SolidColorBrush x:Key="V2FluxWarningBrush" Color="#D97706" />
                     <SolidColorBrush x:Key="V2FluxWarningSoftBrush" Color="#1CD97706" />
@@ -38,26 +45,49 @@
                         <GradientStop Color="#FFFFFF" Offset="0" />
                         <GradientStop Color="#F6F6FA" Offset="1" />
                     </LinearGradientBrush>
-                    <RadialGradientBrush x:Key="V2FluxOrbBgBrush" Center="50%,24%" GradientOrigin="50%,24%" RadiusX="76%" RadiusY="76%">
-                        <GradientStop Color="#55007AFF" Offset="0" />
-                        <GradientStop Color="#F7F7FA" Offset="0.45" />
+                    <RadialGradientBrush x:Key="V2FluxOrbBgBrush" Center="50%,25%" GradientOrigin="50%,25%" RadiusX="85%" RadiusY="85%">
+                        <GradientStop Color="#FFFFFF" Offset="0" />
+                        <GradientStop Color="#F7F7FA" Offset="0.52" />
                         <GradientStop Color="#ECECF0" Offset="1" />
                     </RadialGradientBrush>
-                    <RadialGradientBrush x:Key="V2FluxOrbOnBgBrush" Center="50%,24%" GradientOrigin="50%,24%" RadiusX="76%" RadiusY="76%">
-                        <GradientStop Color="#5C28A745" Offset="0" />
-                        <GradientStop Color="#F2FBF5" Offset="0.48" />
-                        <GradientStop Color="#E3F5E8" Offset="1" />
+                    <RadialGradientBrush x:Key="V2FluxOrbOnBgBrush" Center="50%,25%" GradientOrigin="50%,25%" RadiusX="85%" RadiusY="85%">
+                        <GradientStop Color="#FFFFFF" Offset="0" />
+                        <GradientStop Color="#E6F7EB" Offset="0.50" />
+                        <GradientStop Color="#D8F0DF" Offset="1" />
                     </RadialGradientBrush>
                     <RadialGradientBrush x:Key="V2FluxOrbGlowBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
-                        <GradientStop Color="#38007AFF" Offset="0" />
-                        <GradientStop Color="#14007AFF" Offset="0.55" />
+                        <GradientStop Color="#1E007AFF" Offset="0" />
+                        <GradientStop Color="#08007AFF" Offset="0.55" />
                         <GradientStop Color="#00000000" Offset="1" />
                     </RadialGradientBrush>
                     <RadialGradientBrush x:Key="V2FluxOrbOnGlowBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
-                        <GradientStop Color="#4828A745" Offset="0" />
-                        <GradientStop Color="#1C28A745" Offset="0.55" />
+                        <GradientStop Color="#2828A745" Offset="0" />
+                        <GradientStop Color="#0C28A745" Offset="0.55" />
                         <GradientStop Color="#00000000" Offset="1" />
                     </RadialGradientBrush>
+                    <RadialGradientBrush x:Key="V2FluxHeroGlowPrimaryBrush" Center="50%,48%" GradientOrigin="50%,48%" RadiusX="62%" RadiusY="56%">
+                        <GradientStop Color="#1F007AFF" Offset="0" />
+                        <GradientStop Color="#0A007AFF" Offset="0.48" />
+                        <GradientStop Color="#00000000" Offset="1" />
+                    </RadialGradientBrush>
+                    <RadialGradientBrush x:Key="V2FluxHeroGlowSecondaryBrush" Center="82%,82%" GradientOrigin="82%,82%" RadiusX="48%" RadiusY="42%">
+                        <GradientStop Color="#14D97706" Offset="0" />
+                        <GradientStop Color="#00000000" Offset="1" />
+                    </RadialGradientBrush>
+                    <SolidColorBrush x:Key="V2FluxHeroPatternBrush" Color="#00000000" />
+                    <RadialGradientBrush x:Key="V2FluxHeroPatternMaskBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="78%" RadiusY="76%">
+                        <GradientStop Color="#FF000000" Offset="0" />
+                        <GradientStop Color="#FF000000" Offset="0.32" />
+                        <GradientStop Color="#00000000" Offset="0.98" />
+                    </RadialGradientBrush>
+                    <SolidColorBrush x:Key="V2FluxOrbRingBrush" Color="#40C5C5CC" />
+                    <ConicGradientBrush x:Key="V2FluxOrbOnRingBrush" Center="50%,50%">
+                        <GradientStop Color="#007AFF" Offset="0" />
+                        <GradientStop Color="#0062CC" Offset="0.25" />
+                        <GradientStop Color="#D97706" Offset="0.5" />
+                        <GradientStop Color="#28A745" Offset="0.75" />
+                        <GradientStop Color="#007AFF" Offset="1" />
+                    </ConicGradientBrush>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="V2FluxBgBrush" Color="#16161A" />
@@ -79,6 +109,7 @@
                     <SolidColorBrush x:Key="V2FluxAccentBorderBrush" Color="#2F5480" />
                     <SolidColorBrush x:Key="V2FluxAmberBrush" Color="#FBBF24" />
                     <SolidColorBrush x:Key="V2FluxSuccessBrush" Color="#4ADE80" />
+                    <SolidColorBrush x:Key="V2FluxOrbOnBorderBrush" Color="#4ADE80" />
                     <SolidColorBrush x:Key="V2FluxSuccessSoftBrush" Color="#1F4ADE80" />
                     <SolidColorBrush x:Key="V2FluxWarningBrush" Color="#FBBF24" />
                     <SolidColorBrush x:Key="V2FluxWarningSoftBrush" Color="#21FBBF24" />
@@ -89,26 +120,49 @@
                         <GradientStop Color="#24242B" Offset="0" />
                         <GradientStop Color="#19191F" Offset="1" />
                     </LinearGradientBrush>
-                    <RadialGradientBrush x:Key="V2FluxOrbBgBrush" Center="50%,24%" GradientOrigin="50%,24%" RadiusX="76%" RadiusY="76%">
-                        <GradientStop Color="#3860A5FA" Offset="0" />
-                        <GradientStop Color="#2D2D36" Offset="0.45" />
+                    <RadialGradientBrush x:Key="V2FluxOrbBgBrush" Center="50%,25%" GradientOrigin="50%,25%" RadiusX="85%" RadiusY="85%">
+                        <GradientStop Color="#383844" Offset="0" />
+                        <GradientStop Color="#2D2D36" Offset="0.52" />
                         <GradientStop Color="#1E1E24" Offset="1" />
                     </RadialGradientBrush>
-                    <RadialGradientBrush x:Key="V2FluxOrbOnBgBrush" Center="50%,24%" GradientOrigin="50%,24%" RadiusX="76%" RadiusY="76%">
-                        <GradientStop Color="#484ADE80" Offset="0" />
-                        <GradientStop Color="#213530" Offset="0.48" />
+                    <RadialGradientBrush x:Key="V2FluxOrbOnBgBrush" Center="50%,25%" GradientOrigin="50%,25%" RadiusX="85%" RadiusY="85%">
+                        <GradientStop Color="#294A3E" Offset="0" />
+                        <GradientStop Color="#213530" Offset="0.50" />
                         <GradientStop Color="#1B2228" Offset="1" />
                     </RadialGradientBrush>
                     <RadialGradientBrush x:Key="V2FluxOrbGlowBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
-                        <GradientStop Color="#4860A5FA" Offset="0" />
-                        <GradientStop Color="#1C60A5FA" Offset="0.55" />
+                        <GradientStop Color="#2460A5FA" Offset="0" />
+                        <GradientStop Color="#0A60A5FA" Offset="0.55" />
                         <GradientStop Color="#00000000" Offset="1" />
                     </RadialGradientBrush>
                     <RadialGradientBrush x:Key="V2FluxOrbOnGlowBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
-                        <GradientStop Color="#644ADE80" Offset="0" />
-                        <GradientStop Color="#284ADE80" Offset="0.55" />
+                        <GradientStop Color="#384ADE80" Offset="0" />
+                        <GradientStop Color="#124ADE80" Offset="0.55" />
                         <GradientStop Color="#00000000" Offset="1" />
                     </RadialGradientBrush>
+                    <RadialGradientBrush x:Key="V2FluxHeroGlowPrimaryBrush" Center="50%,48%" GradientOrigin="50%,48%" RadiusX="62%" RadiusY="56%">
+                        <GradientStop Color="#2E3B82F6" Offset="0" />
+                        <GradientStop Color="#103B82F6" Offset="0.48" />
+                        <GradientStop Color="#00000000" Offset="1" />
+                    </RadialGradientBrush>
+                    <RadialGradientBrush x:Key="V2FluxHeroGlowSecondaryBrush" Center="82%,82%" GradientOrigin="82%,82%" RadiusX="48%" RadiusY="42%">
+                        <GradientStop Color="#1AFBBF24" Offset="0" />
+                        <GradientStop Color="#00000000" Offset="1" />
+                    </RadialGradientBrush>
+                    <SolidColorBrush x:Key="V2FluxHeroPatternBrush" Color="#00000000" />
+                    <RadialGradientBrush x:Key="V2FluxHeroPatternMaskBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="78%" RadiusY="76%">
+                        <GradientStop Color="#FF000000" Offset="0" />
+                        <GradientStop Color="#FF000000" Offset="0.32" />
+                        <GradientStop Color="#00000000" Offset="0.98" />
+                    </RadialGradientBrush>
+                    <SolidColorBrush x:Key="V2FluxOrbRingBrush" Color="#55474752" />
+                    <ConicGradientBrush x:Key="V2FluxOrbOnRingBrush" Center="50%,50%">
+                        <GradientStop Color="#60A5FA" Offset="0" />
+                        <GradientStop Color="#3B82F6" Offset="0.25" />
+                        <GradientStop Color="#FBBF24" Offset="0.5" />
+                        <GradientStop Color="#4ADE80" Offset="0.75" />
+                        <GradientStop Color="#60A5FA" Offset="1" />
+                    </ConicGradientBrush>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -426,7 +480,8 @@
         <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
         <Setter Property="CaretBrush" Value="{DynamicResource V2FluxAccentBrush}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource V2FluxAccentSoftBrush}" />
-        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="TextBox:pointerover">
         <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
@@ -441,7 +496,9 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
-        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
     </Style>
     <Style Selector="ComboBox:pointerover">
         <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
@@ -454,6 +511,10 @@
         <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="12" />
+    </Style>
+    <Style Selector="ComboBox /template/ Popup Border">
+        <Setter Property="Background" Value="{DynamicResource V2FluxPanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
     </Style>
     <Style Selector="ComboBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource V2FluxTextBrush}" />

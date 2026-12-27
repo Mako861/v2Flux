@@ -638,6 +638,8 @@ public class XrayRuleConversionTests
                 protocols, domainStrategy: exampleRouting["domainStrategy"]?.GetValue<string>());
             await Assert.That(exampleConverted.Report.Incomplete).IsFalse();
             await Assert.That(exampleConverted.Report.Skipped).IsEmpty();
+            await Assert.That(exampleConverted.Lines).Contains(XrayRuleConverter.UserUpRulesInsertion);
+            await Assert.That(exampleConverted.Lines).Contains(XrayRuleConverter.UserDownRulesInsertion);
             await Assert.That(exampleConverted.CatchAllPolicy).IsEqualTo(MihomoConfigGenerator.ProxyName);
             var exampleYaml = MihomoConfigGenerator.Generate(new(Plan(), exampleConverted));
             var expectedRulePrefixes = new[]

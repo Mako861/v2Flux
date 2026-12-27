@@ -16,12 +16,15 @@ public sealed class ConnectionService(
     CoreManager manager,
     Func<Config>? getConfig = null,
     Func<IV2FluxHost>? getHost = null,
-    Func<Task<int>>? saveConfig = null)
+    Func<Task<int>>? saveConfig = null,
+    Func<string, string?, Task>? closeAllConnections = null)
 {
     public static ConnectionService Instance { get; } = new(CoreManager.Instance);
     private readonly Func<Config> _getConfig = getConfig ?? (() => ConfigTextHandler.Config);
     private readonly Func<IV2FluxHost> _getHost = getHost ?? (() => V2FluxHost.Current);
     private readonly Func<Task<int>> _saveConfig = saveConfig ?? ConfigTextHandler.SaveConfig;
+    private readonly Func<string, string?, Task> _closeAllConnections = closeAllConnections ?? (static (url, secret) =>
+        ClashApiManager.CloseConnectionAtAsync(url, secret, null, TimeSpan.FromSeconds(2)));
     public bool IsManagedCoreRunning => manager.IsManagedCoreRunning;
     public Task InitAsync(Config config, Func<bool, string, Task> updateFunc) => manager.Init(config, updateFunc);
     internal Task<bool> StopCoreAsync() => manager.StopAndConfirmAsync();
@@ -212,7 +215,19 @@ public sealed class ConnectionService(
             config.V2FluxItem.RoutingMode = previous;
             return new(ConnectionOutcome.SaveFailed);
         }
-        var result = await _getHost().TryHotReloadConfigAsync();
+        var host = _getHost();
+        var result = await host.TryHotReloadConfigAsync();
+        if (result.Success && host.ClashControllerPort is int port && port > 0)
+        {
+            try
+            {
+                await _closeAllConnections($"http://127.0.0.1:{port}", host.ClashControllerSecret);
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog("ConnectionService.CloseConnectionsAfterRoutingSwitch", ex);
+            }
+        }
         return new(result.Success ? ConnectionOutcome.Applied : ConnectionOutcome.ReloadRequired);
     }
 

@@ -483,7 +483,7 @@ public sealed class ClashApiManager
     public Task<RetResult> CloseConnection(string id)
         => CloseConnectionAtAsync(ApiUrl, _controllerSecret, id);
 
-    internal static async Task<RetResult> CloseConnectionAtAsync(string apiUrl, string? controllerSecret, string? id)
+    internal static async Task<RetResult> CloseConnectionAtAsync(string apiUrl, string? controllerSecret, string? id, TimeSpan? timeout = null)
     {
         var closeAll = string.IsNullOrWhiteSpace(id);
         var action = closeAll ? "Не удалось закрыть все соединения" : "Не удалось закрыть соединение";
@@ -493,7 +493,7 @@ public sealed class ClashApiManager
         var url = closeAll ? $"{baseUrl}/connections" : $"{baseUrl}/connections/{Utils.UrlEncode(id!.Trim())}";
         try
         {
-            using var httpClient = CreateControllerClient(controllerSecret);
+            using var httpClient = CreateControllerClient(controllerSecret, timeout);
             using var response = await httpClient.DeleteAsync(url);
             if (response.IsSuccessStatusCode)
             {

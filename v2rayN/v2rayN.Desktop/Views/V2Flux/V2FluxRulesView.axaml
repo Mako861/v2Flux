@@ -26,6 +26,84 @@
             <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+
+        <!-- Clean inline editing visuals for Rules DataGrid -->
+        <Style Selector="DataGrid#gridRules DataGridRow:pointerover /template/ Rectangle#BackgroundRectangle">
+            <Setter Property="Fill" Value="{DynamicResource V2FluxSurfaceHoverBrush}" />
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
+        <Style Selector="DataGrid#gridRules DataGridRow:selected">
+            <Setter Property="Background" Value="{DynamicResource V2FluxAccentSoftBrush}" />
+        </Style>
+        <Style Selector="DataGrid#gridRules DataGridRow:selected /template/ Rectangle#BackgroundRectangle">
+            <Setter Property="Fill" Value="{DynamicResource V2FluxAccentSoftBrush}" />
+            <Setter Property="Opacity" Value="0.82" />
+        </Style>
+        <Style Selector="DataGrid#gridRules DataGridRow:selected:pointerover /template/ Rectangle#BackgroundRectangle">
+            <Setter Property="Fill" Value="{DynamicResource V2FluxAccentSoftBrush}" />
+            <Setter Property="Opacity" Value="0.92" />
+        </Style>
+        <Style Selector="DataGrid#gridRules DataGridRow:focus-within /template/ Rectangle#BackgroundRectangle">
+            <Setter Property="Fill" Value="{DynamicResource V2FluxAccentSoftBrush}" />
+            <Setter Property="Opacity" Value="0.85" />
+        </Style>
+        <Style Selector="DataGrid#gridRules TextBox.v2f-rule-cell">
+            <Setter Property="Background" Value="{DynamicResource V2FluxSurfaceSubtleBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="DataGrid#gridRules TextBox.v2f-rule-cell:pointerover">
+            <Setter Property="Background" Value="{DynamicResource V2FluxPanel2Brush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+        </Style>
+        <Style Selector="DataGrid#gridRules TextBox.v2f-rule-cell:focus">
+            <Setter Property="Background" Value="{DynamicResource V2FluxInputBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="DataGrid#gridRules ComboBox.v2f-rule-cell">
+            <Setter Property="Background" Value="{DynamicResource V2FluxSurfaceSubtleBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="DataGrid#gridRules ComboBox.v2f-rule-cell:pointerover">
+            <Setter Property="Background" Value="{DynamicResource V2FluxPanel2Brush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+        </Style>
+        <Style Selector="DataGrid#gridRules ComboBox.v2f-rule-cell:focus">
+            <Setter Property="Background" Value="{DynamicResource V2FluxInputBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="DataGrid#gridRules Button.v2f-rule-action">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="6,3" />
+            <Setter Property="MinWidth" Value="26" />
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxMutedBrush}" />
+        </Style>
+        <Style Selector="DataGrid#gridRules Button.v2f-rule-action:pointerover">
+            <Setter Property="Background" Value="{DynamicResource V2FluxSurfaceHoverBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
+        </Style>
+        <Style Selector="DataGrid#gridRules CheckBox.v2f-rule-check">
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
     </UserControl.Styles>
 
     <Grid Margin="16,12,16,16" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12">
@@ -37,7 +115,7 @@
                 Classes="v2f-kicker"
                 Text="{DynamicResource V2F_S108}" />
             <TextBlock
-                FontSize="23"
+                FontSize="{StaticResource V2FluxFontPageTitle}"
                 FontWeight="SemiBold"
                 Foreground="{DynamicResource V2FluxTextStrongBrush}"
                 Text="{DynamicResource V2F_S109}" />
@@ -119,124 +197,128 @@
             Grid.Row="3"
             Classes="v2f-card"
             Padding="16">
-            <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowSpacing="10">
+            <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="10">
 
-                <!-- Top row: Rules / Global segmented switcher + Loaded configs & Preview -->
+                <!-- Row 0: Mode switcher (Rules / Global) + Raw toggle & Config menu -->
                 <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Button
-                            x:Name="btnSetRules"
-                            Classes="v2f-seg active"
-                            Content="{DynamicResource V2F_S118}" />
-                        <Button
-                            x:Name="btnSetGlobal"
-                            Classes="v2f-seg"
-                            Content="{DynamicResource V2F_S119}" />
-                    </StackPanel>
+                    <Border Grid.Column="0" Classes="v2f-seg">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <Button
+                                x:Name="btnSetRules"
+                                Classes="v2f-seg active"
+                                BorderThickness="0"
+                                Padding="12,5"
+                                Content="{DynamicResource V2F_S118}" />
+                            <Button
+                                x:Name="btnSetGlobal"
+                                Classes="v2f-seg"
+                                BorderThickness="0"
+                                Padding="12,5"
+                                Content="{DynamicResource V2F_S119}" />
+                        </StackPanel>
+                    </Border>
 
-                    <WrapPanel
+                    <StackPanel
                         Grid.Column="2"
-                        HorizontalAlignment="Right"
-                        ItemSpacing="6"
-                        LineSpacing="6"
-                        Orientation="Horizontal">
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        VerticalAlignment="Center">
                         <Button
-                            x:Name="btnPreview"
-                            Padding="10,6"
-                            CornerRadius="8"
-                            Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
-                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
-                            BorderThickness="1"
-                            Content="{DynamicResource V2F_S120}"
-                            Foreground="{DynamicResource V2FluxTextBrush}"
-                            ToolTip.Tip="{DynamicResource V2F_S121}" />
+                            x:Name="btnRulesHelp"
+                            Classes="v2f-btn-ghost"
+                            Padding="12,6"
+                            Content="{DynamicResource V2F_RulesHelpBtn}" />
                         <Button
-                            x:Name="btnLoadedMihomo"
-                            Padding="10,6"
-                            CornerRadius="8"
-                            Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
-                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
-                            BorderThickness="1"
-                            Content="{DynamicResource V2F_S122}"
-                            Foreground="{DynamicResource V2FluxTextBrush}" />
+                            x:Name="btnToggleRaw"
+                            Classes="v2f-btn-ghost"
+                            Padding="12,6"
+                            Content="{DynamicResource V2F_S128}" />
                         <Button
-                            x:Name="btnLoadedXray"
-                            Padding="10,6"
-                            CornerRadius="8"
-                            Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
-                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
-                            BorderThickness="1"
-                            Content="{DynamicResource V2F_S123}"
-                            Foreground="{DynamicResource V2FluxTextBrush}" />
-                    </WrapPanel>
+                            x:Name="btnConfigMenu"
+                            Classes="v2f-btn-ghost"
+                            Padding="12,6"
+                            Content="{DynamicResource V2F_RulesConfigMenu}">
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem
+                                        x:Name="btnPreview"
+                                        Header="{DynamicResource V2F_S120}"
+                                        ToolTip.Tip="{DynamicResource V2F_S121}" />
+                                    <Separator />
+                                    <MenuItem
+                                        x:Name="btnLoadedMihomo"
+                                        Header="{DynamicResource V2F_S122}" />
+                                    <MenuItem
+                                        x:Name="btnLoadedXray"
+                                        Header="{DynamicResource V2F_S123}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </StackPanel>
                 </Grid>
 
-                <!-- Action toolbar -->
-                <WrapPanel
-                    Grid.Row="1"
-                    ItemSpacing="8"
-                    LineSpacing="6"
-                    Orientation="Horizontal">
-                    <Button
-                        x:Name="btnAdd"
-                        Classes="v2f-btn-accent"
-                        Padding="12,6"
-                        Content="{DynamicResource V2F_S124}" />
-                    <Button
-                        x:Name="btnPickApp"
-                        Padding="12,6"
-                        CornerRadius="9"
-                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
-                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
-                        BorderThickness="1"
-                        Foreground="{DynamicResource V2FluxTextBrush}"
-                        Content="{DynamicResource V2F_S125}" />
-                    <Button
-                        x:Name="btnPickFolder"
-                        Padding="12,6"
-                        CornerRadius="9"
-                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
-                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
-                        BorderThickness="1"
-                        Foreground="{DynamicResource V2FluxTextBrush}"
-                        Content="{DynamicResource V2F_S126}" />
-                    <Button
-                        x:Name="btnDuplicate"
-                        Padding="12,6"
-                        CornerRadius="9"
-                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
-                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
-                        BorderThickness="1"
-                        Foreground="{DynamicResource V2FluxTextBrush}"
-                        Content="{DynamicResource V2F_S127}" />
-                    <Button
-                        x:Name="btnToggleRaw"
-                        Padding="12,6"
-                        CornerRadius="9"
-                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
-                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
-                        BorderThickness="1"
-                        Foreground="{DynamicResource V2FluxTextBrush}"
-                        Content="{DynamicResource V2F_S128}" />
-                    <Button
-                        x:Name="btnImportRules"
-                        Padding="12,6"
-                        CornerRadius="9"
-                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
-                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
-                        BorderThickness="1"
-                        Foreground="{DynamicResource V2FluxTextBrush}"
-                        Content="{DynamicResource V2F_S129}" />
-                    <Button
-                        x:Name="btnExportRules"
-                        Padding="12,6"
-                        CornerRadius="9"
-                        Background="{DynamicResource V2FluxSurfaceSubtleBrush}"
-                        BorderBrush="{DynamicResource V2FluxBorderBrush}"
-                        BorderThickness="1"
-                        Foreground="{DynamicResource V2FluxTextBrush}"
-                        Content="{DynamicResource V2F_S130}" />
-                </WrapPanel>
+                <!-- Row 1: Primary rule actions + Search + More (Import/Export) -->
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Button
+                            x:Name="btnAddRule"
+                            Classes="v2f-btn-accent"
+                            Padding="12,6"
+                            Content="{DynamicResource V2F_AddRuleBtn}" />
+                        <Border Width="1" Height="22" Margin="4,0" Background="{DynamicResource V2FluxBorderBrush}" />
+                        <Button
+                            x:Name="btnAddFromFile"
+                            Classes="v2f-btn-ghost"
+                            Padding="12,6"
+                            Content="{DynamicResource V2F_RulesFromFileMenu}">
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                    <MenuItem
+                                        x:Name="btnPickApp"
+                                        Header="{DynamicResource V2F_S125}" />
+                                    <MenuItem
+                                        x:Name="btnPickFolder"
+                                        Header="{DynamicResource V2F_S126}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button
+                            x:Name="btnDuplicate"
+                            Classes="v2f-btn-ghost"
+                            Padding="12,6"
+                            IsEnabled="False"
+                            Content="{DynamicResource V2F_S127}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <TextBox
+                            x:Name="txtSearch"
+                            MinWidth="180"
+                            Width="240"
+                            Height="34"
+                            VerticalContentAlignment="Center"
+                            PlaceholderText="{DynamicResource V2F_S132}" />
+                        <Button
+                            x:Name="btnMoreRules"
+                            Classes="v2f-icon-sq"
+                            Width="34"
+                            Height="34"
+                            Content="⋯"
+                            FontSize="16"
+                            ToolTip.Tip="{DynamicResource V2F_RulesMoreTip}">
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem
+                                        x:Name="btnImportRules"
+                                        Header="{DynamicResource V2F_S129}" />
+                                    <MenuItem
+                                        x:Name="btnExportRules"
+                                        Header="{DynamicResource V2F_S130}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </StackPanel>
+                </Grid>
 
                 <!-- Inline Undo strip -->
                 <Border
@@ -263,35 +345,8 @@
                     </Grid>
                 </Border>
 
-                <!-- Search & status counters -->
-                <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <TextBox
-                        x:Name="txtSearch"
-                        Grid.Column="0"
-                        Height="34"
-                        VerticalContentAlignment="Center"
-                        PlaceholderText="{DynamicResource V2F_S132}" />
-                    <StackPanel
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Orientation="Horizontal"
-                        Spacing="12">
-                        <TextBlock
-                            x:Name="txtCount"
-                            VerticalAlignment="Center"
-                            FontSize="13"
-                            FontWeight="SemiBold"
-                            Foreground="{DynamicResource V2FluxTextStrongBrush}" />
-                        <TextBlock
-                            x:Name="txtErrors"
-                            VerticalAlignment="Center"
-                            FontSize="13"
-                            Foreground="{DynamicResource V2FluxMutedBrush}" />
-                    </StackPanel>
-                </Grid>
-
                 <!-- Content area: Inline Table OR Raw Editor -->
-                <Panel Grid.Row="4">
+                <Panel Grid.Row="3">
                     <DataGrid
                         x:Name="gridRules"
                         AutoGenerateColumns="False"
@@ -302,26 +357,39 @@
                         CanUserReorderColumns="False"
                         CanUserResizeColumns="True"
                         CanUserSortColumns="False"
-                        GridLinesVisibility="All"
+                        GridLinesVisibility="Horizontal"
                         HeadersVisibility="Column"
+                        RowHeight="40"
                         SelectionMode="Single">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Width="52" Header="{DynamicResource V2F_S133}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <CheckBox
-                                            Margin="4"
-                                            HorizontalAlignment="Center"
+                                            Classes="v2f-rule-check"
                                             IsChecked="{Binding Enabled, Mode=TwoWay}" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="195" Header="{DynamicResource V2F_S134}">
+                            <DataGridTemplateColumn Width="220" Header="{DynamicResource V2F_RulePlacement}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox
                                             Margin="2,0"
                                             HorizontalAlignment="Stretch"
+                                            Classes="v2f-rule-cell"
+                                            ItemsSource="{Binding PlacementChoices, ElementName=root}"
+                                            SelectedIndex="{Binding PlacementIndex, Mode=TwoWay}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="200" Header="{DynamicResource V2F_S134}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox
+                                            Margin="2,0"
+                                            HorizontalAlignment="Stretch"
+                                            Classes="v2f-rule-cell"
                                             ItemsSource="{Binding RuleTypes, ElementName=root}"
                                             SelectedItem="{Binding Type, Mode=TwoWay}" />
                                     </DataTemplate>
@@ -333,40 +401,43 @@
                                         <TextBox
                                             Margin="2,0"
                                             VerticalAlignment="Center"
+                                            Classes="v2f-rule-cell"
                                             Text="{Binding Value, Mode=TwoWay}" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="125" Header="{DynamicResource V2F_S096}">
+                            <DataGridTemplateColumn Width="120" Header="{DynamicResource V2F_S096}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox
                                             Margin="2,0"
                                             HorizontalAlignment="Stretch"
+                                            Classes="v2f-rule-cell"
                                             ItemsSource="{Binding Policies, ElementName=root}"
                                             SelectedItem="{Binding Policy, Mode=TwoWay}" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="106" Header="{DynamicResource V2F_S138}">
+                            <DataGridTemplateColumn Width="104" Header="{DynamicResource V2F_S138}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel
+                                            HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
                                             Orientation="Horizontal"
-                                            Spacing="3">
+                                            Spacing="2">
                                             <Button
-                                                Padding="6,2"
+                                                Classes="v2f-rule-action"
                                                 Click="MoveUpRow_Click"
                                                 Content="↑"
                                                 ToolTip.Tip="{DynamicResource V2F_S139}" />
                                             <Button
-                                                Padding="6,2"
+                                                Classes="v2f-rule-action"
                                                 Click="MoveDownRow_Click"
                                                 Content="↓"
                                                 ToolTip.Tip="{DynamicResource V2F_S140}" />
                                             <Button
-                                                Padding="6,2"
+                                                Classes="v2f-rule-action"
                                                 Click="DeleteRow_Click"
                                                 Content="×"
                                                 ToolTip.Tip="{DynamicResource V2F_S141}" />
@@ -480,23 +551,40 @@
                 </Panel>
 
                 <!-- Footer -->
-                <Grid Grid.Row="5" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <StackPanel
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="12">
+                        <TextBlock
+                            x:Name="txtCount"
+                            VerticalAlignment="Center"
+                            FontSize="12.5"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource V2FluxTextStrongBrush}" />
+                        <TextBlock
+                            x:Name="txtErrors"
+                            VerticalAlignment="Center"
+                            FontSize="12.5"
+                            Foreground="{DynamicResource V2FluxMutedBrush}" />
+                    </StackPanel>
                     <TextBlock
                         x:Name="txtError"
-                        Grid.Column="0"
+                        Grid.Column="1"
                         VerticalAlignment="Center"
                         FontSize="13"
                         FontWeight="SemiBold"
                         Foreground="{DynamicResource V2FluxDangerBrush}"
                         TextWrapping="Wrap" />
                     <StackPanel
-                        Grid.Column="1"
+                        Grid.Column="2"
                         Orientation="Horizontal"
                         Spacing="8">
                         <Button
                             x:Name="btnReset"
+                            Classes="v2f-btn-ghost"
                             Padding="14,8"
-                            CornerRadius="9"
                             Content="{DynamicResource V2F_S147}" />
                         <Button
                             x:Name="btnSave"

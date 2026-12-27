@@ -21,7 +21,7 @@
                     Text="{DynamicResource V2F_S149}" />
                 <TextBlock
                     x:Name="txtTitle"
-                    FontSize="18.5"
+                    FontSize="{StaticResource V2FluxFontDialogTitle}"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
                     Text="{DynamicResource V2F_S150}"
@@ -32,6 +32,29 @@
                     Foreground="{DynamicResource V2FluxMutedBrush}"
                     TextWrapping="Wrap" />
             </StackPanel>
+
+            <!-- Per-Profile Traffic Statistics -->
+            <Border Classes="v2f-announce" Padding="12,10">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_ProfileTrafficTitle}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <StackPanel Grid.Column="0" Spacing="1">
+                            <TextBlock FontSize="11.5" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_ProfileTrafficToday}" />
+                            <TextBlock x:Name="txtTrafficToday" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="–" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock FontSize="11.5" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_ProfileTrafficTotal}" />
+                            <TextBlock x:Name="txtTrafficTotal" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="–" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock
+                        x:Name="txtTrafficDisabledHint"
+                        FontSize="11.5"
+                        Foreground="{DynamicResource V2FluxDimBrush}"
+                        IsVisible="False"
+                        Text="{DynamicResource V2F_ProfileTrafficDisabled}" />
+                </StackPanel>
+            </Border>
 
             <!-- Group 1: Connection & Tests -->
             <StackPanel Spacing="8">
@@ -121,12 +144,16 @@
 
             <!-- Footer -->
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <Button
-                    x:Name="btnDelete"
-                    Grid.Column="0"
-                    HorizontalAlignment="Left"
-                    Classes="v2f-btn-danger"
-                    Content="{DynamicResource V2F_S176}" />
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                    <Button
+                        x:Name="btnDelete"
+                        Classes="v2f-btn-danger"
+                        Content="{DynamicResource V2F_S176}" />
+                    <Button
+                        x:Name="btnResetData"
+                        Classes="v2f-btn-ghost"
+                        Content="{DynamicResource V2F_ResetProfileData}" />
+                </StackPanel>
                 <Button
                     x:Name="btnClose"
                     Grid.Column="1"

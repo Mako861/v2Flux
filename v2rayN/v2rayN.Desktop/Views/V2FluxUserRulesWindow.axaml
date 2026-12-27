@@ -103,8 +103,12 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <CheckBox
-                                            Margin="{StaticResource Margin4}"
+                                            Margin="0"
+                                            Padding="0"
+                                            MinWidth="0"
+                                            MinHeight="0"
                                             HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
                                             IsChecked="{Binding Enabled, Mode=TwoWay}" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>

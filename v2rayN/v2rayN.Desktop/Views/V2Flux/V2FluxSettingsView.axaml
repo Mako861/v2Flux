@@ -82,7 +82,7 @@
             <StackPanel Grid.Column="0" Spacing="2">
                 <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S206}" />
                 <TextBlock
-                    FontSize="23"
+                    FontSize="{StaticResource V2FluxFontPageTitle}"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
                     Text="{DynamicResource V2F_S207}" />
@@ -191,7 +191,7 @@
                         <!-- 0: Подписки (1-to-1 with app.js:1389-1416) -->
                         <StackPanel x:Name="pageSubs" Spacing="14">
                             <StackPanel Spacing="3">
-                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S221}" />
+                                <TextBlock FontSize="{StaticResource V2FluxFontSectionTitle}" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S221}" />
                                 <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S222}" />
                             </StackPanel>
 
@@ -305,7 +305,7 @@
                         <!-- 1: v2Flux и защита (1-to-1 with app.js:1428-1437) -->
                         <StackPanel x:Name="pageV2Flux" IsVisible="False" Spacing="12">
                             <StackPanel Spacing="3">
-                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S236}" />
+                                <TextBlock FontSize="{StaticResource V2FluxFontSectionTitle}" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S236}" />
                                 <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S237}" />
                             </StackPanel>
 
@@ -380,7 +380,7 @@
                         <!-- 2: Приложение (1-to-1 with app.js:1497-1524) -->
                         <StackPanel x:Name="pageApp" IsVisible="False" Spacing="12">
                             <StackPanel Spacing="3">
-                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S250}" />
+                                <TextBlock FontSize="{StaticResource V2FluxFontSectionTitle}" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S250}" />
                                 <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S251}" />
                             </StackPanel>
 
@@ -521,7 +521,7 @@
                         <!-- 3: Система и бэкап (1-to-1 with app.js:1568-1577) -->
                         <StackPanel x:Name="pageSystem" IsVisible="False" Spacing="12">
                             <StackPanel Spacing="3">
-                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S280}" />
+                                <TextBlock FontSize="{StaticResource V2FluxFontSectionTitle}" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S280}" />
                                 <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S281}" />
                             </StackPanel>
 
@@ -612,7 +612,7 @@
                         <!-- 4: Режим TUN (1-to-1 with app.js:1444-1468) -->
                         <StackPanel x:Name="pageTun" IsVisible="False" Spacing="12">
                             <StackPanel Spacing="3">
-                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S302}" />
+                                <TextBlock FontSize="{StaticResource V2FluxFontSectionTitle}" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S302}" />
                                 <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S303}" />
                             </StackPanel>
 
@@ -732,7 +732,7 @@
                         <!-- 5: Ядро -->
                         <StackPanel x:Name="pageCore" IsVisible="False" Spacing="12">
                             <StackPanel Spacing="3">
-                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S325}" />
+                                <TextBlock FontSize="{StaticResource V2FluxFontSectionTitle}" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S325}" />
                                 <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S326}" />
                             </StackPanel>
 
@@ -896,7 +896,7 @@
                         <!-- 6: DNS и шаблоны -->
                         <StackPanel x:Name="pageDns" IsVisible="False" Spacing="12">
                             <StackPanel Spacing="3">
-                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S348}" />
+                                <TextBlock FontSize="{StaticResource V2FluxFontSectionTitle}" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S348}" />
                                 <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S349}" />
                             </StackPanel>
                             <Border Classes="v2f-s-row">
@@ -931,7 +931,7 @@
                         <!-- 7: Тесты скорости -->
                         <StackPanel x:Name="pageSpeed" IsVisible="False" Spacing="12">
                             <StackPanel Spacing="3">
-                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S357}" />
+                                <TextBlock FontSize="{StaticResource V2FluxFontSectionTitle}" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S357}" />
                                 <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S358}" />
                             </StackPanel>
                             <Border Classes="v2f-s-row">
@@ -976,7 +976,7 @@
                         <!-- 8: Типы ядер -->
                         <StackPanel x:Name="pageCores" IsVisible="False" Spacing="12">
                             <StackPanel Spacing="3">
-                                <TextBlock FontSize="18.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S366}" />
+                                <TextBlock FontSize="{StaticResource V2FluxFontSectionTitle}" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S366}" />
                                 <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S367}" />
                             </StackPanel>
 

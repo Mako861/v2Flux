@@ -8,35 +8,38 @@ internal static class CoreHealth
     {
         if (snapshot.HardGuardArmed)
         {
-            return new(ClientHealthState.Error, "⛔ Проблема: сеть заблокирована Kill Switch",
-                "Снимите Kill Switch переключателем в статус-баре или трее либо через меню v2Flux → «Снять Kill Switch сейчас» в главном окне.");
+            return new(ClientHealthState.Error, "⛔ Сеть заблокирована (Kill Switch)",
+                "Нажмите «Снять KS» или выключите Kill Switch, чтобы вернуть сеть.");
         }
         if (snapshot.GuardProblem)
         {
-            return new(ClientHealthState.Warning, "⚠️ Проблема в Kill Switch", "Проверьте настройки Kill Switch.");
+            return new(ClientHealthState.Warning, "⚠️ Сбой Kill Switch",
+                "Откройте настройки защиты или перезапустите VPN.");
         }
         if (snapshot.Stage is ConnectionStage.Connecting or ConnectionStage.Switching or ConnectionStage.Disconnecting)
         {
-            return new(ClientHealthState.Info, "ℹ️ Применяем изменения…", "Ожидаем завершения запуска или остановки VPN.");
+            return new(ClientHealthState.Info, "ℹ️ Применяем…",
+                "Обновляем состояние туннеля и ядер.");
         }
         if (!snapshot.DesiredTun && snapshot.LastError != "stop-failed")
         {
-            return new(ClientHealthState.Info, "ℹ️ VPN выключен (TUN OFF)", "Включите TUN, чтобы использовать VPN.");
+            return new(ClientHealthState.Info, "ℹ️ VPN выключен",
+                "Трафик идёт напрямую. Нажмите кнопку ниже, чтобы подключиться.");
         }
         var errorStatus = snapshot.LastError switch
         {
-            "tun-lost" => new Status(ClientHealthState.Error, "⛔ Ошибка: TUN потерян – трафик идёт DIRECT",
-                "Адаптер TUN исчез. VPN остановлен, трафик идёт напрямую (DIRECT). Проверьте Wintun и перезапустите профиль."),
-            "core-exit" => new Status(ClientHealthState.Error, "⛔ Ошибка: ядро остановилось – трафик идёт DIRECT",
-                "Ядро неожиданно завершило работу. VPN остановлен, трафик идёт напрямую (DIRECT). Перезапустите профиль или выключите TUN."),
+            "tun-lost" => new Status(ClientHealthState.Error, "⛔ Туннель потерян – трафик напрямую",
+                "Адаптер TUN отключился. Перезапустите профиль или проверьте драйвер Wintun."),
+            "core-exit" => new Status(ClientHealthState.Error, "⛔ Ядро остановлено – трафик напрямую",
+                "Ядро неожиданно завершило работу. Перезапустите профиль или выключите VPN."),
             "privileges-denied" => new Status(ClientHealthState.Warning, "⚠️ Нужны права администратора",
-                "Недостаточно прав для запуска VPN. Проверьте права администратора."),
-            "validation-failed" => new Status(ClientHealthState.Warning, "⚠️ Не удалось применить изменения",
-                "Конфигурация не прошла проверку. Проверьте настройки профиля."),
-            "missing-profile" => new Status(ClientHealthState.Warning, "⚠️ Не удалось применить изменения",
-                "Профиль не найден. Выберите доступный профиль."),
-            "stop-failed" => new Status(ClientHealthState.Warning, "⚠️ Не удалось применить изменения",
-                "Не удалось остановить VPN. Проверьте журнал и повторите остановку."),
+                "Недостаточно прав для запуска TUN. Запустите v2Flux от имени администратора."),
+            "validation-failed" => new Status(ClientHealthState.Warning, "⚠️ Ошибка конфигурации",
+                "Профиль не прошёл проверку. Проверьте его параметры."),
+            "missing-profile" => new Status(ClientHealthState.Warning, "⚠️ Профиль не выбран",
+                "Профиль не найден. Выберите сервер из списка слева."),
+            "stop-failed" => new Status(ClientHealthState.Warning, "⚠️ Не удалось остановить VPN",
+                "Не удалось остановить VPN. Повторите отключение или проверьте логи."),
             _ => null
         };
         if (errorStatus != null)
@@ -46,34 +49,35 @@ internal static class CoreHealth
         if (!snapshot.PairAlive || !snapshot.UsesTun || string.IsNullOrWhiteSpace(snapshot.RunningProfileId)
             || string.IsNullOrWhiteSpace(snapshot.RequestedProfileId))
         {
-            return new(ClientHealthState.Warning, "⚠️ TUN включён, но VPN не запущен",
-                "Выберите и запустите профиль или выключите TUN.");
+            return new(ClientHealthState.Warning, "⚠️ VPN не запущен",
+                "Выберите профиль и нажмите кнопку подключения.");
         }
         if (!snapshot.ActualTun)
         {
-            return new(ClientHealthState.Warning, "⚠️ Ядра запущены, но TUN не поднялся",
-                "Mihomo работает, но сетевой адаптер TUN не найден. Проверьте права администратора, Wintun и порты; при необходимости перезапустите профиль.");
+            return new(ClientHealthState.Warning, "⚠️ Адаптер TUN не запущен",
+                "Ядра работают, но адаптер TUN не поднялся. Проверьте права администратора и Wintun.");
         }
         if (snapshot.Managed && !snapshot.ControllerReady)
         {
-            return new(ClientHealthState.Warning, "⚠️ Ядра запущены, но контроллер не готов",
-                "Не удалось подтвердить готовность контроллера Mihomo. Проверьте конфигурацию и перезапустите профиль.");
+            return new(ClientHealthState.Warning, "⚠️ Контроллер Mihomo не отвечает",
+                "Перезапустите профиль или проверьте логи.");
         }
         if (snapshot.Managed && !snapshot.BridgeReady)
         {
-            return new(ClientHealthState.Warning, "⚠️ Ядра запущены, но мост не готов",
-                "Не удалось подтвердить готовность моста между ядрами. Проверьте журнал и перезапустите профиль.");
+            return new(ClientHealthState.Warning, "⚠️ Мост ядер не готов",
+                "Перезапустите профиль или проверьте логи.");
         }
         if (snapshot.RunningProfileId != snapshot.RequestedProfileId)
         {
-            return new(ClientHealthState.Warning, "⚠️ Выбранный профиль ещё не применён",
-                "VPN работает с прежней конфигурацией. Повторите активацию выбранного профиля.");
+            return new(ClientHealthState.Warning, "⚠️ Профиль не применён",
+                "Активен прежний сервер. Нажмите на нужный профиль ещё раз.");
         }
         if (snapshot.LastError != null)
         {
-            return new(ClientHealthState.Warning, "⚠️ Не удалось применить изменения", "Проверьте лог запуска и повторите применение профиля.");
+            return new(ClientHealthState.Warning, "⚠️ Не удалось применить изменения",
+                "Проверьте логи запуска и повторите подключение.");
         }
-        return new(ClientHealthState.Success, "✅ TUN и ядра готовы",
-            "Локальные ядра и TUN готовы. Доступность внешних сайтов проверяется отдельно через Speedtest или соединения.");
+        return new(ClientHealthState.Success, "✅ VPN подключён",
+            "Туннель и ядра активны. Для проверки канала нажмите «Проверить пинг».");
     }
 }

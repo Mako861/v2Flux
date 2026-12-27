@@ -150,22 +150,37 @@ public class ConnectionStateTests
     public async Task ApplyRoutingHandlesUnchangedSaveFailureAndHotReload()
     {
         var config = new ServiceLib.Models.Configs.Config { V2FluxItem = new() { RoutingMode = "rule" } };
-        var host = new StubHost();
+        var host = new StubHost { ClashControllerPort = 9090, ClashControllerSecret = "tok" };
         var saveResult = 0;
-        var service = new ConnectionService(new ServiceLib.Manager.CoreManager(), () => config, () => host, () => Task.FromResult(saveResult));
+        var closedUrls = new List<string>();
+        var service = new ConnectionService(
+            new ServiceLib.Manager.CoreManager(),
+            () => config,
+            () => host,
+            () => Task.FromResult(saveResult),
+            (url, _) =>
+            {
+                closedUrls.Add(url);
+                return Task.CompletedTask;
+            });
 
         await Assert.That((await service.ApplyRoutingAsync("rule")).Outcome).IsEqualTo(ConnectionOutcome.Unchanged);
+        await Assert.That(closedUrls).IsEmpty();
 
         saveResult = 1;
         await Assert.That((await service.ApplyRoutingAsync("global")).Outcome).IsEqualTo(ConnectionOutcome.SaveFailed);
         await Assert.That(config.V2FluxItem.RoutingMode).IsEqualTo("rule");
+        await Assert.That(closedUrls).IsEmpty();
 
         saveResult = 0;
         host.HotReloadResult = new(true, null, null);
         await Assert.That((await service.ApplyRoutingAsync("global")).Outcome).IsEqualTo(ConnectionOutcome.Applied);
+        await Assert.That(closedUrls.Count).IsEqualTo(1);
+        await Assert.That(closedUrls[0]).IsEqualTo("http://127.0.0.1:9090");
 
         host.HotReloadResult = new(false, "tun changed", null);
         await Assert.That((await service.ApplyRoutingAsync("rule")).Outcome).IsEqualTo(ConnectionOutcome.ReloadRequired);
+        await Assert.That(closedUrls.Count).IsEqualTo(1);
     }
 
     [Test]
@@ -187,8 +202,8 @@ public class ConnectionStateTests
         public ServiceLib.Models.Dto.RetResult DisarmResult { get; set; } = new(true, null, null);
         public bool IsEnabled => true;
         public bool KillSwitchEnabled => false;
-        public string? ClashControllerSecret => null;
-        public int? ClashControllerPort => null;
+        public string? ClashControllerSecret { get; set; }
+        public int? ClashControllerPort { get; set; }
         public int? RunningBridgePort => null;
         public int? RunningProtectPort => null;
         public bool IsTunOnlyMode => true;

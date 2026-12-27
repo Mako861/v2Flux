@@ -140,9 +140,17 @@ public class HomeViewTests
                 var panel = home.FindControl<Panel>("panelTrafficHost")!;
                 if (panel.IsVisible)
                 {
-                    throw new InvalidOperationException("Traffic panel must be hidden when statistics and real-time speed are both disabled.");
+                    throw new InvalidOperationException("Traffic panel must be hidden when real-time speed is disabled.");
                 }
 
+                config.GuiItem.EnableStatistics = true;
+                home.ReloadTrafficVisibility();
+                if (panel.IsVisible)
+                {
+                    throw new InvalidOperationException("Traffic panel must stay hidden when only statistics saving is enabled.");
+                }
+
+                config.GuiItem.EnableStatistics = false;
                 config.GuiItem.DisplayRealTimeSpeed = true;
                 home.ReloadTrafficVisibility();
                 if (!panel.IsVisible)
@@ -267,6 +275,80 @@ public class HomeViewTests
             finally
             {
                 v2rayN.Desktop.Common.V2FluxLocalization.Apply(prevLang);
+            }
+        });
+    }
+
+    [Test]
+    public async Task HidingTrafficPanelStopsSamplerAndIgnoresSpeedUpdates()
+    {
+        await HeadlessUiSession.RunAsync(async () =>
+        {
+            var config = ConfigTextHandler.Config;
+            var origSpeed = config.GuiItem.DisplayRealTimeSpeed;
+            var origHide = config.V2FluxItem.HideHomeTraffic;
+            var status = ServiceLib.ViewModels.StatusBarViewModel.Instance;
+            var origProxy = status.SpeedProxyDisplay;
+            var origDirect = status.SpeedDirectDisplay;
+
+            config.GuiItem.DisplayRealTimeSpeed = true;
+            config.V2FluxItem.HideHomeTraffic = false;
+
+            var home = new V2FluxHomeView(edit =>
+            {
+                edit(config);
+                return Task.FromResult(0);
+            }, _ => { });
+            var host = new Window { Content = home, Width = 1280, Height = 800 };
+            try
+            {
+                host.Show();
+                host.UpdateLayout();
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+
+                var polyDown = home.FindControl<Avalonia.Controls.Shapes.Polyline>("polyTrafficDown")!;
+                var polyUp = home.FindControl<Avalonia.Controls.Shapes.Polyline>("polyTrafficUp")!;
+                var txtProxy = home.FindControl<TextBlock>("txtSpeedProxy")!;
+                var txtDirect = home.FindControl<TextBlock>("txtSpeedDirect")!;
+
+                home.AddTrafficSample(1024, 2048);
+                home.AddTrafficSample(2048, 4096);
+                if (polyDown.Points.Count != 2 || polyUp.Points.Count != 2)
+                {
+                    throw new InvalidOperationException("Expected traffic chart points while panel is expanded.");
+                }
+
+                await home.SetTrafficHiddenAsync(true);
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+
+                if (home.IsTrafficSamplerRunning)
+                {
+                    throw new InvalidOperationException("Traffic sampler must stop when the traffic card is hidden.");
+                }
+
+                if (polyDown.Points.Count != 0 || polyUp.Points.Count != 0)
+                {
+                    throw new InvalidOperationException("Hidden traffic card must clear chart polyline points.");
+                }
+
+                var proxyBefore = txtProxy.Text;
+                var directBefore = txtDirect.Text;
+                status.SpeedProxyDisplay = "999 МБ/с";
+                status.SpeedDirectDisplay = "888 МБ/с";
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+
+                if (txtProxy.Text != proxyBefore || txtDirect.Text != directBefore)
+                {
+                    throw new InvalidOperationException($"Hidden traffic card must ignore SpeedProxy/Direct updates: got '{txtProxy.Text}' / '{txtDirect.Text}'.");
+                }
+            }
+            finally
+            {
+                host.Close();
+                config.GuiItem.DisplayRealTimeSpeed = origSpeed;
+                config.V2FluxItem.HideHomeTraffic = origHide;
+                status.SpeedProxyDisplay = origProxy;
+                status.SpeedDirectDisplay = origDirect;
             }
         });
     }

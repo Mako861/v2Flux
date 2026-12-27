@@ -1,3 +1,7 @@
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using ServiceLib.V2Flux;
 using v2rayN.Desktop.Common;
@@ -9,6 +13,7 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
     private static Config _config;
     private static readonly string _tag = "ClashConnectionsView";
     private bool _killingProcess;
+    private TopLevel? _hookedTopLevel;
 
     public ClashConnectionsView()
     {
@@ -21,6 +26,10 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
         menuCopyRule.Click += CopyRule_Click;
         btnKillProcess.Click += KillProcess_Click;
         menuKillProcess.Click += KillProcess_Click;
+        btnCloseDetails.Click += (_, _) => ClearSelection();
+        KeyDown += ClashConnectionsView_KeyDown;
+        AttachedToVisualTree += OnAttachedToVisualTree;
+        DetachedFromVisualTree += OnDetachedFromVisualTree;
 
         this.WhenActivated(disposables =>
         {
@@ -35,6 +44,7 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
             this.Bind(ViewModel, vm => vm.HostFilter, v => v.txtHostFilter.Text).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.ConnectionCloseAllCmd, v => v.btnConnectionCloseAll).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.AutoRefresh, v => v.togAutoRefresh.IsChecked).DisposeWith(disposables);
+            this.Bind(ViewModel, vm => vm.StableOrder, v => v.togStableOrder.IsChecked).DisposeWith(disposables);
 
             AppEvents.AppExitRequested
               .AsObservable()
@@ -125,6 +135,84 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
     private void btnClose_Click(object? sender, RoutedEventArgs e)
     {
         ViewModel?.ClashConnectionClose(false);
+    }
+
+    private void ClearSelection()
+    {
+        lstConnections.SelectedItem = null;
+        if (ViewModel is not null)
+        {
+            ViewModel.SelectedSource = null;
+        }
+    }
+
+    private void ClashConnectionsView_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && ViewModel?.SelectedSource is not null)
+        {
+            ClearSelection();
+            e.Handled = true;
+        }
+    }
+
+    private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        var topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel is null || ReferenceEquals(_hookedTopLevel, topLevel))
+        {
+            return;
+        }
+        DetachTopLevelHook();
+        _hookedTopLevel = topLevel;
+        _hookedTopLevel.AddHandler(InputElement.PointerPressedEvent, OnTopLevelPointerPressed, RoutingStrategies.Tunnel);
+    }
+
+    private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+        => DetachTopLevelHook();
+
+    private void DetachTopLevelHook()
+    {
+        if (_hookedTopLevel is not null)
+        {
+            _hookedTopLevel.RemoveHandler(InputElement.PointerPressedEvent, OnTopLevelPointerPressed);
+            _hookedTopLevel = null;
+        }
+    }
+
+    private void OnTopLevelPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!IsVisible || ViewModel?.SelectedSource is null)
+        {
+            return;
+        }
+
+        var insideDetails = false;
+        var insideGrid = false;
+        var insideInteractiveGridPart = false;
+        for (var visual = e.Source as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (ReferenceEquals(visual, panelConnectionDetails))
+            {
+                insideDetails = true;
+                break;
+            }
+            if (visual is DataGridRow or DataGridColumnHeader or ScrollBar)
+            {
+                insideInteractiveGridPart = true;
+            }
+            if (ReferenceEquals(visual, lstConnections))
+            {
+                insideGrid = true;
+                break;
+            }
+        }
+
+        if (insideDetails || (insideGrid && insideInteractiveGridPart))
+        {
+            return;
+        }
+
+        ClearSelection();
     }
 
     #region UI

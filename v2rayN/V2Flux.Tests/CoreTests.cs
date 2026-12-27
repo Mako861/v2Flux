@@ -605,7 +605,8 @@ public class CoreTests
         var converted = new ConvertedRules(["DOMAIN,first.test,REJECT"], new());
         var yaml = MihomoConfigGenerator.Generate(new(Plan(), converted, rules));
         var index = yaml.IndexOf(@"PROCESS-PATH-WILDCARD,C:\Apps\qBittorrent\*,DIRECT", StringComparison.Ordinal);
-        await Assert.That(index).IsGreaterThan(yaml.IndexOf("DOMAIN,first.test,REJECT", StringComparison.Ordinal));
+        await Assert.That(index).IsGreaterThan(yaml.IndexOf("GEOIP,private,DIRECT,no-resolve", StringComparison.Ordinal));
+        await Assert.That(index).IsLessThan(yaml.IndexOf("DOMAIN,first.test,REJECT", StringComparison.Ordinal));
         await Assert.That(index).IsLessThan(yaml.IndexOf("MATCH,→ Xray", StringComparison.Ordinal));
         await Assert.That(rules.Single().Value).IsEqualTo(@"C:\Apps\qBittorrent\*");
     }

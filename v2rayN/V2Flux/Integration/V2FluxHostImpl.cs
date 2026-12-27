@@ -85,6 +85,9 @@ public sealed class V2FluxHostImpl : IV2FluxHost
     public Task<bool> VerifyRulesAsync(ProfileItem? preNode, CancellationToken token)
         => _managedController.VerifyRulesAsync(preNode, token);
 
+    public string? GetPreparedValidationKey(ProfileItem? node)
+        => _managedPlans.GetPreparedValidationKey(node);
+
     public int? RunningBridgePort
         => _planStore.TryGetRunning(out var state) ? state.Plan.BridgePort : null;
     public int? RunningProtectPort
@@ -127,6 +130,10 @@ public sealed class V2FluxHostImpl : IV2FluxHost
             return;
         }
         Config.SystemProxyItem ??= new();
+        if (Config.SystemProxyItem.SysProxyType == ESysProxyType.ForcedClear)
+        {
+            return;
+        }
         Config.SystemProxyItem.SysProxyType = ESysProxyType.ForcedClear;
         await SysProxyHandler.UpdateSysProxy(Config, true);
         await ConfigTextHandler.SaveConfig();

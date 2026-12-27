@@ -50,6 +50,7 @@ public class UiArchitectureGuardTests
             "V2FluxItem.KillSwitchHard",
             "V2FluxItem.HardKillSwitchIntroShown",
             "V2FluxItem.OnboardingShown",
+            "V2FluxItem.MinimalHomeMode",
             "V2FluxItem.ExpiryReminderShownBucket",
 
             // TunModeItem fields managed outside V2FluxSettingsView (Home/Tray/OptionSettingWindow)

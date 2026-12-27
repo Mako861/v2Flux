@@ -16,7 +16,7 @@
                 <StackPanel Grid.Column="0" Spacing="2">
                     <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S087}" />
                     <TextBlock
-                        FontSize="23"
+                        FontSize="{StaticResource V2FluxFontPageTitle}"
                         FontWeight="SemiBold"
                         Foreground="{DynamicResource V2FluxTextStrongBrush}"
                         Text="{DynamicResource V2F_S088}" />

@@ -20,7 +20,7 @@
                     Text="{DynamicResource V2F_S091}" />
                 <TextBlock
                     x:Name="txtTitle"
-                    FontSize="18.5"
+                    FontSize="{StaticResource V2FluxFontDialogTitle}"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
                     Text="{DynamicResource V2F_S092}" />

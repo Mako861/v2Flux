@@ -168,6 +168,7 @@ public sealed class CoreInfoManager
                     {
                         { Global.XrayLocalAsset, Utils.GetBinPath("") },
                         { Global.XrayLocalCert, Utils.GetBinPath("") },
+                        { "GOGC", "30" },
                     },
                 },
 
@@ -189,6 +190,10 @@ public sealed class CoreInfoManager
                     DownloadUrlOSXArm64 = urlMihomo + "/download/{0}/mihomo-darwin-arm64-{0}.gz",
                     Match = "Mihomo",
                     VersionArg = "-v",
+                    Environment = new Dictionary<string, string?>()
+                    {
+                        { "GOGC", "25" },
+                    },
                 },
 
                 new CoreInfo

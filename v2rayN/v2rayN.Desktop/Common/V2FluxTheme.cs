@@ -52,74 +52,74 @@ public static class V2FluxTheme
         [nameof(ETheme.V2Flux)] = new(
             Name: nameof(ETheme.V2Flux),
             IsLight: false,
-            Bg: "#130F1E",
-            Panel: "#1D172B",
-            Panel2: "#241D35",
-            Panel3: "#2D2442",
-            InputBg: "#161122",
-            SurfaceSubtle: "#09FFFFFF",
-            SurfaceHover: "#13FFFFFF",
-            Border: "#322A44",
-            BorderStrong: "#4A3C5D",
-            Text: "#DCD5E8",
-            TextStrong: "#ECE6F4",
-            Muted: "#BEB5CD",
-            Dim: "#A197B3",
-            Accent: "#CDB5F5",
-            AccentStrong: "#A782EE",
-            AccentSoft: "#2D2542",
-            AccentBorder: "#554873",
-            Amber: "#ECC47C",
-            Success: "#82D4AE",
-            Warning: "#E8C074",
-            Danger: "#EB96A0",
-            DangerBg: "#3A2532",
-            Info: "#8FA3D6",
-            HeroStart: "#221B34",
-            HeroEnd: "#161122",
-            OrbInner: "#2C2342",
-            OrbOuter: "#1C162B",
-            OrbOnInner: "#342654",
-            OrbOnOuter: "#201834",
-            SuccessSoft: "#1F82D4AE",
-            WarningSoft: "#21E8C074",
-            NavBg: "#E01C162A"),
+            Bg: "#0A0814",
+            Panel: "#120F21",
+            Panel2: "#19152E",
+            Panel3: "#221C3D",
+            InputBg: "#0D0A1A",
+            SurfaceSubtle: "#0AFFFFFF",
+            SurfaceHover: "#14FFFFFF",
+            Border: "#282145",
+            BorderStrong: "#3B3163",
+            Text: "#E4DFF2",
+            TextStrong: "#F4F1FC",
+            Muted: "#B8B0CF",
+            Dim: "#8E85A8",
+            Accent: "#B794FF",
+            AccentStrong: "#8B5CF6",
+            AccentSoft: "#221942",
+            AccentBorder: "#5B3FA8",
+            Amber: "#F5C26B",
+            Success: "#6EE7B7",
+            Warning: "#F5C26B",
+            Danger: "#F48B98",
+            DangerBg: "#361D2B",
+            Info: "#93C5FD",
+            HeroStart: "#17122D",
+            HeroEnd: "#0B0917",
+            OrbInner: "#231B42",
+            OrbOuter: "#120E22",
+            OrbOnInner: "#261B4A",
+            OrbOnOuter: "#140E28",
+            SuccessSoft: "#1F6EE7B7",
+            WarningSoft: "#21F5C26B",
+            NavBg: "#E60F0C1C"),
 
         [nameof(ETheme.V2FluxLight)] = new(
             Name: nameof(ETheme.V2FluxLight),
             IsLight: true,
-            Bg: "#F3EFF8",
-            Panel: "#FFFFFF",
-            Panel2: "#F7F4FC",
-            Panel3: "#EEE8F7",
-            InputBg: "#FFFFFF",
+            Bg: "#DBD4C8",
+            Panel: "#E7E0D5",
+            Panel2: "#DED6C9",
+            Panel3: "#D3C9BA",
+            InputBg: "#ECE6DC",
             SurfaceSubtle: "#092E1A54",
             SurfaceHover: "#132E1A54",
-            Border: "#DFD8EA",
-            BorderStrong: "#C5BAD6",
-            Text: "#1C152B",
-            TextStrong: "#120B20",
-            Muted: "#4B3F63",
-            Dim: "#6E6185",
-            Accent: "#6D3FD1",
-            AccentStrong: "#5B2FC2",
-            AccentSoft: "#EFEAF9",
-            AccentBorder: "#C9B9EA",
-            Amber: "#B4690E",
-            Success: "#0D8A5A",
-            Warning: "#B45309",
-            Danger: "#C81E3F",
-            DangerBg: "#FAE8EC",
+            Border: "#C4B9A9",
+            BorderStrong: "#ACA08F",
+            Text: "#2B2430",
+            TextStrong: "#1D1722",
+            Muted: "#574D5E",
+            Dim: "#73687B",
+            Accent: "#6746A8",
+            AccentStrong: "#563794",
+            AccentSoft: "#D8CFE3",
+            AccentBorder: "#B3A2CC",
+            Amber: "#965812",
+            Success: "#246E4E",
+            Warning: "#965812",
+            Danger: "#A83248",
+            DangerBg: "#E6CFD4",
             Info: "#3B5CCC",
-            HeroStart: "#FFFFFF",
-            HeroEnd: "#F7F3FC",
-            OrbInner: "#FFFFFF",
-            OrbOuter: "#ECE6F4",
-            OrbOnInner: "#FFFFFF",
-            OrbOnOuter: "#EFE7FB",
-            SuccessSoft: "#1C0D8A5A",
-            WarningSoft: "#1CB45309",
-            NavBg: "#E0FFFFFF"),
+            HeroStart: "#E6DFD4",
+            HeroEnd: "#D9D1C4",
+            OrbInner: "#E8E1D6",
+            OrbOuter: "#D2C8B9",
+            OrbOnInner: "#DCD3E3",
+            OrbOnOuter: "#C6B9D3",
+            SuccessSoft: "#1C246E4E",
+            WarningSoft: "#1C965812",
+            NavBg: "#EBE3DCD1"),
 
         [nameof(ETheme.SimpleGrayDark)] = new(
             Name: nameof(ETheme.SimpleGrayDark),
@@ -160,38 +160,38 @@ public static class V2FluxTheme
         [nameof(ETheme.SimpleGrayLight)] = new(
             Name: nameof(ETheme.SimpleGrayLight),
             IsLight: true,
-            Bg: "#F2F2F7",
-            Panel: "#FFFFFF",
-            Panel2: "#F7F7FA",
-            Panel3: "#EDEDF2",
-            InputBg: "#FFFFFF",
+            Bg: "#D8D5CE",
+            Panel: "#E4E1DA",
+            Panel2: "#DBD8D0",
+            Panel3: "#D0CCC3",
+            InputBg: "#EAE7E1",
             SurfaceSubtle: "#09000000",
             SurfaceHover: "#11000000",
-            Border: "#DCDCE0",
-            BorderStrong: "#C7C7CC",
-            Text: "#1C1C1E",
-            TextStrong: "#111113",
-            Muted: "#48484A",
-            Dim: "#6E6E73",
-            Accent: "#007AFF",
-            AccentStrong: "#0062CC",
-            AccentSoft: "#E3F0FF",
-            AccentBorder: "#ADD2FF",
-            Amber: "#D97706",
-            Success: "#28A745",
-            Warning: "#D97706",
-            Danger: "#DC2626",
-            DangerBg: "#FCE9E9",
+            Border: "#C1BDB4",
+            BorderStrong: "#A9A49A",
+            Text: "#252422",
+            TextStrong: "#181715",
+            Muted: "#52504B",
+            Dim: "#6E6B64",
+            Accent: "#2F5FA8",
+            AccentStrong: "#244E8F",
+            AccentSoft: "#CFD9E8",
+            AccentBorder: "#9DB4D6",
+            Amber: "#965A12",
+            Success: "#256B45",
+            Warning: "#965A12",
+            Danger: "#AD3434",
+            DangerBg: "#E6D1D1",
             Info: "#0284C7",
-            HeroStart: "#FFFFFF",
-            HeroEnd: "#FAFAFC",
-            OrbInner: "#F7F7FA",
-            OrbOuter: "#ECECF0",
-            OrbOnInner: "#F2FBF5",
-            OrbOnOuter: "#E3F5E8",
-            SuccessSoft: "#1C28A745",
-            WarningSoft: "#1CD97706",
-            NavBg: "#EBFFFFFF"),
+            HeroStart: "#E3E0D9",
+            HeroEnd: "#D7D3CB",
+            OrbInner: "#E6E3DC",
+            OrbOuter: "#CFCBC2",
+            OrbOnInner: "#D3DFD6",
+            OrbOnOuter: "#BFCEBF",
+            SuccessSoft: "#1C256B45",
+            WarningSoft: "#1C965A12",
+            NavBg: "#EBE0DDD6"),
 
         [nameof(ETheme.Midnight)] = new(
             Name: nameof(ETheme.Midnight),
@@ -368,36 +368,65 @@ public static class V2FluxTheme
             ]
         };
 
+        static Color BlendOpaque(Color baseColor, Color tint, double amount)
+        {
+            var clamped = Math.Clamp(amount, 0.0, 1.0);
+            var r = (byte)Math.Round(baseColor.R + ((tint.R - baseColor.R) * clamped));
+            var g = (byte)Math.Round(baseColor.G + ((tint.G - baseColor.G) * clamped));
+            var b = (byte)Math.Round(baseColor.B + ((tint.B - baseColor.B) * clamped));
+            return Color.FromArgb(255, r, g, b);
+        }
+
         var accentColor = Color.Parse(p.Accent);
         var successColor = Color.Parse(p.Success);
-        var orbHighlight = Color.FromArgb(p.IsLight ? (byte)0x55 : (byte)0x38, accentColor.R, accentColor.G, accentColor.B);
-        var orbOnHighlight = Color.FromArgb(p.IsLight ? (byte)0x5C : (byte)0x48, successColor.R, successColor.G, successColor.B);
+        var orbInnerColor = Color.Parse(p.OrbInner);
+        var orbOuterColor = Color.Parse(p.OrbOuter);
+        var orbOnInnerColor = Color.Parse(p.OrbOnInner);
+        var orbOnOuterColor = Color.Parse(p.OrbOnOuter);
+
+        var isOrbitDark = p.Name == nameof(ETheme.V2Flux);
+        var isMidnight = p.Name == nameof(ETheme.Midnight);
+        var accentStrongColor = Color.Parse(p.AccentStrong);
+        var orbOnTintColor = isOrbitDark ? accentStrongColor : successColor;
+        var softPaperHighlight = Color.Parse("#EFECE6");
+
+        Brush("V2FluxOrbOnBorderBrush", isOrbitDark ? "#7C5CC8" : (isMidnight ? p.Accent : p.Success));
+
+        var orbTopStop = p.IsLight
+            ? BlendOpaque(orbInnerColor, softPaperHighlight, 0.25)
+            : BlendOpaque(orbInnerColor, Colors.White, 0.08);
+        var orbOnTopStop = p.IsLight
+            ? BlendOpaque(orbOnInnerColor, softPaperHighlight, 0.25)
+            : BlendOpaque(orbOnInnerColor, isOrbitDark ? accentColor : orbOnTintColor, isOrbitDark ? 0.12 : 0.22);
+        var orbOnMidStop = p.IsLight
+            ? BlendOpaque(orbOnInnerColor, p.Name == nameof(ETheme.V2FluxLight) ? accentColor : successColor, 0.10)
+            : orbOnInnerColor;
 
         d["V2FluxOrbBgBrush"] = new RadialGradientBrush
         {
-            Center = new RelativePoint(0.5, 0.24, RelativeUnit.Relative),
-            GradientOrigin = new RelativePoint(0.5, 0.24, RelativeUnit.Relative),
-            RadiusX = new RelativeScalar(0.76, RelativeUnit.Relative),
-            RadiusY = new RelativeScalar(0.76, RelativeUnit.Relative),
+            Center = new RelativePoint(0.5, 0.25, RelativeUnit.Relative),
+            GradientOrigin = new RelativePoint(0.5, 0.25, RelativeUnit.Relative),
+            RadiusX = new RelativeScalar(0.85, RelativeUnit.Relative),
+            RadiusY = new RelativeScalar(0.85, RelativeUnit.Relative),
             GradientStops =
             [
-                new GradientStop(orbHighlight, 0.0),
-                new GradientStop(Color.Parse(p.OrbInner), 0.45),
-                new GradientStop(Color.Parse(p.OrbOuter), 1.0),
+                new GradientStop(orbTopStop, 0.0),
+                new GradientStop(orbInnerColor, 0.52),
+                new GradientStop(orbOuterColor, 1.0),
             ]
         };
 
         d["V2FluxOrbOnBgBrush"] = new RadialGradientBrush
         {
-            Center = new RelativePoint(0.5, 0.24, RelativeUnit.Relative),
-            GradientOrigin = new RelativePoint(0.5, 0.24, RelativeUnit.Relative),
-            RadiusX = new RelativeScalar(0.76, RelativeUnit.Relative),
-            RadiusY = new RelativeScalar(0.76, RelativeUnit.Relative),
+            Center = new RelativePoint(0.5, 0.25, RelativeUnit.Relative),
+            GradientOrigin = new RelativePoint(0.5, 0.25, RelativeUnit.Relative),
+            RadiusX = new RelativeScalar(0.85, RelativeUnit.Relative),
+            RadiusY = new RelativeScalar(0.85, RelativeUnit.Relative),
             GradientStops =
             [
-                new GradientStop(orbOnHighlight, 0.0),
-                new GradientStop(Color.Parse(p.OrbOnInner), 0.48),
-                new GradientStop(Color.Parse(p.OrbOnOuter), 1.0),
+                new GradientStop(orbOnTopStop, 0.0),
+                new GradientStop(orbOnMidStop, 0.50),
+                new GradientStop(orbOnOuterColor, 1.0),
             ]
         };
 
@@ -409,8 +438,8 @@ public static class V2FluxTheme
             RadiusY = new RelativeScalar(0.5, RelativeUnit.Relative),
             GradientStops =
             [
-                new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x38 : (byte)0x48, accentColor.R, accentColor.G, accentColor.B), 0.0),
-                new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x14 : (byte)0x1C, accentColor.R, accentColor.G, accentColor.B), 0.55),
+                new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x1E : (byte)0x24, accentColor.R, accentColor.G, accentColor.B), 0.0),
+                new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x08 : (byte)0x0A, accentColor.R, accentColor.G, accentColor.B), 0.55),
                 new GradientStop(Colors.Transparent, 1.0),
             ]
         };
@@ -423,11 +452,96 @@ public static class V2FluxTheme
             RadiusY = new RelativeScalar(0.5, RelativeUnit.Relative),
             GradientStops =
             [
-                new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x48 : (byte)0x64, successColor.R, successColor.G, successColor.B), 0.0),
-                new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x1C : (byte)0x28, successColor.R, successColor.G, successColor.B), 0.55),
+                new GradientStop(Color.FromArgb(isOrbitDark ? (byte)0x1E : (p.IsLight ? (byte)0x28 : (byte)0x38), orbOnTintColor.R, orbOnTintColor.G, orbOnTintColor.B), 0.0),
+                new GradientStop(Color.FromArgb(isOrbitDark ? (byte)0x08 : (p.IsLight ? (byte)0x0C : (byte)0x12), orbOnTintColor.R, orbOnTintColor.G, orbOnTintColor.B), 0.55),
                 new GradientStop(Colors.Transparent, 1.0),
             ]
         };
+
+        var isSimpleGray = p.Name is nameof(ETheme.SimpleGrayDark) or nameof(ETheme.SimpleGrayLight);
+        var amberColor = Color.Parse(p.Amber);
+        var borderStrongColor = Color.Parse(p.BorderStrong);
+
+        if (isSimpleGray)
+        {
+            d["V2FluxHeroGlowPrimaryBrush"] = Brushes.Transparent;
+            d["V2FluxHeroGlowSecondaryBrush"] = Brushes.Transparent;
+        }
+        else
+        {
+            d["V2FluxHeroGlowPrimaryBrush"] = new RadialGradientBrush
+            {
+                Center = new RelativePoint(0.5, 0.48, RelativeUnit.Relative),
+                GradientOrigin = new RelativePoint(0.5, 0.48, RelativeUnit.Relative),
+                RadiusX = new RelativeScalar(0.62, RelativeUnit.Relative),
+                RadiusY = new RelativeScalar(0.56, RelativeUnit.Relative),
+                GradientStops =
+                [
+                    new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x24 : (byte)0x32, accentStrongColor.R, accentStrongColor.G, accentStrongColor.B), 0.0),
+                    new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x0E : (byte)0x12, accentStrongColor.R, accentStrongColor.G, accentStrongColor.B), 0.48),
+                    new GradientStop(Colors.Transparent, 1.0),
+                ]
+            };
+
+            d["V2FluxHeroGlowSecondaryBrush"] = new RadialGradientBrush
+            {
+                Center = new RelativePoint(0.82, 0.82, RelativeUnit.Relative),
+                GradientOrigin = new RelativePoint(0.82, 0.82, RelativeUnit.Relative),
+                RadiusX = new RelativeScalar(0.48, RelativeUnit.Relative),
+                RadiusY = new RelativeScalar(0.42, RelativeUnit.Relative),
+                GradientStops =
+                [
+                    new GradientStop(Color.FromArgb(p.IsLight ? (byte)0x1C : (byte)0x20, amberColor.R, amberColor.G, amberColor.B), 0.0),
+                    new GradientStop(Colors.Transparent, 1.0),
+                ]
+            };
+        }
+
+        byte patternAlpha = isSimpleGray ? (byte)0x14 : (p.IsLight ? (byte)0x26 : (byte)0x24);
+        var patternColor = isSimpleGray ? Color.Parse(p.Dim) : accentColor;
+        d["V2FluxHeroPatternBrush"] = BuildHeroPatternBrush(Color.FromArgb(patternAlpha, patternColor.R, patternColor.G, patternColor.B));
+        d["V2FluxHeroPatternMaskBrush"] = new RadialGradientBrush
+        {
+            Center = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+            GradientOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+            RadiusX = new RelativeScalar(0.78, RelativeUnit.Relative),
+            RadiusY = new RelativeScalar(0.76, RelativeUnit.Relative),
+            GradientStops =
+            [
+                new GradientStop(Colors.Black, 0.0),
+                new GradientStop(Colors.Black, 0.32),
+                new GradientStop(Colors.Transparent, 0.98),
+            ]
+        };
+
+        d["V2FluxOrbRingBrush"] = new SolidColorBrush(Color.FromArgb(p.IsLight ? (byte)0x40 : (byte)0x55, borderStrongColor.R, borderStrongColor.G, borderStrongColor.B));
+        var orbPinkStop = p.Name == nameof(ETheme.V2Flux)
+            ? Color.Parse("#EB84C0")
+            : (p.Name == nameof(ETheme.V2FluxLight) ? Color.Parse("#BE185D") : accentStrongColor);
+        d["V2FluxOrbOnRingBrush"] = isOrbitDark
+            ? new ConicGradientBrush
+            {
+                Center = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+                GradientStops =
+                [
+                    new GradientStop(Color.Parse("#8E6CE0"), 0.0),
+                    new GradientStop(Color.Parse("#A8649A"), 0.33),
+                    new GradientStop(Color.Parse("#6366B8"), 0.66),
+                    new GradientStop(Color.Parse("#8E6CE0"), 1.0),
+                ]
+            }
+            : new ConicGradientBrush
+            {
+                Center = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+                GradientStops =
+                [
+                    new GradientStop(accentColor, 0.0),
+                    new GradientStop(orbPinkStop, 0.25),
+                    new GradientStop(amberColor, 0.50),
+                    new GradientStop(successColor, 0.75),
+                    new GradientStop(accentColor, 1.0),
+                ]
+            };
 
         // Semi.Avalonia primary / secondary / tertiary tokens.
         Brush("SemiColorPrimary", p.AccentStrong);
@@ -543,6 +657,109 @@ public static class V2FluxTheme
         d["DataGridDisabledBackground"] = d["SemiColorDisabledFill"];
         d["DataGridScrollBarsSeparatorBackground"] = d["SemiColorFill0"];
         d["DataGridDropLocationIndicatorBackground"] = d["SemiColorPrimary"];
+
+        // Semi ComboBox / ComboBoxItem also resolve SemiColor aliases early; override
+        // their actual keys so dropdown popups (including in the tray popup) always follow
+        // the active v2Flux theme.
+        d["ComboBoxBackground"] = d["V2FluxInputBgBrush"];
+        d["ComboBoxPointeroverBackground"] = d["V2FluxPanel2Brush"];
+        d["ComboBoxPressedBackground"] = d["V2FluxPanel3Brush"];
+        d["ComboBoxBorderBrush"] = d["V2FluxBorderBrush"];
+        d["ComboBoxPointeroverBorderBrush"] = d["V2FluxBorderStrongBrush"];
+        d["ComboBoxFocusBorderBrush"] = d["V2FluxAccentBorderBrush"];
+        d["ComboBoxForeground"] = d["V2FluxTextStrongBrush"];
+        d["ComboBoxPopupBackground"] = d["V2FluxPanelBrush"];
+        d["ComboBoxPopupBorderBrush"] = d["V2FluxBorderStrongBrush"];
+        d["ComboBoxItemForeground"] = d["V2FluxTextBrush"];
+        d["ComboBoxItemPointeroverBackground"] = d["V2FluxSurfaceHoverBrush"];
+        d["ComboBoxItemPointeroverForeground"] = d["V2FluxTextStrongBrush"];
+        d["ComboBoxItemSelectedBackground"] = d["V2FluxAccentSoftBrush"];
+        d["ComboBoxItemSelectedForeground"] = d["V2FluxTextStrongBrush"];
+        d["ComboBoxItemSelectedPointeroverBackground"] = d["V2FluxAccentSoftBrush"];
         return d;
+    }
+
+    private static DrawingBrush BuildHeroPatternBrush(Color strokeColor)
+    {
+        var pen = new Pen(new SolidColorBrush(strokeColor), 1.25)
+        {
+            LineCap = PenLineCap.Round,
+            LineJoin = PenLineJoin.Round
+        };
+
+        var group = new DrawingGroup();
+
+        // Invisible 180x180 bounds rectangle keeps the DrawingBrush tile strictly 180x180.
+        group.Children.Add(new GeometryDrawing
+        {
+            Brush = Brushes.Transparent,
+            Geometry = new RectangleGeometry(new Rect(0, 0, 180, 180))
+        });
+
+        void StrokePath(string pathData)
+        {
+            group.Children.Add(new GeometryDrawing
+            {
+                Pen = pen,
+                Geometry = Geometry.Parse(pathData)
+            });
+        }
+
+        void StrokeEllipse(double cx, double cy, double rx, double ry)
+        {
+            group.Children.Add(new GeometryDrawing
+            {
+                Pen = pen,
+                Geometry = new EllipseGeometry(new Rect(cx - rx, cy - ry, rx * 2, ry * 2))
+            });
+        }
+
+        // Exact 9 minimalist icons from v2Flux-ui-design/styles.css (.hero-pattern).
+        // 1. Shield
+        StrokePath("M28 24l12 4v9c0 8-5 14-12 17-7-3-12-9-12-17v-9l12-4z");
+        // 2. Globe
+        StrokeEllipse(92, 34, 12, 12);
+        StrokePath("M80 34h24M92 22c4 4 6 8 6 12s-2 8-6 12c-4-4-6-8-6-12s2-8 6-12z");
+        // 3. Padlock
+        group.Children.Add(new GeometryDrawing
+        {
+            Pen = pen,
+            Geometry = new RectangleGeometry(new Rect(140, 26, 18, 14), 3, 3)
+        });
+        StrokePath("M144 26v-5a5 5 0 0 1 10 0v5");
+        // 4. Wi-Fi waves
+        StrokePath("M22 92c4-5 12-5 16 0M25 97c2-3 8-3 10 0M30 102h0.01");
+        // 5. Network nodes triangle
+        StrokeEllipse(86, 96, 3, 3);
+        StrokeEllipse(106, 84, 3, 3);
+        StrokeEllipse(108, 108, 3, 3);
+        StrokePath("M89 94l14-8M89 98l16 8M106 87l2 18");
+        // 6. Paper plane
+        StrokePath("M144 92l20-8-7 20-3-9-10-3z");
+        // 7. Key
+        StrokeEllipse(34, 148, 6, 6);
+        StrokePath("M40 148h16M50 148v5M54 148v4");
+        // 8. Radar arc
+        StrokePath("M84 150c6-12 20-12 26 0");
+        StrokeEllipse(97, 149, 2.5, 2.5);
+        // 9. Tilted orbit planet
+        group.Children.Add(new GeometryDrawing
+        {
+            Pen = pen,
+            Geometry = new EllipseGeometry(new Rect(148 - 16, 148 - 7, 32, 14))
+            {
+                Transform = new RotateTransform(-22, 148, 148)
+            }
+        });
+        StrokeEllipse(148, 148, 2.2, 2.2);
+
+        return new DrawingBrush
+        {
+            Drawing = group,
+            TileMode = TileMode.Tile,
+            Stretch = Stretch.None,
+            SourceRect = new RelativeRect(0, 0, 180, 180, RelativeUnit.Absolute),
+            DestinationRect = new RelativeRect(0, 0, 180, 180, RelativeUnit.Absolute)
+        };
     }
 }

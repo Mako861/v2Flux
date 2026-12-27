@@ -172,7 +172,6 @@ public static class MihomoConfigGenerator
         builder.AppendLine("  - 'GEOSITE,private,DIRECT'");
         builder.AppendLine("  - 'GEOIP,private,DIRECT,no-resolve'");
         builder.AppendLine("  #endregion v2Flux system rules");
-        var markerSeen = false;
         if (input.Mode == MihomoMode.Global)
         {
             var directLines = input.ConvertedRules.Lines
@@ -187,17 +186,49 @@ public static class MihomoConfigGenerator
         }
         else
         {
+            var activeUserRules = input.UserRules?.Where(x => x.Enabled).ToList() ?? [];
+            var upRules = activeUserRules.Where(x => x.Placement == UserRulePlacement.Top).ToList();
+            var downRules = activeUserRules.Where(x => x.Placement == UserRulePlacement.Bottom).ToList();
+            var hasUpMarker = input.ConvertedRules.Lines.Contains(XrayRuleConverter.UserUpRulesInsertion);
+            var hasDownMarker = input.ConvertedRules.Lines.Contains(XrayRuleConverter.UserDownRulesInsertion);
+            var hasLegacyMarker = input.ConvertedRules.Lines.Contains(XrayRuleConverter.UserRulesInsertion);
+
+            // Fallback for USER_UP_RULES when absent: below system rules, before subscription rules.
+            if (!hasUpMarker && !hasLegacyMarker)
+            {
+                AppendUserRules(builder, upRules, downRules.Count > 0 ? "v2Flux user up rules" : "v2Flux user rules", skipEmpty: true);
+            }
+
             builder.AppendLine("  #region subscription rules");
             foreach (var line in input.ConvertedRules.Lines)
             {
-                if (line == XrayRuleConverter.UserRulesInsertion)
+                if (line == XrayRuleConverter.UserUpRulesInsertion)
                 {
-                    AppendUserRules(builder, input.UserRules);
-                    markerSeen = true;
+                    AppendUserRules(builder, upRules, "v2Flux user up rules");
                 }
-                else AppendRuleLine(builder, line);
+                else if (line == XrayRuleConverter.UserDownRulesInsertion)
+                {
+                    AppendUserRules(builder, downRules, "v2Flux user down rules");
+                }
+                else if (line == XrayRuleConverter.UserRulesInsertion)
+                {
+                    if (!hasUpMarker)
+                    {
+                        AppendUserRules(builder, upRules);
+                    }
+                }
+                else
+                {
+                    AppendRuleLine(builder, line);
+                }
             }
             builder.AppendLine("  #endregion subscription rules");
+
+            // Fallback for USER_DOWN_RULES when absent: right before final MATCH.
+            if (!hasDownMarker)
+            {
+                AppendUserRules(builder, downRules, "v2Flux user down rules", skipEmpty: true);
+            }
         }
         var fallback = ProxyName;
         if (input.Mode == MihomoMode.Global)
@@ -206,7 +237,6 @@ public static class MihomoConfigGenerator
         }
         else
         {
-            if (!markerSeen) AppendUserRules(builder, input.UserRules);
             if (report.Incomplete) builder.AppendLine("  # warning: incomplete routing conversion; using Xray as the fail-safe fallback.");
             else fallback = input.ConvertedRules.CatchAllPolicy ?? ProxyName;
         }
@@ -216,7 +246,10 @@ public static class MihomoConfigGenerator
     private static bool IsSubscriptionGlobalAllowedRule(string line, bool includeReject)
     {
         var trimmed = line.Trim();
-        if (trimmed.Length == 0 || trimmed.StartsWith('#') || trimmed == XrayRuleConverter.UserRulesInsertion)
+        if (trimmed.Length == 0 || trimmed.StartsWith('#')
+            || trimmed == XrayRuleConverter.UserRulesInsertion
+            || trimmed == XrayRuleConverter.UserUpRulesInsertion
+            || trimmed == XrayRuleConverter.UserDownRulesInsertion)
         {
             return false;
         }

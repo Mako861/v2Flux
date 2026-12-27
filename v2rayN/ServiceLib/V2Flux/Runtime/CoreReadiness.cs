@@ -4,7 +4,7 @@ internal static class CoreReadiness
 {
     private const string _tag = "CoreHandler";
     private static readonly TimeSpan TunReadyTimeout = TimeSpan.FromSeconds(30);
-    private const int TunReadyPollMs = 250;
+    private const int TunReadyPollMs = 75;
 
     /// <summary>
     /// Waits until the managed TUN adapter really exists. A successful core

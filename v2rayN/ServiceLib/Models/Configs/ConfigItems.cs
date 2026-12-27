@@ -95,7 +95,7 @@ public class UIItem
     public string CurrentFontFamily { get; set; }
     public int CurrentFontSize { get; set; }
     public bool EnableDragDropSort { get; set; }
-    public bool DoubleClick2Activate { get; set; } = true;
+    public bool DoubleClick2Activate { get; set; } = false;
     public bool AutoHideStartup { get; set; }
     public bool Hide2TrayWhenClose { get; set; }
     public bool MacOSShowInDock { get; set; }
@@ -210,6 +210,7 @@ public class ClashUIItem
     public bool ProxiesAutoRefresh { get; set; }
     public int ProxiesRefreshInterval { get; set; } = 2;
     public bool ConnectionsAutoRefresh { get; set; }
+    public bool ConnectionsStableOrder { get; set; }
     public int ConnectionsRefreshInterval { get; set; } = 2;
     public List<ColumnItem> ConnectionsColumnItem { get; set; }
 }
@@ -234,6 +235,7 @@ public class V2FluxItem
     public bool OnboardingShown { get; set; }
     public bool ConfirmTunDisable { get; set; } = true;
     public bool HideHomeTraffic { get; set; }
+    public bool MinimalHomeMode { get; set; }
     public string DefaultSubscriptionMode { get; set; } = "v2flux";
     public Dictionary<string, string>? ExpiryReminderShownBucket { get; set; }
     public Dictionary<string, SubHeaderMetadata>? SubMetadata { get; set; }

@@ -1051,4 +1051,25 @@ public partial class ProfilesViewModel : MyReactiveObject
     }
 
     #endregion Subscription
+
+    public async Task ClearProfileStatsAndTestsAsync(string indexId)
+    {
+        if (string.IsNullOrWhiteSpace(indexId))
+        {
+            return;
+        }
+        await StatisticsManager.Instance.ClearServerStatisticsAsync(indexId);
+        await ProfileExManager.Instance.ClearProfileTestResultsAsync(indexId);
+        var item = ProfileItems.FirstOrDefault(p => p.IndexId == indexId);
+        if (item is not null)
+        {
+            item.TodayUp = string.Empty;
+            item.TodayDown = string.Empty;
+            item.TotalUp = string.Empty;
+            item.TotalDown = string.Empty;
+            item.UdpDelay = 0;
+            item.Speed = 0;
+            item.SpeedVal = string.Empty;
+        }
+    }
 }

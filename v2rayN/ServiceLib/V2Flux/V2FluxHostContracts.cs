@@ -62,6 +62,13 @@ public interface IV2FluxPlanHost
     // Null selects the published plan (rollback or redundant reload).
     Task<bool> VerifyRulesAsync(ProfileItem? preNode, CancellationToken token) => Task.FromResult(false);
 
+    /// <summary>
+    /// Returns a stable semantic cache key for a prepared managed config so
+    /// config validation (mihomo -t / xray -test) can skip re-running when only
+    /// per-start random bridge credentials or controller secrets changed.
+    /// </summary>
+    string? GetPreparedValidationKey(ProfileItem? node) => null;
+
     /// <summary>Publishes the prepared plan for the started managed pre-core, if any.</summary>
     Task OnCoreStartedAsync(CoreConfigContext? managedPreContext);
 

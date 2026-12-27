@@ -179,6 +179,30 @@ internal sealed class ManagedPlanService(PlanStore planStore)
         }
     }
 
+    public string? GetPreparedValidationKey(ProfileItem? node)
+    {
+        if (node is null)
+        {
+            return null;
+        }
+        lock (planStore.SyncRoot)
+        {
+            if (planStore.Prepared(node) is { } prepared && !string.IsNullOrEmpty(prepared.ConfigSemanticHash))
+            {
+                return prepared.ConfigSemanticHash;
+            }
+            if (!string.IsNullOrEmpty(node.IndexId) && planStore.TryGet(node.IndexId, out var state) && state.IsAdapted)
+            {
+                if (node.CoreType == ECoreType.mihomo)
+                {
+                    return string.IsNullOrEmpty(state.ConfigSemanticHash) ? null : state.ConfigSemanticHash;
+                }
+                return $"{state.Plan.SourceHash}|{state.Plan.DirectInterface ?? string.Empty}";
+            }
+            return null;
+        }
+    }
+
     private RetResult GeneratePre(CoreConfigContext preContext)
     {
         try

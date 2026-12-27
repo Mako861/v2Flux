@@ -11,10 +11,16 @@ public partial class V2FluxHomeView
     private ViewUpdateScope? _trafficSamplerScope;
 
     private bool IsTrafficMonitoringEnabled =>
-        _config.GuiItem.EnableStatistics || _config.GuiItem.DisplayRealTimeSpeed;
+        _config.GuiItem.DisplayRealTimeSpeed;
 
     private bool IsRealTimeSpeedEnabled =>
         _config.GuiItem.DisplayRealTimeSpeed;
+
+    private bool IsTrafficRenderingActive =>
+        IsRealTimeSpeedEnabled && _config.V2FluxItem?.MinimalHomeMode != true && _config.V2FluxItem?.HideHomeTraffic != true && panelTrafficHost.IsVisible && cardTrafficExpanded.IsVisible;
+
+    internal bool IsTrafficSamplerRunning =>
+        _trafficSampler is not null;
 
     internal async Task SetTrafficHiddenAsync(bool hide)
     {
@@ -64,11 +70,15 @@ public partial class V2FluxHomeView
         cardTrafficExpanded.IsVisible = !hidden;
         cardTrafficCollapsed.IsVisible = hidden;
         SyncTrafficSampler(hidden);
+        if (hidden)
+        {
+            ClearTrafficPoints();
+        }
     }
 
     private void SyncTrafficSampler(bool hidden)
     {
-        var shouldRun = _trafficSamplerScope is not null && IsRealTimeSpeedEnabled && !hidden;
+        var shouldRun = _trafficSamplerScope is not null && IsRealTimeSpeedEnabled && !hidden && _config.V2FluxItem?.MinimalHomeMode != true;
         if (shouldRun)
         {
             if (_trafficSampler is null && _trafficSamplerScope is { } scope)
@@ -97,20 +107,30 @@ public partial class V2FluxHomeView
         _mihomoTrafficActive = false;
     }
 
+    private void ClearTrafficPoints()
+    {
+        _trafficHistory.Clear();
+        polyTrafficDown.Points = new List<Avalonia.Point>();
+        polyTrafficUp.Points = new List<Avalonia.Point>();
+        txtTrafficPeak.Text = Loc.Get("V2F_S078");
+    }
+
     private void ResetTrafficDisplay()
     {
         txtSpeedProxy.Text = "–";
         txtSpeedDirect.Text = "–";
-        _trafficHistory.Clear();
-        RenderTrafficChart();
+        ClearTrafficPoints();
     }
 
     private void UpdateTraffic(long down, long up, bool active)
     {
-        if (!IsRealTimeSpeedEnabled)
+        if (!IsTrafficRenderingActive)
         {
             _mihomoTrafficActive = false;
-            ResetTrafficDisplay();
+            if (!IsRealTimeSpeedEnabled)
+            {
+                ResetTrafficDisplay();
+            }
             return;
         }
 
@@ -146,7 +166,7 @@ public partial class V2FluxHomeView
 
     internal void ApplyResponsiveLayout(double width)
     {
-        if (width <= 0)
+        if (width <= 0 || _config.V2FluxItem?.MinimalHomeMode == true)
         {
             return;
         }
@@ -243,6 +263,11 @@ public partial class V2FluxHomeView
 
     private void RenderTrafficChart()
     {
+        if (!panelTrafficHost.IsVisible || !cardTrafficExpanded.IsVisible)
+        {
+            return;
+        }
+
         var width = canvasTrafficChart.Bounds.Width;
         var height = canvasTrafficChart.Bounds.Height;
         if (width <= 4 || height <= 4 || _trafficHistory.Count == 0)

@@ -86,6 +86,7 @@ internal class Program
     {
         var builder = AppBuilder.Configure<App>()
            .UsePlatformDetect()
+           .With(new SkiaOptions { MaxGpuResourceSizeBytes = 24 * 1024 * 1024 })
            //.WithInterFont()
            .WithFontByDefault()
 #if DEBUG

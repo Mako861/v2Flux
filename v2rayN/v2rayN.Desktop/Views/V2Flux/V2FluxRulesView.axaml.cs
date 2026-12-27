@@ -30,10 +30,26 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
 
     public IReadOnlyList<string> Policies { get; } = ["DIRECT", "PROXY", "REJECT"];
 
+    public ObservableCollection<string> PlacementChoices { get; } = [];
+
+    private void RefreshPlacementChoices()
+    {
+        var top = Loc.Get("V2F_PlacementTop");
+        var bottom = Loc.Get("V2F_PlacementBottom");
+        if (PlacementChoices.Count == 2 && PlacementChoices[0] == top && PlacementChoices[1] == bottom)
+        {
+            return;
+        }
+        PlacementChoices.Clear();
+        PlacementChoices.Add(top);
+        PlacementChoices.Add(bottom);
+    }
+
     public V2FluxRulesView()
     {
         InitializeComponent();
 
+        RefreshPlacementChoices();
         gridRules.ItemsSource = _rows;
         RulesRawEditorTheme.Style(txtRawEditor);
         RulesRawEditorTheme.AttachColorizer(txtRawEditor, ActualThemeVariant);
@@ -59,7 +75,14 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
             RefreshRawStatus();
         };
 
-        btnAdd.Click += (_, _) => AddNewRule();
+        btnAddRule.Click += async (_, _) => await OpenAddRuleDialogAsync();
+        btnRulesHelp.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this) is Window owner)
+            {
+                await new V2FluxDocWindow(Loc.Get("V2F_RulesHelpTitle"), Loc.Get("V2F_RulesHelpBody")).ShowDialog(owner);
+            }
+        };
         btnPickApp.Click += async (_, _) => await PickPathRuleAsync(folderMode: false);
         btnPickFolder.Click += async (_, _) => await PickPathRuleAsync(folderMode: true);
         btnDuplicate.Click += (_, _) => DuplicateSelected();
@@ -107,6 +130,7 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
             _search = txtSearch.Text?.Trim() ?? string.Empty;
             RebuildRows();
         };
+        gridRules.SelectionChanged += (_, _) => UpdateDuplicateButton();
 
         ReloadCurrentRuleSet();
         UpdateLoadedButtons();
@@ -114,6 +138,7 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
 
         Loc.Watch(this, () =>
         {
+            RefreshPlacementChoices();
             btnToggleRaw.Content = Loc.Get(_rawMode ? "V2F_Table" : "V2F_S128");
             UpdateDynamicModeVisibility();
             UpdateLoadedButtons();

@@ -19,7 +19,7 @@
                     Classes="v2f-kicker"
                     Text="{DynamicResource V2F_S177}" />
                 <TextBlock
-                    FontSize="18.5"
+                    FontSize="{StaticResource V2FluxFontDialogTitle}"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
                     Text="{DynamicResource V2F_S043}" />

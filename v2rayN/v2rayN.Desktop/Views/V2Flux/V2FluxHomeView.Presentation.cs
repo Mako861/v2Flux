@@ -127,6 +127,7 @@ public partial class V2FluxHomeView
             txtOrbSub.Text = Loc.Get("V2F_TurnOff");
             icoVpnPower.Foreground = ResolveBrush("V2FluxSuccessBrush");
             orbGlowAura.Fill = ResolveBrush("V2FluxOrbOnGlowBrush");
+            orbAccentRing.Stroke = ResolveBrush("V2FluxOrbOnRingBrush");
         }
         else if (status.IsHealthBusy || (status.EnableTun && status.HealthState == ClientHealthState.Info))
         {
@@ -135,6 +136,7 @@ public partial class V2FluxHomeView
             txtOrbSub.Text = Loc.Get("V2F_Wait");
             icoVpnPower.Foreground = ResolveBrush("V2FluxAccentBrush");
             orbGlowAura.Fill = ResolveBrush("V2FluxOrbGlowBrush");
+            orbAccentRing.Stroke = ResolveBrush("V2FluxOrbRingBrush");
         }
         else
         {
@@ -143,6 +145,7 @@ public partial class V2FluxHomeView
             txtOrbSub.Text = Loc.Get("V2F_S054");
             icoVpnPower.Foreground = ResolveBrush("V2FluxTextStrongBrush");
             orbGlowAura.Fill = ResolveBrush("V2FluxOrbGlowBrush");
+            orbAccentRing.Stroke = ResolveBrush("V2FluxOrbRingBrush");
         }
 
         if (status.IsHealthBusy)
@@ -307,6 +310,122 @@ public partial class V2FluxHomeView
 
         btnRouteRules.Classes.Set("active", status.IsV2FluxRoutingMode && !status.IsV2FluxGlobalMode);
         btnRouteGlobal.Classes.Set("active", status.IsV2FluxRoutingMode && status.IsV2FluxGlobalMode);
+        btnHeroRouteRules.Classes.Set("active", status.IsV2FluxRoutingMode && !status.IsV2FluxGlobalMode);
+        btnHeroRouteGlobal.Classes.Set("active", status.IsV2FluxRoutingMode && status.IsV2FluxGlobalMode);
+        panelHeroMinimalRouting.IsVisible = (_config.V2FluxItem?.MinimalHomeMode == true) && status.IsV2FluxRoutingMode;
+    }
+
+    private async void BtnMinimalMode_Click(object? sender, RoutedEventArgs e)
+    {
+        var next = !(_config.V2FluxItem?.MinimalHomeMode == true);
+        _config.V2FluxItem ??= new();
+        _config.V2FluxItem.MinimalHomeMode = next;
+        ApplyMinimalMode();
+        try
+        {
+            await _saveSettings(c => c.V2FluxItem.MinimalHomeMode = next);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog(nameof(V2FluxHomeView), ex);
+        }
+    }
+
+    private static readonly Geometry CompressIconGeometry = Geometry.Parse(
+        "M4 14h6v6H8v-2.6L4.4 21 3 19.6 6.6 16H4v-2zm16-4h-6V4h2v2.6L19.6 3 21 4.4 17.4 8H20v2z");
+
+    private static readonly Geometry ExpandIconGeometry = Geometry.Parse(
+        "M15 3h6v6h-2V6.4l-4.6 4.6-1.4-1.4L17.6 5H15V3zM9 21H3v-6h2v2.6l4.6-4.6 1.4 1.4L6.4 19H9v2z");
+
+    internal void ApplyMinimalMode()
+    {
+        var minimal = _config.V2FluxItem?.MinimalHomeMode == true;
+        colServers.IsVisible = !minimal;
+        colRight.IsVisible = !minimal;
+        cardProtection.IsVisible = !minimal;
+        txtMinimalMode.Text = Loc.Get(minimal ? "V2F_FullMode" : "V2F_MinimalMode");
+        icoMinimalMode.Data = minimal ? ExpandIconGeometry : CompressIconGeometry;
+        panelHeroMinimalRouting.IsVisible = minimal && StatusBarViewModel.Instance.IsV2FluxRoutingMode;
+        homeRootGrid.Margin = minimal ? new Thickness(10, 8, 10, 10) : new Thickness(16, 12, 16, 16);
+
+        if (minimal)
+        {
+            homeRootGrid.ColumnDefinitions = ColumnDefinitions.Parse("*");
+            homeRootGrid.RowDefinitions = RowDefinitions.Parse("*");
+            homeRootGrid.ColumnSpacing = 0;
+            homeRootGrid.RowSpacing = 0;
+            Grid.SetRow(colHero, 0);
+            Grid.SetColumn(colHero, 0);
+            colHero.MaxWidth = double.PositiveInfinity;
+            colHero.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+            StopTrafficSampler();
+        }
+        else
+        {
+            colHero.MaxWidth = double.PositiveInfinity;
+            _responsiveMode = -1;
+            ApplyResponsiveLayout(Bounds.Width > 0 ? Bounds.Width : 1280);
+            ApplyTrafficVisibility(_config.V2FluxItem?.HideHomeTraffic == true);
+        }
+
+        MinimalModeChanged?.Invoke(minimal);
+    }
+
+    private void PillActiveServer_Tapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (ViewModel is null)
+        {
+            return;
+        }
+        var activeId = _config.IndexId;
+        var items = _serverRows.Count > 0
+            ? _serverRows.Select(r => (r.Profile.IndexId, Label: r.Profile.Remarks ?? string.Empty)).ToList()
+            : ViewModel.ProfilesViewModel.ProfileItems.Select(p => (p.IndexId, Label: p.Remarks ?? string.Empty)).ToList();
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        var stack = new StackPanel { Spacing = 2, MinWidth = Math.Max(260, pillActiveServer.Bounds.Width - 24) };
+        var flyout = new Flyout
+        {
+            Placement = Avalonia.Controls.PlacementMode.TopEdgeAlignedLeft,
+            Content = new ScrollViewer
+            {
+                MaxHeight = 320,
+                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                Content = stack
+            }
+        };
+
+        foreach (var (indexId, label) in items)
+        {
+            var isCurrent = string.Equals(indexId, activeId, StringComparison.Ordinal);
+            var btn = new Button
+            {
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                Padding = new Thickness(10, 7),
+                Content = isCurrent ? $"✓ {label}" : label
+            };
+            btn.Classes.Add("v2f-nav-tab");
+            if (isCurrent)
+            {
+                btn.Classes.Add("active");
+            }
+            var capturedId = indexId;
+            btn.Click += async (_, _) =>
+            {
+                flyout.Hide();
+                if (!string.Equals(capturedId, _config.IndexId, StringComparison.Ordinal))
+                {
+                    await ViewModel.ProfilesViewModel.SetDefaultServer(capturedId);
+                }
+            };
+            stack.Children.Add(btn);
+        }
+
+        flyout.ShowAt(pillActiveServer);
     }
 
     private void UpdateSubscriptionCard()

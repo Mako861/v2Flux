@@ -71,6 +71,20 @@ public class StatisticsManager
         _lstServerStat = [];
     }
 
+    public async Task ClearServerStatisticsAsync(string indexId)
+    {
+        if (string.IsNullOrWhiteSpace(indexId))
+        {
+            return;
+        }
+        await SQLiteHelper.Instance.ExecuteAsync("delete from ServerStatItem where indexId = ?", indexId);
+        if (_serverStatItem?.IndexId == indexId)
+        {
+            _serverStatItem = null;
+        }
+        _lstServerStat?.RemoveAll(t => t.IndexId == indexId);
+    }
+
     public async Task SaveTo()
     {
         try

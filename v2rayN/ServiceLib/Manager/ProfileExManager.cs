@@ -162,6 +162,20 @@ public class ProfileExManager
         IndexIdEnqueue(indexId);
     }
 
+    public async Task ClearProfileTestResultsAsync(string indexId)
+    {
+        if (string.IsNullOrWhiteSpace(indexId))
+        {
+            return;
+        }
+        var profileEx = GetProfileExItem(indexId);
+        profileEx.UdpDelay = 0;
+        profileEx.Speed = 0;
+        profileEx.Message = string.Empty;
+        IndexIdEnqueue(indexId);
+        await SaveTo();
+    }
+
     public void SetTestMessage(string indexId, string message)
     {
         var profileEx = GetProfileExItem(indexId);

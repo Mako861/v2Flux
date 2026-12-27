@@ -31,7 +31,7 @@ internal static class CoreConfigValidator
         }
     }
 
-    private static string BuildValidationKeyCore(ECoreType coreType, string configHash, string exe)
+    internal static string BuildValidationKeyCore(ECoreType coreType, string configHash, string exe)
     {
         var exeInfo = new FileInfo(exe);
         // Validation may load external geo assets; invalidate the cache when
@@ -59,7 +59,7 @@ internal static class CoreConfigValidator
     }
 
     internal static async Task<(bool Success, string? Message)> ValidateConfigContentAsync(
-        ECoreType coreType, string configContent, CoreInfo? info, CancellationToken token)
+        ECoreType coreType, string configContent, CoreInfo? info, CancellationToken token, string? semanticKey = null, bool skipProcessCheck = false)
     {
         string? failureHint = null;
         try
@@ -78,12 +78,14 @@ internal static class CoreConfigValidator
                 V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["config content is empty"]);
                 return (false, $"Конфигурация {coreType} пуста (работающее подключение не остановлено).");
             }
-            if (coreType != ECoreType.Xray)
+            if (coreType != ECoreType.Xray || skipProcessCheck)
             {
                 return (true, null);
             }
 
-            var cacheKey = BuildValidationKeyForContent(coreType, configContent, exe);
+            var cacheKey = !string.IsNullOrWhiteSpace(semanticKey)
+                ? BuildValidationKeyCore(coreType, $"semantic:{semanticKey}", exe)
+                : BuildValidationKeyForContent(coreType, configContent, exe);
             if (cacheKey.Length > 0 && _validatedConfigs.ContainsKey(cacheKey))
             {
                 return (true, null);
@@ -168,7 +170,7 @@ internal static class CoreConfigValidator
     }
 
     internal static async Task<(bool Success, string? Message)> ValidateConfigAsync(
-        ECoreType coreType, string configFile, CoreInfo? info, CancellationToken token)
+        ECoreType coreType, string configFile, CoreInfo? info, CancellationToken token, string? semanticKey = null, bool skipProcessCheck = false)
     {
         string? failureHint = null;
         try
@@ -187,7 +189,7 @@ internal static class CoreConfigValidator
                 V2FluxDiagnosticRecorder.RecordValidationFailure(coreType.ToString(), null, ["config file was not created"]);
                 return (false, $"Файл конфигурации {coreType} не был создан (работающее подключение не остановлено).");
             }
-            if (coreType is not (ECoreType.Xray or ECoreType.mihomo))
+            if (coreType is not (ECoreType.Xray or ECoreType.mihomo) || skipProcessCheck)
             {
                 return (true, null);
             }
@@ -201,7 +203,9 @@ internal static class CoreConfigValidator
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };
-            var cacheKey = BuildValidationKey(coreType, configFile, exe);
+            var cacheKey = !string.IsNullOrWhiteSpace(semanticKey)
+                ? BuildValidationKeyCore(coreType, $"semantic:{semanticKey}", exe)
+                : BuildValidationKey(coreType, configFile, exe);
             if (cacheKey.Length > 0 && _validatedConfigs.ContainsKey(cacheKey))
             {
                 return (true, null);

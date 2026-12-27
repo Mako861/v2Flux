@@ -39,17 +39,7 @@ public partial class V2FluxServerActionsWindow : Window
             metaParts.Add(profile.ConfigType.ToString());
         }
         txtMeta.Text = string.Join(" · ", metaParts);
-        var pingText = string.IsNullOrWhiteSpace(profile.DelayVal) ? Loc.Get("V2F_S155") : Loc.Format("V2F_CurrentResult", profile.DelayVal);
-        txtPingSub.Text = pingText;
-        var speedDisplay = ServerCardRow.FormatSpeedDisplay(profile.SpeedVal);
-        txtSpeedSub.Text = string.IsNullOrWhiteSpace(speedDisplay)
-            ? Loc.Get("V2F_S158")
-            : Loc.Format("V2F_CurrentSpeed", speedDisplay);
-        txtUdpSub.Text = profile.UdpDelay > 0
-            ? Loc.Format("V2F_UdpOkTip", profile.UdpDelay)
-            : profile.UdpDelay < 0
-                ? Loc.Get("V2F_UdpFailTip")
-                : Loc.Get("V2F_S160");
+        RefreshProfileReadouts();
 
         btnActivate.Click += async (_, _) =>
         {
@@ -58,6 +48,30 @@ public partial class V2FluxServerActionsWindow : Window
             if (_vm is not null && _profile is not null)
             {
                 await _vm.SetDefaultServer(_profile.IndexId);
+            }
+        };
+
+        btnResetData.Click += async (_, _) =>
+        {
+            if (_vm is null || _profile is null)
+            {
+                return;
+            }
+            btnResetData.IsEnabled = false;
+            try
+            {
+                await _vm.ClearProfileStatsAndTestsAsync(_profile.IndexId);
+                RefreshProfileReadouts();
+                NoticeManager.Instance.Enqueue(Loc.Get("V2F_ResetProfileDataDone"));
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog("V2FluxServerActionsWindow.ResetData", ex);
+                NoticeManager.Instance.Enqueue(ex.Message);
+            }
+            finally
+            {
+                btnResetData.IsEnabled = true;
             }
         };
 
@@ -74,6 +88,43 @@ public partial class V2FluxServerActionsWindow : Window
         btnMoveDown.Click += (_, _) => RunAndClose(_vm?.MoveDownCmd);
         btnDelete.Click += (_, _) => RunAndClose(_vm?.RemoveServerCmd);
         btnClose.Click += (_, _) => Close();
+    }
+
+    private void RefreshProfileReadouts()
+    {
+        if (_profile is null)
+        {
+            return;
+        }
+
+        var pingText = string.IsNullOrWhiteSpace(_profile.DelayVal)
+            ? Loc.Get("V2F_S155")
+            : Loc.Format("V2F_CurrentResult", _profile.DelayVal);
+        txtPingSub.Text = pingText;
+        var speedDisplay = ServerCardRow.FormatSpeedDisplay(_profile.SpeedVal);
+        txtSpeedSub.Text = string.IsNullOrWhiteSpace(speedDisplay)
+            ? Loc.Get("V2F_S158")
+            : Loc.Format("V2F_CurrentSpeed", speedDisplay);
+        txtUdpSub.Text = _profile.UdpDelay > 0
+            ? Loc.Format("V2F_UdpOkTip", _profile.UdpDelay)
+            : _profile.UdpDelay < 0
+                ? Loc.Get("V2F_UdpFailTip")
+                : Loc.Get("V2F_S160");
+
+        txtTrafficToday.Text = FormatTrafficPair(_profile.TodayDown, _profile.TodayUp);
+        txtTrafficTotal.Text = FormatTrafficPair(_profile.TotalDown, _profile.TotalUp);
+        txtTrafficDisabledHint.IsVisible = ConfigTextHandler.Config.GuiItem?.EnableStatistics != true;
+    }
+
+    private static string FormatTrafficPair(string? down, string? up)
+    {
+        var hasDown = !string.IsNullOrWhiteSpace(down);
+        var hasUp = !string.IsNullOrWhiteSpace(up);
+        if (!hasDown && !hasUp)
+        {
+            return "–";
+        }
+        return $"↓ {(hasDown ? down : "0 B")} · ↑ {(hasUp ? up : "0 B")}";
     }
 
     private void SelectTarget()

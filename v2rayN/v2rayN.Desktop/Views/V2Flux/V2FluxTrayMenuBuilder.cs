@@ -20,6 +20,10 @@ internal static class V2FluxTrayMenuBuilder
             _popup.Hide();
             return;
         }
+        if (_popup is not null && _popup.WasHiddenByDeactivateWithin(TimeSpan.FromMilliseconds(350)))
+        {
+            return;
+        }
         _popup ??= new V2FluxTrayPopupWindow(app, onAddFromClipboard, onExit);
         _popup.ShowNearTray();
     }

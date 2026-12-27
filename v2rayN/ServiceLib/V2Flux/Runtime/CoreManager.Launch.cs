@@ -59,7 +59,7 @@ public partial class CoreManager
                 return false;
             }
 
-            var error = await launch.Files.PrepareAsync(launch.Token, launch.Check);
+            var error = await launch.Files.PrepareAsync(launch.Token, launch.Check, skipExternalValidation: !IsCorePairAlive);
             if (error is not null)
             {
                 await UpdateFunc(true, error);

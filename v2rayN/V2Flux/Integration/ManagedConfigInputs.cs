@@ -122,7 +122,7 @@ internal static class ManagedConfigInputs
     {
         static string RuleSignature(IReadOnlyList<UserRule> rules)
             => string.Join("\u001e", rules.Where(rule => rule.Enabled).Select(rule =>
-                $"{rule.Type}\u001f{rule.Value}\u001f{rule.Policy}\u001f{(rule.Flags is null ? string.Empty : string.Join(',', rule.Flags))}"));
+                $"{rule.Placement}\u001f{rule.Type}\u001f{rule.Value}\u001f{rule.Policy}\u001f{(rule.Flags is null ? string.Empty : string.Join(',', rule.Flags))}"));
         var builder = new StringBuilder();
         builder.Append("mode=").Append(mode).Append('\n');
         builder.Append("source=").Append(state.Plan.SourceHash).Append('\n');

@@ -37,6 +37,10 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
 
     private int _activeNavIndex;
     private bool _promptingLeaveSettings;
+    private bool _isMinimalWindowMode;
+    private double _savedFullWidth = 1280;
+    private double _savedFullHeight = 800;
+    private WindowState _savedFullWindowState = WindowState.Normal;
 
     public MainWindow()
     {
@@ -46,10 +50,12 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         _manager = new WindowNotificationManager(TopLevel.GetTopLevel(this))
         {
             MaxItems = 3,
-            Position = NotificationPosition.TopRight
+            Position = NotificationPosition.TopRight,
+            Margin = new Thickness(0, 62, 10, 0)
         };
 
         txtAppVersion.Text = Utils.GetDisplayVersion();
+        imgBrandLogo.Source = V2FluxWindowChrome.GetBrandIcon(48);
 
         InitThemeMenu();
         InitV2FluxMenu();
@@ -181,6 +187,10 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
             EnsureChildViews();
             SelectNavTab(_activeNavIndex);
             RefreshTrayIcon();
+            if (_config.V2FluxItem?.MinimalHomeMode == true)
+            {
+                ApplyMinimalWindowMode(true);
+            }
         });
 
         if (Utils.IsWindows())
@@ -364,9 +374,30 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
             }
             foreach (var ownedWindow in OwnedWindows) ownedWindow.Close();
             Hide();
+            TrimWorkingSetInBackground();
         }
 
         AppManager.Instance.ShowInTaskbar = bl;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetProcessWorkingSetSize(nint hProcess, nint dwMinimumWorkingSetSize, nint dwMaximumWorkingSetSize);
+
+    private static void TrimWorkingSetInBackground()
+    {
+        try
+        {
+            GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+            if (Utils.IsWindows())
+            {
+                using var current = System.Diagnostics.Process.GetCurrentProcess();
+                SetProcessWorkingSetSize(current.Handle, -1, -1);
+            }
+        }
+        catch
+        {
+            // Best-effort trim while hidden in tray.
+        }
     }
 
     protected override void OnLoaded(object? sender, RoutedEventArgs e)
@@ -376,7 +407,11 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
     }
 
     private void StorageUI()
-        => ConfigTextHandler.SaveWindowSizeItem(GetType().Name, Width, Height);
+    {
+        var width = _isMinimalWindowMode ? _savedFullWidth : Width;
+        var height = _isMinimalWindowMode ? _savedFullHeight : Height;
+        ConfigTextHandler.SaveWindowSizeItem(GetType().Name, width, height);
+    }
 
     private void RefreshTrayIcon()
     {

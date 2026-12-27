@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using AmazTool;
 using ServiceLib.V2Flux.Application;
 
 namespace V2Flux.Tests;
@@ -117,6 +118,46 @@ public class LocalGuiArchiveUpdateTests
         {
             Directory.Delete(dir, true);
             Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Test]
+    public async Task SameVersionArchivePassesValidationAndAppliesWithoutVersionBump()
+    {
+        var dir = CreateTempDir();
+        var installDir = CreateTempDir();
+        try
+        {
+            var currentExe = Path.Combine(installDir, "v2Flux.exe");
+            var currentUpdater = Path.Combine(installDir, "AmazTool.exe");
+            var currentManifest = Path.Combine(installDir, "RELEASE_INPUTS.json");
+            await File.WriteAllTextAsync(currentExe, "v1.0.0-build-a");
+            await File.WriteAllTextAsync(currentUpdater, "updater-v1.0.0-a");
+            await File.WriteAllTextAsync(currentManifest, "{\"version\":\"1.0.0\"}");
+
+            var sameVersionZip = CreateZip(
+                dir,
+                "v2Flux-windows-64-desktop.zip",
+                ("v2Flux-windows-64/v2Flux.exe", "v1.0.0-build-b"),
+                ("v2Flux-windows-64/AmazTool.exe", "updater-v1.0.0-b"),
+                ("v2Flux-windows-64/RELEASE_INPUTS.json", "{\"version\":\"1.0.0\"}"));
+
+            var validation = LocalGuiArchiveUpdate.ValidateArchive(sameVersionZip);
+            await Assert.That(validation.IsValid).IsTrue();
+
+            using var archive = ZipFile.OpenRead(sameVersionZip);
+            var stopped = false;
+            UpgradeFileTransaction.Apply(archive, installDir, currentUpdater, () => stopped = true);
+
+            await Assert.That(stopped).IsTrue();
+            await Assert.That(await File.ReadAllTextAsync(currentExe)).IsEqualTo("v1.0.0-build-b");
+            await Assert.That(await File.ReadAllTextAsync(currentUpdater)).IsEqualTo("updater-v1.0.0-b");
+            await Assert.That(await File.ReadAllTextAsync(currentManifest)).IsEqualTo("{\"version\":\"1.0.0\"}");
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+            Directory.Delete(installDir, true);
         }
     }
 }

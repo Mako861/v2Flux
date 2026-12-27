@@ -77,13 +77,20 @@ public sealed record TunSettings(
     string? TunDnsMode = null,
     bool DirectDnsForDirectRules = true);
 
+public enum UserRulePlacement
+{
+    Top,
+    Bottom
+}
+
 public sealed record UserRule(
     string Type,
     string Value,
     string Policy,
     IReadOnlyList<string>? Flags = null,
     string? Comment = null,
-    bool Enabled = true);
+    bool Enabled = true,
+    UserRulePlacement Placement = UserRulePlacement.Top);
 
 public sealed record MihomoGenerationInput(
     BridgePlan Plan,

@@ -23,7 +23,7 @@
             <StackPanel Spacing="2">
                 <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S009}" />
                 <TextBlock
-                    FontSize="19"
+                    FontSize="{StaticResource V2FluxFontDialogTitle}"
                     FontWeight="SemiBold"
                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
                     Text="{DynamicResource V2F_S010}" />

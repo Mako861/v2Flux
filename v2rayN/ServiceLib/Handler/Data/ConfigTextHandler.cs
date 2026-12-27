@@ -183,7 +183,7 @@ public static partial class ConfigTextHandler
         if (!config.V2FluxItem.DoubleClickDefaultApplied)
         {
             config.V2FluxItem.DoubleClickDefaultApplied = true;
-            config.UiItem.DoubleClick2Activate = true;
+            config.UiItem.DoubleClick2Activate = false;
         }
         config.UiItem.MainColumnItem ??= [];
         config.UiItem.WindowSizeItem ??= [];

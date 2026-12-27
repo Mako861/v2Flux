@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using v2rayN.Desktop.Common;
 using ServiceLib.V2Flux;
 
 namespace v2rayN.Desktop.Views.V2Flux;
@@ -25,11 +26,13 @@ public partial class V2FluxTrayPopupWindow : Window
     private bool _updatingUi;
     private bool _switchingServer;
     private bool _allowClose;
+    private DateTimeOffset _lastDeactivatedHideUtc = DateTimeOffset.MinValue;
 
     // Avalonia XAML loader requires a public parameterless constructor.
     public V2FluxTrayPopupWindow()
     {
         InitializeComponent();
+        imgTrayLogo.Source = V2FluxWindowChrome.GetBrandIcon(48);
     }
 
     public V2FluxTrayPopupWindow(Application app, EventHandler onAddFromClipboard, EventHandler onExit)
@@ -39,6 +42,7 @@ public partial class V2FluxTrayPopupWindow : Window
         _onExit = onExit;
 
         InitializeComponent();
+        imgTrayLogo.Source = V2FluxWindowChrome.GetBrandIcon(48);
 
         btnTrayClose.Click += (_, _) => Hide();
         togTrayTun.IsCheckedChanged += TogTrayTun_IsCheckedChanged;
@@ -132,6 +136,7 @@ public partial class V2FluxTrayPopupWindow : Window
             {
                 return;
             }
+            _lastDeactivatedHideUtc = DateTimeOffset.UtcNow;
             Hide();
         };
 
@@ -153,8 +158,15 @@ public partial class V2FluxTrayPopupWindow : Window
         Close();
     }
 
+    internal static bool ShouldSuppressReopen(bool isVisible, DateTimeOffset lastDeactivatedHideUtc, DateTimeOffset nowUtc, TimeSpan threshold)
+        => !isVisible && lastDeactivatedHideUtc != DateTimeOffset.MinValue && (nowUtc - lastDeactivatedHideUtc) <= threshold;
+
+    internal bool WasHiddenByDeactivateWithin(TimeSpan threshold, DateTimeOffset? nowUtc = null)
+        => ShouldSuppressReopen(IsVisible, _lastDeactivatedHideUtc, nowUtc ?? DateTimeOffset.UtcNow, threshold);
+
     public void ShowNearTray()
     {
+        _lastDeactivatedHideUtc = DateTimeOffset.MinValue;
         RefreshState();
         Show();
         Dispatcher.UIThread.Post(() =>

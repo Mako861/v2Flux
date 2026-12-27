@@ -594,51 +594,50 @@ public partial class CoreManager
             var ownIds = new HashSet<int> { Environment.ProcessId };
             if (_processService is { HasExited: false } p1) ownIds.Add(p1.Id);
             if (_processPreService is { HasExited: false } p2) ownIds.Add(p2.Id);
-            foreach (var process in Process.GetProcesses())
+            foreach (var name in names)
             {
-                try
+                foreach (var process in Process.GetProcessesByName(name))
                 {
-                    if (ownIds.Contains(process.Id))
-                    {
-                        continue;
-                    }
-                    var processName = process.ProcessName;
-                    if (!names.Contains(processName, StringComparer.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-                    string? path = null;
-                    try { path = process.MainModule?.FileName; } catch { }
-                    if (string.IsNullOrEmpty(path))
-                    {
-                        continue;
-                    }
-                    if (!dirs.Any(dir => path.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                                         || path.StartsWith(dir + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        continue;
-                    }
-                    Logging.SaveLog($"{_tag}: killing orphaned {processName} process {process.Id}");
-                    ownIds.Add(process.Id);
                     try
                     {
-                        process.Kill(entireProcessTree: true);
-                        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                        await process.WaitForExitAsync(cts.Token);
+                        if (ownIds.Contains(process.Id))
+                        {
+                            continue;
+                        }
+                        var processName = process.ProcessName;
+                        string? path = null;
+                        try { path = process.MainModule?.FileName; } catch { }
+                        if (string.IsNullOrEmpty(path))
+                        {
+                            continue;
+                        }
+                        if (!dirs.Any(dir => path.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                                             || path.StartsWith(dir + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            continue;
+                        }
+                        Logging.SaveLog($"{_tag}: killing orphaned {processName} process {process.Id}");
+                        ownIds.Add(process.Id);
+                        try
+                        {
+                            process.Kill(entireProcessTree: true);
+                            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                            await process.WaitForExitAsync(cts.Token);
+                        }
+                        catch (Exception ex)
+                        {
+                            Logging.SaveLog($"{_tag}: could not stop orphaned {processName} {process.Id}: {ex.GetType().Name}");
+                        }
                     }
-                    catch (Exception ex)
+                    catch
                     {
-                        Logging.SaveLog($"{_tag}: could not stop orphaned {processName} {process.Id}: {ex.GetType().Name}");
+                        // Access denied for another user's process: ignore, the
+                        // port preflight will report a clear error if it matters.
                     }
-                }
-                catch
-                {
-                    // Access denied for another user's process: ignore, the
-                    // port preflight will report a clear error if it matters.
-                }
-                finally
-                {
-                    process.Dispose();
+                    finally
+                    {
+                        process.Dispose();
+                    }
                 }
             }
         }
@@ -736,7 +735,7 @@ public partial class CoreManager
                     : procService.StartAsync();
             }
             await launch;
-            await Task.Delay(100, token);
+            await Task.Delay(30, token);
             if (procService.HasExited)
             {
                 Logging.SaveLog($"{_tag}: {coreInfo?.CoreType} exited during startup (pid={procService.Id}, exitCode={procService.ExitCode?.ToString() ?? "unknown"}); recent output:\n{procService.GetRecentOutput()}");

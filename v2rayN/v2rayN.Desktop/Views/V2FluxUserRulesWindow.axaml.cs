@@ -678,6 +678,27 @@ public sealed class RuleRow : INotifyPropertyChanged
 
     public string Error => Entry.Error ?? string.Empty;
 
+    public UserRulePlacement Placement
+    {
+        get => Entry.Rule?.Placement ?? UserRulePlacement.Top;
+        set
+        {
+            if (Entry.Rule is null || Entry.Rule.Placement == value)
+            {
+                return;
+            }
+            Entry.Rule = Entry.Rule with { Placement = value };
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(PlacementIndex));
+        }
+    }
+
+    public int PlacementIndex
+    {
+        get => Placement == UserRulePlacement.Bottom ? 1 : 0;
+        set => Placement = value == 1 ? UserRulePlacement.Bottom : UserRulePlacement.Top;
+    }
+
     public void Revalidate()
     {
         Entry.Error = Entry.Rule is null ? Loc.Get("V2F_MissingRule") : UserRulesDocument.Validate(Entry.Rule);

@@ -175,6 +175,14 @@ public partial class ClashProxiesViewModel : MyReactiveObject
             return;
         }
         RxSchedulers.MainThreadScheduler.Schedule(() => ControllerError = string.Empty);
+        try
+        {
+            await ClashApiManager.Instance.CloseConnection(string.Empty);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("ClashProxiesViewModel.SetRuleMode", ex);
+        }
     }
 
     private async Task UpdateModeVisibilityAsync()

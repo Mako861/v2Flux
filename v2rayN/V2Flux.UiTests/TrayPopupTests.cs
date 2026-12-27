@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using v2rayN.Desktop.Views.V2Flux;
 
 namespace V2Flux.UiTests;
@@ -36,5 +37,43 @@ public class TrayPopupTests
         // Auto-hidden taskbar -> bottom-right
         var pAuto = V2FluxTrayPopupWindow.ComputePopupPosition(bounds, bounds, w, h, m);
         await Assert.That(pAuto).IsEqualTo(new PixelPoint(1920 - w - m, 1080 - h - m));
+    }
+
+    [Test]
+    public async Task SecondClickDebounceSuppressesImmediateReopenAfterDeactivate()
+    {
+        var t0 = DateTimeOffset.UtcNow;
+        var threshold = TimeSpan.FromMilliseconds(350);
+
+        await Assert.That(V2FluxTrayPopupWindow.ShouldSuppressReopen(false, t0, t0 + TimeSpan.FromMilliseconds(120), threshold)).IsTrue();
+        await Assert.That(V2FluxTrayPopupWindow.ShouldSuppressReopen(false, t0, t0 + TimeSpan.FromMilliseconds(600), threshold)).IsFalse();
+        await Assert.That(V2FluxTrayPopupWindow.ShouldSuppressReopen(true, t0, t0 + TimeSpan.FromMilliseconds(50), threshold)).IsFalse();
+        await Assert.That(V2FluxTrayPopupWindow.ShouldSuppressReopen(false, DateTimeOffset.MinValue, t0, threshold)).IsFalse();
+    }
+
+    [Test]
+    public async Task ComboBoxPopupResourcesFollowActiveV2FluxTheme()
+    {
+        await HeadlessUiSession.RunAsync(() =>
+        {
+            var app = Application.Current!;
+            v2rayN.Desktop.Common.V2FluxTheme.Apply(nameof(ServiceLib.Enums.ETheme.V2Flux));
+            if (!app.TryFindResource("ComboBoxPopupBackground", app.ActualThemeVariant, out var darkBg)
+                || darkBg is not Avalonia.Media.ISolidColorBrush darkBrush
+                || darkBrush.Color != Avalonia.Media.Color.Parse("#120F21"))
+            {
+                throw new InvalidOperationException("Dark V2Flux theme did not override ComboBoxPopupBackground.");
+            }
+
+            v2rayN.Desktop.Common.V2FluxTheme.Apply(nameof(ServiceLib.Enums.ETheme.V2FluxLight));
+            if (!app.TryFindResource("ComboBoxPopupBackground", app.ActualThemeVariant, out var lightBg)
+                || lightBg is not Avalonia.Media.ISolidColorBrush lightBrush
+                || lightBrush.Color != Avalonia.Media.Color.Parse("#E7E0D5"))
+            {
+                throw new InvalidOperationException("Light V2Flux theme did not override ComboBoxPopupBackground.");
+            }
+
+            v2rayN.Desktop.Common.V2FluxTheme.Apply(nameof(ServiceLib.Enums.ETheme.V2Flux));
+        });
     }
 }

@@ -98,6 +98,31 @@ public static class TunInterfaceProbe
     internal static bool IsAdapterPresentInManagedApi(string deviceName)
         => !string.IsNullOrWhiteSpace(deviceName) && ProbeNetworkInterfaces(deviceName);
 
+    /// <summary>
+    /// Checks multiple adapter names using a single NetworkInterface snapshot.
+    /// </summary>
+    internal static string[] GetPresentAdaptersInManagedApi(IEnumerable<string> deviceNames)
+    {
+        var candidates = deviceNames.Where(n => !string.IsNullOrWhiteSpace(n)).ToArray();
+        if (candidates.Length == 0)
+        {
+            return [];
+        }
+        try
+        {
+            var nics = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .ToArray();
+            return candidates
+                .Where(name => nics.Any(nic => MatchesAdapter(nic.Name, nic.Description, name)))
+                .ToArray();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     internal static bool HasUsableIp(IEnumerable<IPAddress> addresses)
     {
         foreach (var address in addresses)

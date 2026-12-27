@@ -26,7 +26,7 @@ internal sealed class CoreConfigCandidate : IDisposable
             && !CoreManager.ShouldRunAsSudo(main.IsTunEnabled, main.RunCoreType, Utils.IsNonWindows());
     }
 
-    internal async Task<string?> PrepareAsync(CancellationToken token, Action checkLoad)
+    internal async Task<string?> PrepareAsync(CancellationToken token, Action checkLoad, bool skipExternalValidation = false)
     {
         var watch = Stopwatch.StartNew();
         RetResult result;
@@ -72,12 +72,14 @@ internal sealed class CoreConfigCandidate : IDisposable
         // Require both launch binaries, even for cores without a syntax test.
         var mainType = _mainContext.RunCoreType;
         var mainInfo = CoreInfoManager.Instance.GetCoreInfo(mainType);
+        var mainSemanticKey = V2FluxHost.Plan.GetPreparedValidationKey(_mainContext.Node);
+        var preSemanticKey = _preContext is not null ? V2FluxHost.Plan.GetPreparedValidationKey(_preContext.Node) : null;
         var validateMain = UseInMemoryMainConfig
-            ? CoreConfigValidator.ValidateConfigContentAsync(mainType, MainConfigContent!, mainInfo, token)
-            : CoreConfigValidator.ValidateConfigAsync(mainType, _candidateMain!, mainInfo, token);
+            ? CoreConfigValidator.ValidateConfigContentAsync(mainType, MainConfigContent!, mainInfo, token, mainSemanticKey, skipExternalValidation)
+            : CoreConfigValidator.ValidateConfigAsync(mainType, _candidateMain!, mainInfo, token, mainSemanticKey, skipExternalValidation);
         var validatePre = _preContext?.RunCoreType is { } preType
             ? CoreConfigValidator.ValidateConfigAsync(preType, _candidatePre!,
-                CoreInfoManager.Instance.GetCoreInfo(preType), token)
+                CoreInfoManager.Instance.GetCoreInfo(preType), token, preSemanticKey, skipExternalValidation)
             : Task.FromResult<(bool Success, string? Message)>((true, null));
         var validations = await Task.WhenAll(validateMain, validatePre);
         checkLoad();

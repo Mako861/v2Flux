@@ -31,31 +31,48 @@
             <Button
                 x:Name="btnConnectionCloseAll"
                 Margin="{StaticResource MarginLr8}"
-                Classes="IconButton Success"
+                Classes="v2f-icon-sq"
                 ToolTip.Tip="{x:Static resx:ResUI.menuConnectionCloseAll}">
                 <Button.Content>
-                    <PathIcon Data="{StaticResource SemiIconClose}" />
+                    <PathIcon Width="16" Height="16" Data="{StaticResource SemiIconClose}" />
                 </Button.Content>
             </Button>
 
             <Button
                 x:Name="btnAutofitColumnWidth"
                 Margin="{StaticResource MarginLr8}"
-                Classes="IconButton Success"
+                Classes="v2f-icon-sq"
                 ToolTip.Tip="{x:Static resx:ResUI.menuProfileAutofitColumnWidth}">
                 <Button.Content>
-                    <PathIcon Data="{StaticResource SemiIconExpand}" />
+                    <PathIcon Width="16" Height="16" Data="{StaticResource SemiIconExpand}" />
                 </Button.Content>
             </Button>
 
             <TextBlock
                 Margin="{StaticResource MarginLr8}"
                 VerticalAlignment="Center"
+                Foreground="{DynamicResource V2FluxMutedBrush}"
                 Text="{x:Static resx:ResUI.TbAutoRefresh}" />
             <ToggleSwitch
                 x:Name="togAutoRefresh"
                 Margin="{StaticResource MarginLr8}"
-                HorizontalAlignment="Left" />
+                HorizontalAlignment="Left"
+                OffContent=""
+                OnContent="" />
+
+            <TextBlock
+                Margin="{StaticResource MarginLr8}"
+                VerticalAlignment="Center"
+                Foreground="{DynamicResource V2FluxMutedBrush}"
+                Text="{DynamicResource V2F_ConnectionsStableOrder}"
+                ToolTip.Tip="{DynamicResource V2F_ConnectionsStableOrderTip}" />
+            <ToggleSwitch
+                x:Name="togStableOrder"
+                Margin="{StaticResource MarginLr8}"
+                HorizontalAlignment="Left"
+                OffContent=""
+                OnContent=""
+                ToolTip.Tip="{DynamicResource V2F_ConnectionsStableOrderTip}" />
         </WrapPanel>
 
         <Border
@@ -75,79 +92,7 @@
                 TextWrapping="Wrap" />
         </Border>
 
-        <!--  Full selected rule/chain/process; the table cell may ellipsize long rules  -->
-        <Border
-            Margin="0,4,0,0"
-            Padding="8,6"
-            Background="{DynamicResource SemiColorFill1}"
-            BorderBrush="{DynamicResource SemiColorBorder}"
-            BorderThickness="1"
-            CornerRadius="4"
-            DockPanel.Dock="Bottom"
-            IsVisible="{Binding SelectedSource, Converter={x:Static converters:ObjectConverters.IsNotNull}}">
-            <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
-            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
-                <TextBlock
-                    Grid.Row="0"
-                    Grid.Column="0"
-                    Margin="0,0,8,2"
-                    VerticalAlignment="Top"
-                    Text="{DynamicResource V2F_RuleLabel}" />
-                <SelectableTextBlock
-                    Grid.Row="0"
-                    Grid.Column="1"
-                    Margin="0,0,0,2"
-                    FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,Monospace"
-                    Text="{Binding SelectedSource.Rule}"
-                    TextWrapping="Wrap" />
-                <TextBlock
-                    Grid.Row="1"
-                    Grid.Column="0"
-                    Margin="0,0,8,2"
-                    VerticalAlignment="Top"
-                    Text="{DynamicResource V2F_ChainLabel}" />
-                <SelectableTextBlock
-                    Grid.Row="1"
-                    Grid.Column="1"
-                    Margin="0,0,0,2"
-                    Text="{Binding SelectedSource.Chains}"
-                    TextWrapping="Wrap" />
-                <TextBlock
-                    Grid.Row="2"
-                    Grid.Column="0"
-                    Margin="0,0,8,2"
-                    VerticalAlignment="Top"
-                    Text="{DynamicResource V2F_ProcessLabel}" />
-                <SelectableTextBlock
-                    Grid.Row="2"
-                    Grid.Column="1"
-                    Margin="0,0,0,2"
-                    Text="{Binding SelectedSource.ProcessDetail}"
-                    TextWrapping="Wrap" />
-                <TextBlock
-                    Grid.Row="3"
-                    Grid.Column="1"
-                    Margin="0,0,0,2"
-                    FontSize="{DynamicResource SemiFontSizeSmall}"
-                    Foreground="{DynamicResource SemiColorText3}"
-                    IsVisible="{Binding SelectedSource.RuleHint, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
-                    Text="{Binding SelectedSource.RuleHint}"
-                    TextWrapping="Wrap" />
-                <StackPanel
-                    Grid.Row="4"
-                    Grid.Column="1"
-                    Margin="0,4,0,0"
-                    HorizontalAlignment="Right"
-                    Orientation="Horizontal"
-                    Spacing="8">
-                    <Button x:Name="btnCloseProcessConnections" Content="{DynamicResource V2F_CloseProcessConnections}" />
-                    <Button x:Name="btnKillProcess" Classes="v2f-btn-danger" Content="{DynamicResource V2F_StopProcess}" />
-                    <Button x:Name="btnCopySelectedRule" Content="{DynamicResource V2F_CopyRule}" />
-                </StackPanel>
-            </Grid>
-            </ScrollViewer>
-        </Border>
-
+        <Panel>
         <DataGrid
             x:Name="lstConnections"
             AutoGenerateColumns="False"
@@ -278,5 +223,119 @@
                 </DataGridTemplateColumn>
             </DataGrid.Columns>
         </DataGrid>
+
+        <!--  Floating overlay details card over the table  -->
+        <Border
+            x:Name="panelConnectionDetails"
+            Width="340"
+            MaxHeight="440"
+            Margin="0,14,14,14"
+            Padding="14,12"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            ZIndex="10"
+            Background="{DynamicResource V2FluxPanelBrush}"
+            BorderBrush="{DynamicResource V2FluxBorderStrongBrush}"
+            BorderThickness="1"
+            BoxShadow="0 10 28 0 #55000000"
+            CornerRadius="12"
+            IsVisible="{Binding SelectedSource, Converter={x:Static converters:ObjectConverters.IsNotNull}}">
+            <DockPanel LastChildFill="True">
+                <Grid
+                    Margin="0,0,0,10"
+                    ColumnDefinitions="*,Auto"
+                    ColumnSpacing="8"
+                    DockPanel.Dock="Top">
+                    <TextBlock
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        FontSize="{StaticResource V2FluxFontCardTitle}"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                        Text="{DynamicResource V2F_ConnectionDetailsTitle}" />
+                    <Button
+                        x:Name="btnCloseDetails"
+                        Grid.Column="1"
+                        Width="28"
+                        Height="28"
+                        Classes="v2f-win-close"
+                        Content="✕"
+                        ToolTip.Tip="{DynamicResource V2F_S104}" />
+                </Grid>
+
+                <StackPanel
+                    Margin="0,10,0,0"
+                    DockPanel.Dock="Bottom"
+                    Spacing="6">
+                    <Button
+                        x:Name="btnCopySelectedRule"
+                        Padding="12,6"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Classes="v2f-btn-accent"
+                        Content="{DynamicResource V2F_CopyRule}" />
+                    <Button
+                        x:Name="btnCloseProcessConnections"
+                        Padding="12,6"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Classes="v2f-btn-ghost"
+                        Content="{DynamicResource V2F_CloseProcessConnections}" />
+                    <Button
+                        x:Name="btnKillProcess"
+                        Padding="12,6"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Classes="v2f-btn-danger"
+                        Content="{DynamicResource V2F_StopProcess}" />
+                </StackPanel>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="10">
+                        <StackPanel Spacing="2">
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                Text="{DynamicResource V2F_RuleLabel}" />
+                            <SelectableTextBlock
+                                FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,Monospace"
+                                FontSize="12.5"
+                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                Text="{Binding SelectedSource.Rule}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Spacing="2">
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                Text="{DynamicResource V2F_ChainLabel}" />
+                            <SelectableTextBlock
+                                FontSize="12.5"
+                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                Text="{Binding SelectedSource.Chains}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Spacing="2">
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                Text="{DynamicResource V2F_ProcessLabel}" />
+                            <SelectableTextBlock
+                                FontSize="12.5"
+                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                Text="{Binding SelectedSource.ProcessDetail}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock
+                            FontSize="12"
+                            Foreground="{DynamicResource V2FluxDimBrush}"
+                            IsVisible="{Binding SelectedSource.RuleHint, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+                            Text="{Binding SelectedSource.RuleHint}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+        </Panel>
     </DockPanel>
 </UserControl>

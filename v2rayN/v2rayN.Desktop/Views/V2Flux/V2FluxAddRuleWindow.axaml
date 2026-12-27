@@ -1,0 +1,122 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxAddRuleWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="{DynamicResource V2F_AddRuleTitle}"
+    Width="560"
+    MinWidth="480"
+    Background="{DynamicResource V2FluxBgBrush}"
+    CanResize="False"
+    SizeToContent="Height"
+    WindowStartupLocation="CenterOwner"
+    x:CompileBindings="True">
+    <Border Padding="20">
+        <StackPanel Spacing="14">
+
+            <StackPanel Spacing="3">
+                <TextBlock
+                    Classes="v2f-kicker"
+                    Text="{DynamicResource V2F_S108}" />
+                <TextBlock
+                    FontSize="{StaticResource V2FluxFontDialogTitle}"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    Text="{DynamicResource V2F_AddRuleTitle}" />
+            </StackPanel>
+
+            <!-- Placement (priority block) -->
+            <StackPanel Spacing="6">
+                <TextBlock
+                    FontSize="12.5"
+                    FontWeight="Medium"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    Text="{DynamicResource V2F_RulePlacement}" />
+                <ComboBox
+                    x:Name="cmbPlacement"
+                    Height="36"
+                    HorizontalAlignment="Stretch"
+                    VerticalContentAlignment="Center" />
+                <TextBlock
+                    x:Name="txtPlacementDesc"
+                    FontSize="12"
+                    Foreground="{DynamicResource V2FluxDimBrush}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- Rule Type + Policy -->
+            <Grid ColumnDefinitions="*,140" ColumnSpacing="12">
+                <StackPanel Grid.Column="0" Spacing="6">
+                    <TextBlock
+                        FontSize="12.5"
+                        FontWeight="Medium"
+                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                        Text="{DynamicResource V2F_S134}" />
+                    <ComboBox
+                        x:Name="cmbType"
+                        Height="36"
+                        HorizontalAlignment="Stretch"
+                        VerticalContentAlignment="Center" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock
+                        FontSize="12.5"
+                        FontWeight="Medium"
+                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                        Text="{DynamicResource V2F_S096}" />
+                    <ComboBox
+                        x:Name="cmbPolicy"
+                        Height="36"
+                        HorizontalAlignment="Stretch"
+                        VerticalContentAlignment="Center" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Value -->
+            <StackPanel Spacing="6">
+                <TextBlock
+                    FontSize="12.5"
+                    FontWeight="Medium"
+                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                    Text="{DynamicResource V2F_S135}" />
+                <TextBox
+                    x:Name="txtValue"
+                    Height="36"
+                    VerticalContentAlignment="Center"
+                    PlaceholderText="example.com" />
+            </StackPanel>
+
+            <!-- Enabled toggle -->
+            <CheckBox
+                x:Name="chkEnabled"
+                Content="{DynamicResource V2F_S133}"
+                IsChecked="True" />
+
+            <!-- Validation error -->
+            <TextBlock
+                x:Name="txtValidationError"
+                FontSize="12.5"
+                Foreground="{DynamicResource V2FluxDangerBrush}"
+                IsVisible="False"
+                TextWrapping="Wrap" />
+
+            <!-- Footer actions -->
+            <StackPanel
+                Margin="0,4,0,0"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    x:Name="btnCancel"
+                    Padding="14,7"
+                    Classes="v2f-btn-ghost"
+                    Content="{DynamicResource V2F_S044}" />
+                <Button
+                    x:Name="btnConfirm"
+                    Padding="16,7"
+                    Classes="v2f-btn-accent"
+                    FontWeight="SemiBold"
+                    Content="{DynamicResource V2F_AddRuleConfirm}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

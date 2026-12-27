@@ -30,10 +30,16 @@ public static class UserRuleTextParser
             return result;
         }
 
+        var currentPlacement = UserRulePlacement.Top;
         foreach (var raw in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (raw.StartsWith('#') || raw.StartsWith("//", StringComparison.Ordinal))
             {
+                var body = raw.StartsWith("//", StringComparison.Ordinal) ? raw[2..] : raw[1..];
+                if (UserRulesDocument.TryParsePlacementMarker(body, out var sectionPlacement))
+                {
+                    currentPlacement = sectionPlacement;
+                }
                 continue;
             }
 
@@ -60,7 +66,8 @@ public static class UserRuleTextParser
             {
                 Value = value,
                 Policy = rule.Policy == "PROXY" ? proxyName : rule.Policy,
-                Flags = flags
+                Flags = flags,
+                Placement = currentPlacement
             });
         }
 

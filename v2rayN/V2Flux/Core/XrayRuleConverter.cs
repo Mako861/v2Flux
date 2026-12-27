@@ -11,6 +11,8 @@ namespace V2Flux.Core;
 public static class XrayRuleConverter
 {
     internal const string UserRulesInsertion = "# __V2FL_USER_RULES__";
+    internal const string UserUpRulesInsertion = "# __V2FL_USER_UP_RULES__";
+    internal const string UserDownRulesInsertion = "# __V2FL_USER_DOWN_RULES__";
     private const string NoResolve = ",no-resolve";
     private static readonly Dictionary<string, string> RuleFields = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -94,8 +96,33 @@ public static class XrayRuleConverter
             Skip(report, ruleIndex, reason, true);
             decisionBroken = true;
         }
+        var upMarkerEmitted = false;
+        var downMarkerEmitted = false;
         for (var index = 0; index < routingRules.Count; index++)
         {
+            if (routingRules[index] is JsonObject splitCandidate)
+            {
+                if (IsUpMarkerRule(splitCandidate))
+                {
+                    if (!upMarkerEmitted)
+                    {
+                        lines.Add(UserUpRulesInsertion);
+                        upMarkerEmitted = true;
+                        report.Converted.Add($"Rule {index}: USER_UP_RULES marker preserved as insertion position.");
+                    }
+                    continue;
+                }
+                if (IsDownMarkerRule(splitCandidate))
+                {
+                    if (!downMarkerEmitted)
+                    {
+                        lines.Add(UserDownRulesInsertion);
+                        downMarkerEmitted = true;
+                        report.Converted.Add($"Rule {index}: USER_DOWN_RULES marker preserved as insertion position.");
+                    }
+                    continue;
+                }
+            }
             if (index == marker?.StartIndex)
             {
                 lines.Add(UserRulesInsertion);
@@ -246,7 +273,17 @@ public static class XrayRuleConverter
                     AppendConvertedRule(secondPass, candidateTag is null ? null : $"{candidateTag} [IPIfNonMatch pass 2]", secondGroups, candidatePolicy);
                     appended++;
                 }
-                lines.AddRange(secondPass);
+                if (secondPass.Count > 0)
+                {
+                    if (lines.Count > 0 && lines[^1] == UserDownRulesInsertion)
+                    {
+                        lines.InsertRange(lines.Count - 1, secondPass);
+                    }
+                    else
+                    {
+                        lines.AddRange(secondPass);
+                    }
+                }
                 if (appended > 0)
                     report.Warnings.Add($"routing.domainStrategy=IPIfNonMatch: {appended} IP-containing rule(s) duplicated for the second pass.");
             }
@@ -313,7 +350,15 @@ public static class XrayRuleConverter
     }
 
     private static bool IsMarker(JsonObject rule) => JsonSupport.TryGetUniquePropertyIgnoreCase(rule, "ruleTag", out var tag)
-        && XrayPayloadParser.ContainsMarker(JsonSupport.StrictString(tag));
+        && (XrayPayloadParser.ContainsMarker(JsonSupport.StrictString(tag))
+            || XrayPayloadParser.IsUpMarker(JsonSupport.StrictString(tag))
+            || XrayPayloadParser.IsDownMarker(JsonSupport.StrictString(tag)));
+
+    private static bool IsUpMarkerRule(JsonObject rule) => JsonSupport.TryGetUniquePropertyIgnoreCase(rule, "ruleTag", out var tag)
+        && XrayPayloadParser.IsUpMarker(JsonSupport.StrictString(tag));
+
+    private static bool IsDownMarkerRule(JsonObject rule) => JsonSupport.TryGetUniquePropertyIgnoreCase(rule, "ruleTag", out var tag)
+        && XrayPayloadParser.IsDownMarker(JsonSupport.StrictString(tag));
 
     private static bool TryNormalizeRule(JsonObject source, out JsonObject rule)
     {

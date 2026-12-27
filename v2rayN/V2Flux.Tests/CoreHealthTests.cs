@@ -115,10 +115,10 @@ public class CoreHealthTests
     }
 
     [Test]
-    [Arguments("core-exit", ClientHealthState.Error, "⛔ Ошибка: ядро остановилось – трафик идёт DIRECT")]
-    [Arguments("tun-lost", ClientHealthState.Error, "⛔ Ошибка: TUN потерян – трафик идёт DIRECT")]
+    [Arguments("core-exit", ClientHealthState.Error, "⛔ Ядро остановлено – трафик напрямую")]
+    [Arguments("tun-lost", ClientHealthState.Error, "⛔ Туннель потерян – трафик напрямую")]
     [Arguments("privileges-denied", ClientHealthState.Warning, "⚠️ Нужны права администратора")]
-    [Arguments("validation-failed", ClientHealthState.Warning, "⚠️ Не удалось применить изменения")]
+    [Arguments("validation-failed", ClientHealthState.Warning, "⚠️ Ошибка конфигурации")]
     public async Task PostCrashAndDisarmErrorsUseSpecificTitles(string error, ClientHealthState expectedState, string expectedTitle)
     {
         var snapshot = new ConnectionSnapshot { DesiredTun = true, HardGuardArmed = false, LastError = error }.WithStage(false);

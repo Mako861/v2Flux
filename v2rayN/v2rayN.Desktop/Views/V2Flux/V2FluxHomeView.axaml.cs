@@ -28,6 +28,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
     private Avalonia.Point? _dragStartPoint;
     private ServerCardRow? _dragSourceRow;
     private bool _dragActive;
+    private Border? _dragSourceBorder;
     private Border? _dragHighlightBorder;
     private bool _lastEnableTun;
     private bool _mihomoTrafficActive;
@@ -42,6 +43,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
     public event Action<int>? NavigateToMonitorRequested;
     public event Action? NavigateToSettingsSubsRequested;
     public event Action? OpenSubscriptionWorkflowRequested;
+    public event Action<bool>? MinimalModeChanged;
 
     public V2FluxHomeView() : this(ConfigTextHandler.SaveSettingsAsync, NoticeManager.Instance.SendMessageEx)
     {
@@ -68,9 +70,13 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         btnBannerDisarmKs.Click += BtnDisarmKs_Click;
         btnDisarmKs.Click += BtnDisarmKs_Click;
         btnCheckConn.Click += BtnCheckConn_Click;
-        pillActiveServer.Tapped += BtnCheckConn_Click;
+        btnUpdateSub.Click += BtnUpdateSub_Click;
+        btnMinimalMode.Click += BtnMinimalMode_Click;
+        pillActiveServer.Tapped += PillActiveServer_Tapped;
         btnRouteRules.Click += async (_, _) => await StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("rule");
         btnRouteGlobal.Click += async (_, _) => await StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("global");
+        btnHeroRouteRules.Click += async (_, _) => await StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("rule");
+        btnHeroRouteGlobal.Click += async (_, _) => await StatusBarViewModel.Instance.SetV2FluxRoutingModeAsync("global");
         btnGoRules.Click += (_, _) => NavigateToRulesRequested?.Invoke();
         btnManageSubs.Click += (_, _) => NavigateToSettingsSubsRequested?.Invoke();
         btnHeroEmptyAdd.Click += (_, _) => NavigateToSettingsSubsRequested?.Invoke();
@@ -97,6 +103,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         btnShowTraffic.Click += async (_, _) => await SetTrafficHiddenAsync(false);
         canvasTrafficChart.SizeChanged += (_, _) => RenderTrafficChart();
         SizeChanged += (_, e) => ApplyResponsiveLayout(e.NewSize.Width);
+        ApplyMinimalMode();
         ApplyResponsiveLayout(1280);
         btnSubPortal.Click += BtnSubPortal_Click;
         btnSubSupport.Click += BtnSubSupport_Click;
@@ -165,14 +172,25 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             }
             try
             {
-                if (_config.UiItem.DoubleClick2Activate)
-                {
-                    await ViewModel.ProfilesViewModel.SetDefaultServer(row.Profile.IndexId);
-                }
-                else
-                {
-                    await ViewModel.ProfilesViewModel.EditServerAsync();
-                }
+                await ViewModel.ProfilesViewModel.SetDefaultServer(row.Profile.IndexId);
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog("V2FluxHomeView", ex);
+                NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_ProfileActionFailed"));
+            }
+        };
+
+        lstServerCards.KeyDown += async (_, e) =>
+        {
+            if (e.Key != Key.F2 || ViewModel is null || lstServerCards.SelectedItem is not ServerCardRow)
+            {
+                return;
+            }
+            e.Handled = true;
+            try
+            {
+                await ViewModel.ProfilesViewModel.EditServerAsync();
             }
             catch (Exception ex)
             {
@@ -248,9 +266,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             this.BindCommand(ViewModel, vm => vm.AddSocksServerCmd, v => v.flyAddSocks).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.AddHttpServerCmd, v => v.flyAddHttp).DisposeWith(disposables);
 
-            // Subscription & List operations commands
-            this.BindCommand(ViewModel, vm => vm.SubGroupUpdateCmd, v => v.btnUpdateSub).DisposeWith(disposables);
-            this.BindCommand(ViewModel, vm => vm.SubGroupUpdateViaProxyCmd, v => v.btnUpdateSubProxy).DisposeWith(disposables);
+            // Subscription & List operations commands are wired in the constructor via BtnUpdateSub_Click.
 
             // CRITICAL: Register ALL 7 ProfilesViewModel Interaction handlers directly here
             // (since V2FluxHomeView replaces the legacy ProfilesView DataGrid on the Home screen).
@@ -326,7 +342,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(text =>
                 {
-                    if (!_mihomoTrafficActive && IsRealTimeSpeedEnabled)
+                    if (!_mihomoTrafficActive && IsTrafficRenderingActive)
                     {
                         lblSpeedPrimary.Text = "PROXY";
                         txtSpeedProxy.Text = string.IsNullOrWhiteSpace(text) ? "–" : text;
@@ -337,7 +353,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(text =>
                 {
-                    if (!_mihomoTrafficActive && IsRealTimeSpeedEnabled)
+                    if (!_mihomoTrafficActive && IsTrafficRenderingActive)
                     {
                         lblSpeedSecondary.Text = "DIRECT";
                         txtSpeedDirect.Text = string.IsNullOrWhiteSpace(text) ? "–" : text;
@@ -576,6 +592,18 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         }
     }
 
+    private void BtnUpdateSub_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is null)
+        {
+            return;
+        }
+        var cmd = chkUpdateSubViaProxy.IsChecked == true
+            ? ViewModel.SubGroupUpdateViaProxyCmd
+            : ViewModel.SubGroupUpdateCmd;
+        _ = cmd.Execute().Subscribe(_ => { });
+    }
+
     private void OnServerCardPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         ResetCardDrag();
@@ -594,6 +622,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         }
         _dragStartPoint = e.GetPosition(lstServerCards);
         _dragSourceRow = row;
+        _dragSourceBorder = item.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("v2f-srv-row"));
     }
 
     private void OnServerCardPointerMoved(object? sender, PointerEventArgs e)
@@ -611,24 +640,59 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         var pos = e.GetPosition(lstServerCards);
         if (!_dragActive)
         {
-            if (Math.Abs(pos.Y - start.Y) < 8)
+            if (Math.Abs(pos.Y - start.Y) < 6)
             {
                 return;
             }
             _dragActive = true;
+            if (_dragSourceBorder is not null)
+            {
+                _dragSourceBorder.Opacity = 0.42;
+            }
+            lstServerCards.Cursor = new Cursor(StandardCursorType.SizeNorthSouth);
+            txtDragGhostName.Text = _dragSourceRow.Profile.Remarks ?? string.Empty;
+            dragGhostCard.Width = Math.Max(180, lstServerCards.Bounds.Width - 22);
+            dragGhostCard.IsVisible = true;
         }
+
+        Canvas.SetLeft(dragGhostCard, 4);
+        Canvas.SetTop(dragGhostCard, Math.Clamp(pos.Y - 22, 0, Math.Max(0, lstServerCards.Bounds.Height - 44)));
 
         var hit = lstServerCards.InputHitTest(pos) as Visual;
         var targetItem = hit?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
         var border = targetItem?.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("v2f-srv-row"));
-        if (!ReferenceEquals(_dragHighlightBorder, border))
+        var isValidTarget = border is not null && targetItem?.DataContext is ServerCardRow targetRow && !ReferenceEquals(targetRow, _dragSourceRow);
+
+        if (!ReferenceEquals(_dragHighlightBorder, isValidTarget ? border : null))
         {
             ClearDragHighlight();
-            if (border is not null && !ReferenceEquals(targetItem?.DataContext, _dragSourceRow))
+            if (isValidTarget && border is not null)
             {
                 _dragHighlightBorder = border;
                 _dragHighlightBorder.BorderBrush = ResolveBrush("V2FluxAccentBrush");
+                _dragHighlightBorder.Background = ResolveBrush("V2FluxAccentSoftBrush");
             }
+        }
+
+        if (isValidTarget && targetItem is not null && targetItem.DataContext is ServerCardRow tRow)
+        {
+            var topLeft = targetItem.TranslatePoint(new Avalonia.Point(0, 0), lstServerCards);
+            if (topLeft is { } pt)
+            {
+                var sourceIndex = _serverRows.IndexOf(_dragSourceRow);
+                var targetIndex = _serverRows.IndexOf(tRow);
+                var lineY = targetIndex > sourceIndex
+                    ? pt.Y + targetItem.Bounds.Height - 3
+                    : pt.Y - 1;
+                dragInsertIndicator.Width = Math.Max(120, lstServerCards.Bounds.Width - 22);
+                Canvas.SetLeft(dragInsertIndicator, 4);
+                Canvas.SetTop(dragInsertIndicator, Math.Clamp(lineY, 0, Math.Max(0, lstServerCards.Bounds.Height - 3)));
+                dragInsertIndicator.IsVisible = true;
+            }
+        }
+        else
+        {
+            dragInsertIndicator.IsVisible = false;
         }
     }
 
@@ -643,6 +707,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         {
             return;
         }
+        e.Handled = true;
 
         var hit = lstServerCards.InputHitTest(pos) as Visual;
         var targetItem = hit?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
@@ -672,6 +737,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         if (_dragHighlightBorder is not null)
         {
             _dragHighlightBorder.ClearValue(Border.BorderBrushProperty);
+            _dragHighlightBorder.ClearValue(Border.BackgroundProperty);
             _dragHighlightBorder = null;
         }
     }
@@ -679,6 +745,14 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
     private void ResetCardDrag()
     {
         ClearDragHighlight();
+        if (_dragSourceBorder is not null)
+        {
+            _dragSourceBorder.ClearValue(OpacityProperty);
+            _dragSourceBorder = null;
+        }
+        lstServerCards.ClearValue(CursorProperty);
+        dragGhostCard.IsVisible = false;
+        dragInsertIndicator.IsVisible = false;
         _dragStartPoint = null;
         _dragSourceRow = null;
         _dragActive = false;
