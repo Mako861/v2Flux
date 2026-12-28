@@ -1,0 +1,152 @@
+{
+  "routing": {
+    "domainStrategy": "IPIfNonMatch",
+    "rules": [
+      {
+        "type": "field",
+        "ruleTag": "USER_UP_RULES",
+        "domain": ["full:v2fl-user-up-rules.invalid"],
+        "outboundTag": "proxy"
+      },
+      {
+        "type": "field",
+        "ruleTag": "domain-all-forms",
+        "domain": [
+          "full:api.example.org",
+          "domain:example.com",
+          "keyword:internal-status",
+          "corp-intranet",
+          "regexp:^cdn[0-9]+\\.example\\.net$",
+          "dotless:home-",
+          "geosite:private",
+          "geosite:google@cn",
+          "ext:geosite.dat:private"
+        ],
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "ruleTag": "ip-all-forms",
+        "ip": [
+          "10.0.0.0/8",
+          "192.168.0.0/16",
+          "fc00::/7",
+          "2001:db8::/32",
+          "geoip:private",
+          "ext:geoip.dat:private"
+        ],
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "ruleTag": "ip-single-not",
+        "ip": ["!geoip:cn"],
+        "outboundTag": "proxy"
+      },
+      {
+        "type": "field",
+        "ruleTag": "source-ip-all-forms",
+        "sourceIP": [
+          "192.168.100.0/24",
+          "fd00::/8",
+          "geoip:private",
+          "ext:geoip.dat:private"
+        ],
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "ruleTag": "source-ip-alias",
+        "source": ["10.10.0.0/16"],
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "ruleTag": "source-ip-single-not",
+        "sourceIP": ["!geoip:cn"],
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "ruleTag": "dst-ports",
+        "port": "6881-6999,51413",
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "ruleTag": "src-ports",
+        "sourcePort": "10000-20000,5353",
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "ruleTag": "src-port-number",
+        "sourcePort": 8080,
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "ruleTag": "network-udp-direct",
+        "network": "udp",
+        "port": 123,
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "ruleTag": "process-all-forms",
+        "process": [
+          "qbittorrent",
+          "curl.exe",
+          "name:firefox",
+          "legacy:chrome.exe",
+          "wildcard:*torrent*",
+          "regexp:(?i)^uTorrent(?:\\.exe)?$",
+          "/usr/bin/transmission-gtk",
+          "C:/Program Files/App/app.exe",
+          "path:/opt/tools/client",
+          "C:/Program Files/qBittorrent/",
+          "/opt/apps/",
+          "path-wildcard:C:/Games/*/launcher.exe",
+          "path-regexp:^/usr/local/bin/my-app$"
+        ],
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "ruleTag": "compound-and-or-demo",
+        "domain": ["domain:a.example.test", "full:b.example.test"],
+        "port": "80,443",
+        "network": "tcp",
+        "outboundTag": "proxy"
+      },
+      {
+        "type": "field",
+        "ruleTag": "compound-multi-not-ip",
+        "ip": ["!geoip:private", "!127.0.0.0/8"],
+        "port": 443,
+        "network": "tcp",
+        "outboundTag": "proxy"
+      },
+      {
+        "type": "field",
+        "ruleTag": "block-quic-ads",
+        "domain": ["domain:ads.example.test"],
+        "port": "443",
+        "network": "udp",
+        "outboundTag": "block"
+      },
+      {
+        "type": "field",
+        "ruleTag": "USER_DOWN_RULES",
+        "domain": ["full:v2fl-user-down-rules.invalid"],
+        "outboundTag": "proxy"
+      },
+      {
+        "type": "field",
+        "ruleTag": "default-proxy",
+        "network": "tcp,udp",
+        "outboundTag": "proxy"
+      }
+    ]
+  }
+}

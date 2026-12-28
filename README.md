@@ -1,18 +1,198 @@
+<div align="center">
+
+<img src="v2rayN/v2rayN.Desktop/Assets/v2Flux-1024.png" alt="v2Flux logo" width="112" />
+
 # v2Flux
 
-v2Flux – форк [v2RayN](https://github.com/2dust/v2rayN) на Avalonia с TUN и поддержкой связки Mihomo + Xray для управляемых профилей.
+**Модификация [v2RayN](https://github.com/2dust/v2rayN) на Avalonia Desktop с интерфейсом Flux Orbit, шифрованием хранилища и управляемой связкой Mihomo (TUN + правила) → Xray (соединения).**
 
-## Скачать
+<p>
+  <strong>Русский</strong> · <a href="README.en.md">English</a>
+</p>
 
-[Релизы v2Flux](https://github.com/Mako861/v2Flux/releases). Выберите ZIP для своей ОС и архитектуры:
+<p>
+  <a href="https://github.com/Mako861/v2Flux/releases/latest"><img src="https://img.shields.io/github/v/release/Mako861/v2Flux?label=release" alt="Latest release" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078D4" alt="Platforms: Windows | Linux" />
+  <img src="https://img.shields.io/badge/base-v2RayN-5B6CF9" alt="Base: v2RayN" />
+  <img src="https://img.shields.io/badge/.NET-10%20%7C%20Avalonia%2012-512BD4" alt=".NET 10 | Avalonia 12" />
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Mako861/v2Flux" alt="License: GPL-3.0" /></a>
+</p>
 
-| Платформа | Архив |
+<p>
+  <a href="#скачивание-и-быстрый-старт">Скачать</a> ·
+  <a href="#ключевые-возможности">Возможности</a> ·
+  <a href="#как-это-работает">Как работает</a> ·
+  <a href="#безопасность-данные-и-совместимость">Безопасность</a> ·
+  <a href="#сборка-из-исходников-и-тесты">Сборка</a> ·
+  <a href="#базовый-проект-компоненты-и-лицензия">Лицензия</a>
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center">
+      <img src="docs/assets/preview-dark.png" alt="v2Flux – тёмная тема" width="440" />
+      <br /><sub>Тёмная тема (Flux Orbit)</sub>
+    </td>
+    <td align="center">
+      <img src="docs/assets/preview-light.png" alt="v2Flux – светлая тема" width="440" />
+      <br /><sub>Светлая тема (Flux Orbit)</sub>
+    </td>
+  </tr>
+</table>
+
+</div>
+
+---
+
+## О проекте и отличия от v2RayN
+
+**v2Flux** – модификация (дополнение) клиента [v2RayN](https://github.com/2dust/v2rayN), ориентированная на удобный режим **TUN-only** и управляемые подписки. Для таких подписок `Xray` отвечает за подключение к серверам (основное ядро по умолчанию), а `Mihomo` поднимает TUN-интерфейс, применяет правила маршрутизации и отдаёт статистику трафика.
+
+| Возможность | v2Flux | Базовый v2RayN |
+| --- | --- | --- |
+| Интерфейс | Flux Orbit (Avalonia Desktop, RU/EN, светлая/тёмная тема, компактный режим, окно трея) | Классический Avalonia / WPF |
+| Связка ядер (managed) | `Mihomo` (TUN + правила + статистика) → `Xray` (прямой выход или fallback `SOCKS5`) | Одно выбранное ядро |
+| Хранилище и секреты | `SQLCipher` для `guiNDB.db`, `AES-256-GCM` для кастомных профилей, ключ защищён ОС, конфиги Xray в `stdin:` | Открытый SQLite и файлы конфигов |
+| Kill Switch | Бинарный (`ON` / `OFF`) на уровне ОС (`WFP` / `nftables` / `pf`) для управляемых профилей | Не предусмотрен |
+| Обновления | Встроенное обновление с GitHub (`AmazTool`) и установка из локального ZIP | Встроенное обновление с GitHub |
+| Релизный канал | Windows и Linux (`x64` / `arm64`), только Avalonia Desktop | Windows, Linux, macOS, WPF, WebAPI |
+
+---
+
+## Ключевые возможности
+
+### Интерфейс и удобство
+- **Тема Flux Orbit:** светлый и тёмный режимы, полная локализация RU/EN, единый `WindowChrome`.
+- **Компактный режим и окно трея:** минималистичный вид окна и быстрый popup в трее (TUN, `Rules`/`Global`, выбор подписки и сервера, снятие Kill Switch).
+- **Переключение в один клик:** смена сервера без пересоздания TUN (режим «только двойной клик» доступен в настройках).
+- **Проверка серверов:** батчевый пинг и управляемый спидтест прямо из списка.
+
+### Маршрутизация и правила
+- **Режим TUN-only:** стеки `system` (по умолчанию), `mixed` и `gvisor`, `find-process-mode: strict`.
+- **Прямой выход Xray:** трафик идёт мимо Mihomo с авто-переключением при смене `Wi-Fi ↔ LAN` (fallback – локальный аутентифицированный `SOCKS5` с UDP).
+- **Конвертер `Xray → Mihomo`:** консервативное преобразование без угадывания (все 23 типа правил, `sourcePort`, `sourceIP`, встроенные `ext` geo).
+- **Пользовательские правила:** выбор запущенного процесса с иконками, черновики и точки вставки `USER_UP_RULES` / `USER_DOWN_RULES`.
+
+### Безопасность и приватность
+- **Шифрование БД:** `guiNDB.db` полностью защищена через `SQLCipher` (автоматическая in-place миграция при первом запуске).
+- **Шифрование профилей и ключей:** кастомные файлы профилей в `AES-256-GCM` (`V2FXENC2`) и защита мастер-ключа `guiConfigs/v2flux.key` средствами ОС.
+- **Минимум секретов на диске:** runtime-конфиги Xray передаются в память через `stdin:`; временный конфиг Mihomo удаляется сразу после старта.
+- **Маскирование и Kill Switch:** скрытие секретов при просмотре/экспорте конфигов и логов; бинарный Kill Switch (`WFP` / `nftables`).
+
+### Обновления и подписки
+- **Гибкое обновление:** встроенное обновление с GitHub Releases и установка из локального ZIP-архива.
+- **Автообновление подписок:** настраиваемый интервал проверки и напоминания об истечении срока действия.
+- **Два режима подписок:** управляемый режим `v2Flux` и классический режим `v2RayN`.
+- **Диагностика:** встроенный буфер событий рантайма и вывода валидатора ядер с понятным показом причин ошибок.
+
+---
+
+## Скачивание и быстрый старт
+
+Актуальные сборки публикуются на странице [релизов v2Flux на GitHub](https://github.com/Mako861/v2Flux/releases/latest). В архивы уже входят ядра (`Xray`, `Mihomo`), базы `geodata` и `.NET runtime`.
+
+| Платформа / Platform | Скачать / Download |
 | --- | --- |
-| Windows x64 | `v2Flux-windows-64-desktop.zip` |
-| Windows arm64 | `v2Flux-windows-arm64-desktop.zip` |
-| Linux x64 | `v2Flux-linux-64.zip` |
-| Linux arm64 | `v2Flux-linux-arm64.zip` |
+| Windows x64 | [Download v2Flux for Windows x64](https://github.com/Mako861/v2Flux/releases/latest/download/v2Flux-windows-64-desktop.zip) |
+| Windows arm64 | [Download v2Flux for Windows arm64](https://github.com/Mako861/v2Flux/releases/latest/download/v2Flux-windows-arm64-desktop.zip) |
+| Linux x64 | [Download v2Flux for Linux x64](https://github.com/Mako861/v2Flux/releases/latest/download/v2Flux-linux-64.zip) |
+| Linux arm64 | [Download v2Flux for Linux arm64](https://github.com/Mako861/v2Flux/releases/latest/download/v2Flux-linux-arm64.zip) |
+| Контрольные суммы / Checksums | [SHA256SUMS.txt](https://github.com/Mako861/v2Flux/releases/latest/download/SHA256SUMS.txt) |
 
-Распакуйте в отдельную папку и запустите `v2Flux.exe` (Windows) или `./v2Flux` (Linux; сохраняйте права при распаковке). Ядра, geodata и .NET runtime входят в архив. Контрольные суммы рядом с ZIP предназначены для проверки целостности, а не для проверки цифровой подписи. WPF, WebAPI и macOS не входят в этот канал.
+**Быстрый старт:**
+1. Скачайте и распакуйте ZIP для своей ОС и архитектуры в отдельную папку (на Linux сохраняйте права на исполнение).
+2. Запустите `v2Flux.exe` (Windows) или `./v2Flux` (Linux).
+3. Импортируйте подписку, выберите сервер и включите TUN.
 
-Базовый проект: [v2RayN](https://github.com/2dust/v2rayN). Лицензия: [GPL-3.0](LICENSE).
+> [!IMPORTANT]
+> **Права администратора (Windows):** запускайте `v2Flux.exe` от имени администратора – это необходимо для создания TUN-интерфейса и работы Kill Switch.
+
+**Обновление:** через встроенную проверку обновлений в приложении (`AmazTool`) или установкой из локального ZIP-архива.
+
+> [!CAUTION]
+> **Не запускайте рядом с другими прокси-клиентами:** одновременная работа `v2Flux` с другими VPN/прокси-клиентами (например, `v2RayN`, `Clash Verge` и аналогичными) неприемлема из-за конфликта ядер, TUN-адаптеров и портов. Перед запуском `v2Flux` полностью закройте другие клиенты.
+
+`macOS`, `WPF` (`v2rayN.Windows`) и `WebAPI` **не входят** в этот релизный канал.
+
+> [!WARNING]
+> **Подпись сборок:** релизы **не подписаны** сертификатами Authenticode / GPG. На Windows Defender SmartScreen может показывать предупреждение о неизвестном издателе. Файл `SHA256SUMS.txt` подтверждает только целостность байтов архива, но не криптографическую подлинность автора.
+
+---
+
+## Как это работает
+
+```mermaid
+flowchart LR
+    Apps["Приложения ОС"] --> Tun["TUN (Mihomo)<br/>правила и статистика"]
+    Tun -->|"DIRECT-правило"| Direct["Прямой выход"]
+    Tun -->|"PROXY-правило"| Xray["Xray<br/>(основное ядро)"]
+    Xray -->|"По умолчанию (DirectXrayEgress)"| Nic["Физический интерфейс<br/>(sockopt.interface)"]
+    Xray -.->|"Fallback, если адаптер не найден"| Socks["Локальный SOCKS5<br/>(v2fl-protect, UDP)"]
+    Socks -.-> Nic
+```
+
+<details>
+<summary><b>Подробности работы и значения по умолчанию</b></summary>
+
+- **Hot-switch без падения TUN:** при совместимом TUN переключение профиля перезапускает только `Xray`, а `Mihomo` обновляется через `PUT /configs` без пересоздания сетевого адаптера (при сбое выполняется полный reload).
+- **Смена сети (`Wi-Fi ↔ LAN`):** `NetworkInterfaceWatcher` отслеживает смену активного физического адаптера (debounce 1.5 с) и перепривязывает `Xray` через `hot-switch`.
+- **Дефолты TUN/DNS:** `stack: system` (доступны также `mixed`, `gvisor`), `find-process-mode: strict`, `DirectDnsForDirectRules = true` (прямой DNS для `DIRECT`-правил; при `false` весь DNS проксируется), **IPv6 выключен по умолчанию** и включается только явно.
+- **Совместимость с Xray 26.12+:** устаревшие массивы `settings.vnext` / `settings.servers` автоматически приводятся к плоскому формату `settings`.
+- **Правила подписок:** исходный ответ подписки не перезаписывается; пользовательские правила хранятся отдельно и вставляются на маркеры (`USER_UP_RULES` / `USER_CUSTOM_RULES` / `USER_DOWN_RULES`).
+
+</details>
+
+Спецификация подписки: [Формат Xray-подписки для v2Flux](docs/xray-subscription-format.md) и пример маршрутизации [v2flux-xray-routing.example.json](docs/examples/v2flux-xray-routing.example.json).
+
+---
+
+## Безопасность, данные и совместимость
+
+- **Шифрование данных:** БД `guiNDB.db` полностью зашифрована через **`SQLCipher`**; кастомные файлы профилей в `guiConfigs/` шифруются **`AES-256-GCM`** (`V2FXENC2`).
+- **Мастер-ключ:** хранится в `guiConfigs/v2flux.key` и защищается средствами ОС – Windows `DPAPI` + SYSTEM App-Bound broker, Linux `SO_PEERCRED` broker / Secret Service / machine-bound fallback, macOS Keychain + app-binding.
+- **Без лишних секретов на диске:** runtime-конфиги `Xray` передаются через `stdin:`; `binConfigs/configPre.json` (`Mihomo`) удаляется сразу после старта и при остановке пары. Экспорт диагностики маскирует чувствительные поля, но перед публикацией логов всегда проверяйте их вручную.
+- **Запрет двойного запуска:** сохранён `Mutex("v2rayN")`, чтобы старый `v2rayN.exe` и новый `v2Flux.exe` не работали с одной папкой данных одновременно.
+
+> [!IMPORTANT]
+> **Совместимость базы данных**
+> При первом запуске открытая `guiNDB.db` автоматически мигрируется в **`SQLCipher`** на месте (in-place). После миграции база **больше не открывается** обычным `v2RayN` и старыми версиями клиента. Если переносите существующую папку данных, заранее сделайте резервную копию.
+
+**Ограничения Kill Switch (бинарный режим `ON` / `OFF`, по умолчанию выключен):**
+- На Windows используется динамическая сессия `WFP` – при аварийном завершении процесса сессия уничтожается (`fail-open`).
+- На Linux исключение для ядер требует `UID 0` и метку `0x563246`.
+- Kill Switch покрывает только **управляемые** (managed) профили; при `OFF` и потере ядра/TUN интерфейс явно предупреждает о переходе в `DIRECT`.
+
+---
+
+## Сборка из исходников и тесты
+
+**Требования:** `.NET SDK 10`, `Python 3.11+` (для скриптов сборки/публикации релизов).
+
+```bash
+# Сборка продуктового решения (без WPF и WebAPI)
+dotnet build v2rayN/v2Flux.slnx -c Release
+
+# Автотесты
+dotnet test --project v2rayN/ServiceLib.Tests -c Release
+dotnet test --project v2rayN/V2Flux.Tests -c Release
+dotnet test --project v2rayN/V2Flux.UiTests -c Release
+python3 -m unittest discover -s scripts/release -p 'test_*.py'
+
+# Тестовый пакет Windows x64 -> artifacts/release/test-win-x64/
+python3 scripts/release/build.py --test
+```
+
+Подробная инструкция по выпуску, тегам, сборке 4 платформ и публикации – в [scripts/release/README.md](scripts/release/README.md).
+
+---
+
+## Базовый проект, компоненты и лицензия
+
+**v2Flux** является модификацией [v2RayN](https://github.com/2dust/v2rayN).
+
+- [v2RayN](https://github.com/2dust/v2rayN) – базовый клиент
+- [Xray-core](https://github.com/XTLS/Xray-core) – основное ядро соединений
+- [Mihomo](https://github.com/MetaCubeX/mihomo) – ядро TUN, маршрутизации и статистики
+- [Avalonia UI](https://avaloniaui.net/) – кроссплатформенный UI-фреймворк
+
+Распространяется под лицензией **[GPL-3.0](LICENSE)** (как и базовый проект `v2RayN`).
