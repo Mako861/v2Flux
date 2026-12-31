@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="v2rayN/v2rayN.Desktop/Assets/v2Flux-1024.png" alt="v2Flux logo" width="112" />
+<img src="docs/assets/logo.png" alt="v2Flux logo" width="112" />
 
 # v2Flux
 
@@ -12,7 +12,7 @@
 
 <p>
   <a href="https://github.com/Mako861/v2Flux/releases/latest"><img src="https://img.shields.io/github/v/release/Mako861/v2Flux?label=release" alt="Latest release" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078D4" alt="Platforms: Windows | Linux" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D4" alt="Platforms: Windows | Linux | macOS" />
   <img src="https://img.shields.io/badge/base-v2RayN-5B6CF9" alt="Base: v2RayN" />
   <img src="https://img.shields.io/badge/.NET-10%20%7C%20Avalonia%2012-512BD4" alt=".NET 10 | Avalonia 12" />
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Mako861/v2Flux" alt="License: GPL-3.0" /></a>
@@ -53,9 +53,9 @@
 | Interface | Flux Orbit (Avalonia Desktop, RU/EN, light/dark themes, compact mode, tray popup) | Classic Avalonia / WPF |
 | Core pipeline (managed) | `Mihomo` (TUN + rules + stats) → `Xray` (direct egress or `SOCKS5` fallback) | Single active core |
 | Storage & secrets | `SQLCipher` for `guiNDB.db`, `AES-256-GCM` for custom profiles, OS-bound key, Xray configs via `stdin:` | Plaintext SQLite and config files |
-| Kill Switch | Binary (`ON` / `OFF`) OS-level guard (`WFP` / `nftables` / `pf`) for managed profiles | Not included |
-| Updates | Built-in GitHub updater (`AmazTool`) and local ZIP archive updates | Built-in GitHub updater |
-| Release channel | Windows & Linux (`x64` / `arm64`), Avalonia Desktop only | Windows, Linux, macOS, WPF, WebAPI |
+| Kill Switch & Anti-Bypass | Binary (`ON` / `OFF`) OS-level guard (`WFP` / `nftables` / `pf`), mandatory rules, and process signature checks | Not included |
+| Updates | Built-in GitHub updater (`AmazTool`), local ZIP, and macOS `.dmg`/`.zip` (with `BundleBinSync` core sync) | Built-in GitHub updater |
+| Release channel | Windows, Linux, and macOS (`x64` / `arm64`), Avalonia Desktop only | Windows, Linux, macOS, WPF, WebAPI |
 
 ---
 
@@ -65,7 +65,8 @@
 - **Flux Orbit theme:** light and dark modes, full RU/EN localization, and a unified `WindowChrome`.
 - **Compact mode & tray popup:** minimal window layout and quick tray popup (TUN toggle, `Rules`/`Global`, subscription/server picker, Kill Switch disarm).
 - **Single-click switching:** change servers without tearing down TUN (double-click-only option available in settings).
-- **Server checks:** batched ping and managed speedtest directly from the server list.
+- **Server checks & monitoring:** batched ping, managed speedtest, and active rules inspection right in the rules editor and monitoring view.
+- **macOS support:** native window chrome (`WindowDecorations.Full`), menu-bar integration, and dynamic `utun` handling.
 
 ### Routing & Rules
 - **TUN-only mode:** `system` stack by default (plus `mixed` and `gvisor`), `find-process-mode: strict`.
@@ -77,7 +78,8 @@
 - **Encrypted database:** `guiNDB.db` is fully encrypted via `SQLCipher` (automatic in-place migration on first launch).
 - **Encrypted profiles & keys:** custom profile files use `AES-256-GCM` (`V2FXENC2`), and `guiConfigs/v2flux.key` is protected by OS facilities.
 - **Minimal secrets on disk:** runtime Xray configs are piped in memory via `stdin:`; temporary Mihomo config is deleted right after startup.
-- **Masking & Kill Switch:** secret redaction in config preview/export and diagnostic logs; binary Kill Switch (`WFP` / `nftables`).
+- **Masking & Kill Switch:** secret redaction (including `IPv4:port`, `[IPv6]:port`, and YAML keys) in config preview/export and diagnostic logs; binary Kill Switch (`WFP` / `nftables` / `pf`) preserving DHCP.
+- **Anti-bypass & mandatory guard:** built-in rules and signed manifest, process digital signature verification, Windows `WFP` net-event monitor, hit log, service settings window, and hardened file/key ACLs.
 
 ### Updates & Subscriptions
 - **Flexible updates:** built-in updates from GitHub Releases and installation from a local ZIP archive.
@@ -97,12 +99,18 @@ Published builds are available on the [v2Flux GitHub Releases](https://github.co
 | Windows arm64 | [Download v2Flux for Windows arm64](https://github.com/Mako861/v2Flux/releases/latest/download/v2Flux-windows-arm64-desktop.zip) |
 | Linux x64 | [Download v2Flux for Linux x64](https://github.com/Mako861/v2Flux/releases/latest/download/v2Flux-linux-64.zip) |
 | Linux arm64 | [Download v2Flux for Linux arm64](https://github.com/Mako861/v2Flux/releases/latest/download/v2Flux-linux-arm64.zip) |
-| Контрольные суммы / Checksums | [SHA256SUMS.txt](https://github.com/Mako861/v2Flux/releases/latest/download/SHA256SUMS.txt) |
+| macOS Apple Silicon (DMG) | [Download v2Flux for macOS arm64 (DMG)](https://github.com/Mako861/v2Flux/releases/latest/download/v2Flux-macos-arm64.dmg) |
+| macOS Intel (DMG) | [Download v2Flux for macOS x64 (DMG)](https://github.com/Mako861/v2Flux/releases/latest/download/v2Flux-macos-64.dmg) |
+| macOS Apple Silicon (ZIP) | [Download v2Flux for macOS arm64 (ZIP)](https://github.com/Mako861/v2Flux/releases/latest/download/v2Flux-macos-arm64.zip) |
+| macOS Intel (ZIP) | [Download v2Flux for macOS x64 (ZIP)](https://github.com/Mako861/v2Flux/releases/latest/download/v2Flux-macos-64.zip) |
+| Контрольные суммы / Checksums | [SHA256SUMS.txt](https://github.com/Mako861/v2Flux/releases/latest/download/SHA256SUMS.txt) / [SHA256SUMS-macos.txt](https://github.com/Mako861/v2Flux/releases/latest/download/SHA256SUMS-macos.txt) |
 
 **Quick start:**
-1. Download and extract the ZIP for your OS and architecture into a separate folder (on Linux, preserve executable permissions).
+1. Download and extract the archive for your OS and architecture into a separate folder (on Linux, preserve executable permissions).
 2. Run `v2Flux.exe` (Windows) or `./v2Flux` (Linux).
 3. Import a subscription, pick a server, and turn TUN on.
+
+**macOS (13.6+):** drag the `.dmg` into `/Applications` or extract the `.zip`, then remove the quarantine attribute once via `xattr -cr`. Full instructions (including macOS 15+ permissions, `utun`, and `pf`) are in [docs/MACOS.md](docs/MACOS.md) (Russian).
 
 > [!IMPORTANT]
 > **Administrator privileges (Windows):** run `v2Flux.exe` as Administrator – this is required to create the TUN interface and operate the Kill Switch.
@@ -112,10 +120,10 @@ Published builds are available on the [v2Flux GitHub Releases](https://github.co
 > [!CAUTION]
 > **Do not run alongside other proxy clients:** running `v2Flux` simultaneously with other VPN/proxy clients (such as `v2RayN`, `Clash Verge`, and similar apps) is not supported due to core, TUN adapter, and port conflicts. Fully close other clients before launching `v2Flux`.
 
-`macOS`, `WPF` (`v2rayN.Windows`), and `WebAPI` are **not included** in this release channel.
+`WPF` (`v2rayN.Windows`) and `WebAPI` are **not included** in this release channel.
 
 > [!WARNING]
-> **Code signing:** releases are **not signed** with Authenticode / GPG. Windows Defender SmartScreen may display an unknown publisher warning. `SHA256SUMS.txt` verifies byte integrity only, not cryptographic authenticity.
+> **Code signing:** Windows/Linux releases are **not signed** with Authenticode / GPG (Windows Defender SmartScreen may display an unknown publisher warning), and macOS builds use **ad-hoc signing** without Apple notarization. `SHA256SUMS.txt` and `SHA256SUMS-macos.txt` verify byte integrity only, not cryptographic authenticity.
 
 ---
 
@@ -149,7 +157,7 @@ Subscription specification: [Xray subscription format guide (RU)](docs/xray-subs
 ## Security, Data & Compatibility
 
 - **Encrypted storage:** `guiNDB.db` is fully encrypted using **`SQLCipher`**; custom profile files under `guiConfigs/` are encrypted using **`AES-256-GCM`** (`V2FXENC2`).
-- **Master key:** stored in `guiConfigs/v2flux.key` and protected by the OS – Windows `DPAPI` + SYSTEM App-Bound broker, Linux `SO_PEERCRED` broker / Secret Service / machine-bound fallback, macOS Keychain + app-binding.
+- **Master key & ACLs:** stored in `guiConfigs/v2flux.key` and protected by the OS – Windows `DPAPI` + SYSTEM App-Bound broker (auto-rewrap to `V2FXSID2`), Linux `SO_PEERCRED` broker / Secret Service / machine-bound fallback (blocks dangerous profiling env vars), macOS Keychain (`Security.framework`) + app-binding. Access to sensitive files and keys is restricted via ACLs (`FileAclHelper`).
 - **Minimal secrets on disk:** runtime `Xray` configs are piped via `stdin:`; `binConfigs/configPre.json` (`Mihomo`) is removed immediately after startup and on shutdown. Diagnostic exports mask sensitive values, though you should still review logs manually before sharing.
 - **Single-instance lock:** keeps `Mutex("v2rayN")` so legacy `v2rayN.exe` and `v2Flux.exe` cannot open the same data directory simultaneously.
 
@@ -159,7 +167,7 @@ Subscription specification: [Xray subscription format guide (RU)](docs/xray-subs
 
 **Kill Switch limitations (binary `ON` / `OFF`, disabled by default):**
 - On Windows, the dynamic `WFP` session is destroyed if the app crashes (`fail-open`).
-- On Linux, core exemptions require `UID 0` and mark `0x563246`.
+- On Linux, core exemptions require `UID 0` and mark `0x563246`; on macOS, Kill Switch operates via `pf` (`sudo` / `pfctl`).
 - Kill Switch covers **managed** profiles only; when `OFF` and a core/TUN is lost, the UI explicitly warns that traffic falls back to `DIRECT`.
 
 ---
