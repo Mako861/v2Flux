@@ -113,3 +113,10 @@ class MacOsReleaseTests(unittest.TestCase):
             self.assertEqual(targets[-1], app_dir)
             for dep in (dylib, xray, mihomo, amaz):
                 self.assertLess(targets.index(dep), targets.index(exe))
+
+    def test_sign_app_bundle_applies_entitlements_to_amaztool(self):
+        source = Path(bm.__file__).read_text(encoding="utf-8")
+        self.assertIn('("v2Flux", "AmazTool", app_dir.name)', source)
+        self.assertIn('for ext in ("*.dylib", "*.so"):', source)
+        self.assertNotIn("CFBundleIconName", bm.render_info_plist("0.1.11"))
+        self.assertIn('ROOT / "artifacts/release-cache"', source)

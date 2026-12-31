@@ -52,8 +52,6 @@ def render_info_plist(version):
   <string>v2Flux</string>
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
-  <key>CFBundleIconName</key>
-  <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
   <string>com.v2flux.desktop</string>
   <key>CFBundleName</key>
@@ -226,7 +224,7 @@ def _sign_app_bundle(app_dir, identity="-", entitlements_path=None):
         cmd = ["codesign", "--force", "--sign", identity]
         if use_hardened:
             cmd.extend(["--options", "runtime", "--timestamp"])
-            if entitlements_path is not None and target.name in ("v2Flux", app_dir.name):
+            if entitlements_path is not None and target.name in ("v2Flux", "AmazTool", app_dir.name):
                 cmd.extend(["--entitlements", str(entitlements_path)])
         cmd.append(str(target))
         subprocess.run(cmd, check=True)
@@ -239,10 +237,11 @@ def _adhoc_sign(path):
 
 def _sign_portable_binaries(out):
     targets = [out / name for name in ("v2Flux", "AmazTool", "bin/xray/xray", "bin/mihomo/mihomo")]
-    for dylib in sorted(out.rglob("*.dylib")):
-        if dylib.is_file() and not dylib.is_symlink():
-            targets.append(dylib)
-    for target in targets:
+    for ext in ("*.dylib", "*.so"):
+        for lib in sorted(out.rglob(ext)):
+            if lib.is_file() and not lib.is_symlink():
+                targets.append(lib)
+    for target in dict.fromkeys(targets):
         if target.is_file():
             _adhoc_sign(target)
 
@@ -330,7 +329,7 @@ def main():
     parser.add_argument("--targets", nargs="+", choices=MACOS_TARGETS, default=list(MACOS_TARGETS))
     parser.add_argument("--expect-tag")
     parser.add_argument("--dist", type=Path, required=True)
-    parser.add_argument("--cache", type=Path, default=Path(os.environ.get("V2FLUX_RELEASE_CACHE", ROOT / "_ai_tmp/release-cache")))
+    parser.add_argument("--cache", type=Path, default=Path(os.environ.get("V2FLUX_RELEASE_CACHE", ROOT / "artifacts/release-cache")))
     parser.add_argument("--jobs", type=int)
     parser.add_argument("--sign-identity", default="-")
     args = parser.parse_args()

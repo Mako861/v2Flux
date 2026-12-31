@@ -23,7 +23,9 @@
                 Remove="@(ReferenceCopyLocalPaths)"
                 Condition="$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/'))
                     and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/linux-x64/'))
+                    and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/linux-arm64/'))
                     and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/win-x64/'))
+                    and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/win-arm64/'))
                     and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/unix/'))
                     and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/win/'))
                     and !('$(_V2FluxKeepOsxRuntimes)' == 'true' and (
