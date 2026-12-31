@@ -48,13 +48,11 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
-      - name: Overlay latest macOS build script on manual dispatch
+      - name: Overlay latest release scripts on manual dispatch
         if: github.event_name == 'workflow_dispatch'
         run: |
           git fetch --depth=1 origin "${{ github.sha }}"
-          git checkout "${{ github.sha }}" -- \
-            scripts/release/build_macos.py \
-            scripts/release/test_build_macos.py
+          git checkout "${{ github.sha }}" -- scripts/release
 
       - uses: actions/setup-dotnet@v6
         with:
