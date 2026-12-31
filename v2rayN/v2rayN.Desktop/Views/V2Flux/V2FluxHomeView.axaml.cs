@@ -1,3 +1,4 @@
+#nullable enable
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -30,12 +31,10 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
     private bool _dragActive;
     private Border? _dragSourceBorder;
     private Border? _dragHighlightBorder;
-    private bool _lastEnableTun;
-    private bool _mihomoTrafficActive;
     private int _responsiveMode = -1;
-    private DateTimeOffset? _connectedSince;
-    private readonly Func<Action<Config>, Task<int>> _saveSettings;
+    private readonly V2FluxHomeState _home;
     private readonly Action<string> _reportError;
+    private static readonly Cursor DragReorderCursor = new(StandardCursorType.SizeNorthSouth);
     private const int TrafficHistoryCapacity = 40;
     private readonly Queue<(long Down, long Up)> _trafficHistory = new();
 
@@ -52,7 +51,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
 
     internal V2FluxHomeView(Func<Action<Config>, Task<int>> saveSettings, Action<string> reportError)
     {
-        _saveSettings = saveSettings;
+        _home = new(saveSettings);
         _reportError = reportError;
         InitializeComponent();
         _config = ConfigTextHandler.Config;
@@ -65,6 +64,13 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         {
             flyAddViaScan.IsVisible = false;
         }
+        else
+        {
+            flyAddViaScan.InputGesture = new KeyGesture(Key.S, KeyModifiers.Control);
+        }
+        flyAddViaClipboard.InputGesture = new KeyGesture(
+            Key.V,
+            OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
 
         btnVpnPower.IsCheckedChanged += BtnVpnPower_IsCheckedChanged;
         tglKillSwitch.IsCheckedChanged += TglKillSwitch_IsCheckedChanged;
@@ -205,16 +211,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         lstServerCards.AddHandler(InputElement.PointerReleasedEvent, OnServerCardPointerReleased, RoutingStrategies.Tunnel);
         lstServerCards.AddHandler(InputElement.PointerCaptureLostEvent, (_, _) => ResetCardDrag(), RoutingStrategies.Tunnel);
 
-        ActualThemeVariantChanged += (_, _) =>
-        {
-            foreach (var row in _serverRows)
-            {
-                row.UpdatePing(ResolveBrush);
-                row.UpdateUdp(ResolveBrush);
-            }
-            UpdateHeroAndBanner();
-            UpdateActiveServerPill();
-        };
+        ActualThemeVariantChanged += (_, _) => RefreshThemeBrushes();
 
         Loc.Watch(this, () =>
         {
@@ -230,7 +227,14 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             }
         });
 
-        AttachedToVisualTree += (_, _) => ReloadTrafficVisibility();
+        AttachedToVisualTree += (_, _) =>
+        {
+            V2FluxTheme.ThemeChanged -= OnThemeChanged;
+            V2FluxTheme.ThemeChanged += OnThemeChanged;
+            ReloadTrafficVisibility();
+            RefreshThemeBrushes();
+        };
+        DetachedFromVisualTree += (_, _) => V2FluxTheme.ThemeChanged -= OnThemeChanged;
 
         this.WhenActivated(disposables =>
         {
@@ -343,7 +347,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(text =>
                 {
-                    if (!_mihomoTrafficActive && IsTrafficRenderingActive)
+                    if (!_home.MihomoTrafficActive && IsTrafficRenderingActive)
                     {
                         lblSpeedPrimary.Text = "PROXY";
                         txtSpeedProxy.Text = string.IsNullOrWhiteSpace(text) ? "–" : text;
@@ -354,7 +358,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(text =>
                 {
-                    if (!_mihomoTrafficActive && IsTrafficRenderingActive)
+                    if (!_home.MihomoTrafficActive && IsTrafficRenderingActive)
                     {
                         lblSpeedSecondary.Text = "DIRECT";
                         txtSpeedDirect.Text = string.IsNullOrWhiteSpace(text) ? "–" : text;
@@ -371,16 +375,15 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             }).DisposeWith(disposables);
 
             // Expiry reminder on VPN start
-            _lastEnableTun = status.EnableTun;
+            _home.UpdateTun(status.EnableTun);
             status.WhenAnyValue(x => x.EnableTun)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(enabled =>
                 {
-                    if (!_lastEnableTun && enabled)
+                    if (_home.UpdateTun(enabled))
                     {
-                        _ = TryShowExpiryReminderAsync();
+                        V2FluxUiAction.Dispatch(() => TryShowExpiryReminderAsync());
                     }
-                    _lastEnableTun = enabled;
                 })
                 .DisposeWith(disposables);
 
@@ -444,7 +447,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                 => updates.Post(() =>
                 {
                     UpdateSubscriptionCard();
-                    _ = TryShowExpiryReminderAsync(updatedSubId);
+                    V2FluxUiAction.Dispatch(() => TryShowExpiryReminderAsync(updatedSubId));
                 });
 
             mainViewModel.SubscriptionUpdated += OnSubscriptionUpdated;
@@ -650,7 +653,7 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             {
                 _dragSourceBorder.Opacity = 0.42;
             }
-            lstServerCards.Cursor = new Cursor(StandardCursorType.SizeNorthSouth);
+            lstServerCards.Cursor = DragReorderCursor;
             txtDragGhostName.Text = _dragSourceRow.Profile.Remarks ?? string.Empty;
             dragGhostCard.Width = Math.Max(180, lstServerCards.Bounds.Width - 22);
             dragGhostCard.IsVisible = true;
@@ -783,32 +786,12 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         {
             return;
         }
-        _ = StatusBarViewModel.Instance.ToggleKillSwitchCmd.Execute()
-            .Subscribe(_ => Dispatcher.UIThread.Post(UpdateHeroAndBanner));
+        StatusBarViewModel.Instance.ToggleKillSwitchCmd.ExecuteSafe(
+            "Home.ToggleKillSwitch",
+            _ => Dispatcher.UIThread.Post(UpdateHeroAndBanner));
     }
 
-    private void BtnDisarmKs_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
-    {
-        btnBannerDisarmKs.IsEnabled = false;
-        btnDisarmKs.IsEnabled = false;
-        try
-        {
-            var result = await V2FluxHost.Guard.DisarmHardKillSwitchAsync();
-            NoticeManager.Instance.Enqueue(result.Success
-                ? Loc.Get("V2F_KillOff")
-                : Loc.Format("V2F_KillOffFailed", result.Msg));
-        }
-        catch (Exception ex)
-        {
-            NoticeManager.Instance.Enqueue(Loc.Format("V2F_KillOffFailed", ex.Message));
-        }
-        finally
-        {
-            StatusBarViewModel.Instance.RefreshKillSwitchStatus();
-            StatusBarViewModel.Instance.RefreshHealth();
-            btnBannerDisarmKs.IsEnabled = true;
-            btnDisarmKs.IsEnabled = true;
-        }
-    });
+    private void BtnDisarmKs_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(() =>
+        V2FluxKillSwitchUiActions.DisarmAsync([btnBannerDisarmKs, btnDisarmKs]));
 
 }

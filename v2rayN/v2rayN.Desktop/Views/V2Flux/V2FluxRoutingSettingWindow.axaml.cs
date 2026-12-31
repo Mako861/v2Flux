@@ -1,3 +1,4 @@
+#nullable enable
 using v2rayN.Desktop.Base;
 using v2rayN.Desktop.Common;
 
@@ -26,6 +27,7 @@ public partial class V2FluxRoutingSettingWindow : WindowBase<RoutingSettingViewM
 
         this.WhenActivated(disposables =>
         {
+            if (ViewModel is null) return;
             this.OneWayBind(ViewModel, vm => vm.RoutingItems, v => v.lstRoutings.ItemsSource).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedSource, v => v.lstRoutings.SelectedItem).DisposeWith(disposables);
 
@@ -152,7 +154,7 @@ public partial class V2FluxRoutingSettingWindow : WindowBase<RoutingSettingViewM
                 return false;
             }
 
-            _ = viewModel.SaveSortAsync();
+            V2FluxUiAction.Dispatch(() => viewModel.SaveSortAsync());
             return true;
         }
     }

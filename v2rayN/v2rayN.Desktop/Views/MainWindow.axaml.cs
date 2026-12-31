@@ -274,24 +274,24 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         base.OnClosing(e);
     }
 
-    private async void MainWindow_KeyDown(object? sender, KeyEventArgs e)
+    private void MainWindow_KeyDown(object? sender, KeyEventArgs e)
     {
         if (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
         {
             switch (e.Key)
             {
                 case Key.V:
-                    await AddServerViaClipboardAsync();
+                    V2FluxUiAction.Dispatch(() => AddServerViaClipboardAsync());
                     break;
-                case Key.S:
-                    await ScanScreenTaskAsync();
+                case Key.S when Utils.IsWindows():
+                    V2FluxUiAction.Dispatch(() => ScanScreenTaskAsync());
                     break;
             }
         }
         else if (e.Key == Key.F5 && ViewModel is { } viewModel)
         {
             e.Handled = true;
-            await viewModel.Reload();
+            V2FluxUiAction.Dispatch(() => viewModel.Reload());
         }
     }
 
@@ -444,7 +444,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
 
     #endregion UI
 
-    private async void MenuFullConfigTemplate_Click(object? sender, RoutedEventArgs e)
+    private void MenuFullConfigTemplate_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         var choiceWindow = new V2FluxConfigEditorChoiceWindow();
         var choice = await choiceWindow.ShowDialog<V2FluxConfigEditorChoice>(this);
@@ -464,8 +464,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
                 await V2FluxConfigDialogs.ShowLoadedXrayAsync(this);
                 break;
         }
-    }
+    });
 
     private void MenuV2FluxDiagnosticLog_Click(object? sender, RoutedEventArgs e)
-        => _ = StatusBarViewModel.Instance.ExportDiagnosticLogCmd.Execute().Subscribe(_ => { });
+        => StatusBarViewModel.Instance.ExportDiagnosticLogCmd.ExecuteSafe("MainWindow.ExportDiagnosticLog");
 }

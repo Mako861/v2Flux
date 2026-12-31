@@ -1,3 +1,4 @@
+#nullable enable
 using DialogHostAvalonia;
 using v2rayN.Desktop.Base;
 using v2rayN.Desktop.Common;
@@ -24,6 +25,7 @@ public partial class V2FluxSubSettingWindow : WindowBase<SubSettingViewModel>
 
         this.WhenActivated(disposables =>
         {
+            if (ViewModel is null) return;
             this.OneWayBind(ViewModel, vm => vm.SubItems, v => v.lstSubscription.ItemsSource).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedSource, v => v.lstSubscription.SelectedItem).DisposeWith(disposables);
 
@@ -117,7 +119,7 @@ public partial class V2FluxSubSettingWindow : WindowBase<SubSettingViewModel>
             {
                 return false;
             }
-            _ = viewModel.SaveSortAsync();
+            V2FluxUiAction.Dispatch(() => viewModel.SaveSortAsync());
             return true;
         }
     }

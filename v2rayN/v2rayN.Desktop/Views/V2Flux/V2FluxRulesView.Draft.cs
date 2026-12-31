@@ -1,3 +1,4 @@
+#nullable enable
 using AvaloniaEdit.Document;
 using V2Flux.Core;
 

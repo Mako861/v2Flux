@@ -146,7 +146,8 @@ public partial class AddGroupServerWindow : WindowBase<AddGroupServerViewModel>
         }
     }
 
-    private async void TabControl_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    // v2Flux: observe failures from Avalonia event handlers.
+    private void TabControl_SelectionChanged(object? sender, SelectionChangedEventArgs e) => v2rayN.Desktop.Common.V2FluxUiAction.Dispatch(async () =>
     {
         try
         {
@@ -169,5 +170,5 @@ public partial class AddGroupServerWindow : WindowBase<AddGroupServerViewModel>
         {
             // ignored
         }
-    }
+    });
 }

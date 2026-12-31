@@ -1,3 +1,5 @@
+#nullable enable
+using System.ComponentModel;
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Threading;
 using ServiceLib.V2Flux;
@@ -49,7 +51,7 @@ public partial class V2FluxRulesView
             return (false, duplicateMessage!);
         }
 
-        _search = string.Empty;
+        _rules.Search = string.Empty;
         txtSearch.Text = string.Empty;
         RebuildRows();
 
@@ -136,7 +138,7 @@ public partial class V2FluxRulesView
         {
             _entries.Add(entry);
         }
-        _search = string.Empty;
+        _rules.Search = string.Empty;
         txtSearch.Text = string.Empty;
         RebuildRows();
         var newRow = _rows.FirstOrDefault(x => ReferenceEquals(x.Entry, entry));
@@ -192,6 +194,8 @@ public partial class V2FluxRulesView
         }
         var removed = row.Entry;
         _entries.RemoveAt(index);
+        row.PropertyChanged -= OnRuleRowPropertyChanged;
+        _subscribedRows.Remove(row);
         _rows.Remove(row);
         UpdateStatus();
 
@@ -210,7 +214,7 @@ public partial class V2FluxRulesView
 
     private void MoveRow(object? sender, int delta)
     {
-        if ((sender as Button)?.DataContext is not RuleRow row || _search.Length > 0)
+        if ((sender as Button)?.DataContext is not RuleRow row || _rules.Search.Length > 0)
         {
             return;
         }
@@ -229,7 +233,10 @@ public partial class V2FluxRulesView
         }
         (_entries[entryIndex], _entries[otherIndex]) = (_entries[otherIndex], _entries[entryIndex]);
         RebuildRows();
-        gridRules.SelectedItem = _rows.FirstOrDefault(x => ReferenceEquals(x.Entry, row.Entry));
+        if (_rows.FirstOrDefault(x => ReferenceEquals(x.Entry, row.Entry)) is { } moved)
+        {
+            gridRules.SelectedItem = moved;
+        }
     }
 
     private void ShowUndo(string message, Action undo)
@@ -256,42 +263,41 @@ public partial class V2FluxRulesView
         RefreshUndo();
     }
 
+    private readonly List<RuleRow> _subscribedRows = [];
+
     private void RebuildRows()
     {
-        _rows.Clear();
-        foreach (var row in _entries
-                     .Where(entry => entry.Kind is UserRuleEntryKind.Rule or UserRuleEntryKind.DisabledRule)
-                     .Select(entry => new RuleRow(entry))
-                     .Where(MatchesSearch))
-        {
-            _rows.Add(row);
-        }
+        _rules.RebuildRows();
+        SubscribeRows();
         UpdateStatus();
     }
 
-    private bool MatchesSearch(RuleRow row)
+    private void SubscribeRows()
     {
-        if (_search.Length == 0)
+        UnsubscribeRows();
+        foreach (var row in _rows)
         {
-            return true;
+            row.PropertyChanged += OnRuleRowPropertyChanged;
+            _subscribedRows.Add(row);
         }
-        var placementLabel = row.Placement == UserRulePlacement.Bottom
-            ? Loc.Get("V2F_PlacementBottom")
-            : Loc.Get("V2F_PlacementTop");
-        return row.Type.Contains(_search, StringComparison.OrdinalIgnoreCase)
-            || row.Value.Contains(_search, StringComparison.OrdinalIgnoreCase)
-            || row.Policy.Contains(_search, StringComparison.OrdinalIgnoreCase)
-            || row.Flags.Contains(_search, StringComparison.OrdinalIgnoreCase)
-            || row.Error.Contains(_search, StringComparison.OrdinalIgnoreCase)
-            || placementLabel.Contains(_search, StringComparison.OrdinalIgnoreCase);
     }
+
+    private void UnsubscribeRows()
+    {
+        foreach (var row in _subscribedRows)
+        {
+            row.PropertyChanged -= OnRuleRowPropertyChanged;
+        }
+        _subscribedRows.Clear();
+    }
+
+    private void OnRuleRowPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        => UpdateStatus();
 
     private void UpdateStatus()
     {
-        var rules = _entries.Where(x => x.Kind is UserRuleEntryKind.Rule or UserRuleEntryKind.DisabledRule).ToList();
-        var errors = rules.Count(x => x.Kind == UserRuleEntryKind.Rule && x.Error is not null)
-            + _entries.Count(x => x.Kind == UserRuleEntryKind.Invalid);
-        txtCount.Text = Loc.Format("V2F_RuleCount", rules.Count(x => x.Enabled), rules.Count);
+        var (enabled, total, errors) = _rules.CountRules();
+        txtCount.Text = Loc.Format("V2F_RuleCount", enabled, total);
         txtErrors.Text = errors == 0 ? Loc.Get("V2F_NoErrors") : Loc.Format("V2F_Errors", errors);
         txtErrors.Foreground = errors == 0 ? ThemeBrush("V2FluxMutedBrush") : ThemeBrush("V2FluxDangerBrush");
         if (errors == 0)

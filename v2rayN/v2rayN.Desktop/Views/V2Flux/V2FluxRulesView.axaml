@@ -12,22 +12,6 @@
     x:CompileBindings="False"
     mc:Ignorable="d">
     <UserControl.Styles>
-        <Style Selector="Button.v2f-seg">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="12,6" />
-            <Setter Property="Foreground" Value="{DynamicResource V2FluxMutedBrush}" />
-            <Setter Property="FontWeight" Value="Medium" />
-        </Style>
-        <Style Selector="Button.v2f-seg.active">
-            <Setter Property="Background" Value="{DynamicResource V2FluxAccentSoftBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBorderBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-
         <!-- Clean inline editing visuals for Rules DataGrid -->
         <Style Selector="DataGrid#gridRules DataGridRow:pointerover /template/ Rectangle#BackgroundRectangle">
             <Setter Property="Fill" Value="{DynamicResource V2FluxSurfaceHoverBrush}" />
@@ -216,6 +200,12 @@
                                 BorderThickness="0"
                                 Padding="12,5"
                                 Content="{DynamicResource V2F_S119}" />
+                            <Button
+                                x:Name="btnSetActiveRules"
+                                Classes="v2f-seg"
+                                BorderThickness="0"
+                                Padding="12,5"
+                                Content="{DynamicResource V2F_ActiveRulesTab}" />
                         </StackPanel>
                     </Border>
 
@@ -259,7 +249,7 @@
                 </Grid>
 
                 <!-- Row 1: Primary rule actions + Search + More (Import/Export) -->
-                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <Grid x:Name="rowEditorToolbar" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <Button
                             x:Name="btnAddRule"
@@ -298,8 +288,8 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <TextBox
                             x:Name="txtSearch"
-                            MinWidth="180"
-                            Width="240"
+                            MinWidth="160"
+                            Width="210"
                             Height="34"
                             VerticalContentAlignment="Center"
                             PlaceholderText="{DynamicResource V2F_S132}" />
@@ -315,11 +305,10 @@
                         </Button>
                         <Button
                             x:Name="btnMoreRules"
-                            Classes="v2f-icon-sq"
-                            Width="34"
+                            Classes="v2f-btn-ghost"
                             Height="34"
-                            Content="⋯"
-                            FontSize="16"
+                            Padding="12,6"
+                            Content="{DynamicResource V2F_RulesImportExportMenu}"
                             ToolTip.Tip="{DynamicResource V2F_RulesMoreTip}">
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -361,7 +350,7 @@
                 </Border>
 
                 <!-- Content area: Inline Table OR Raw Editor -->
-                <Panel Grid.Row="3">
+                <Panel x:Name="panelEditorContent" Grid.Row="3">
                     <DataGrid
                         x:Name="gridRules"
                         AutoGenerateColumns="False"
@@ -386,7 +375,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="220" Header="{DynamicResource V2F_RulePlacement}">
+                            <DataGridTemplateColumn Width="220" MinWidth="180" Header="{DynamicResource V2F_RulePlacement}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox
@@ -398,7 +387,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="200" Header="{DynamicResource V2F_S134}">
+                            <DataGridTemplateColumn Width="255" MinWidth="245" Header="{DynamicResource V2F_S134}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox
@@ -410,7 +399,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="*" Header="{DynamicResource V2F_S135}">
+                            <DataGridTemplateColumn Width="*" MinWidth="180" Header="{DynamicResource V2F_S135}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBox
@@ -421,7 +410,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Width="120" Header="{DynamicResource V2F_S096}">
+                            <DataGridTemplateColumn Width="120" MinWidth="100" Header="{DynamicResource V2F_S096}">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <ComboBox
@@ -566,7 +555,7 @@
                 </Panel>
 
                 <!-- Footer -->
-                <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                <Grid x:Name="rowEditorFooter" Grid.Row="4" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
                     <StackPanel
                         Grid.Column="0"
                         VerticalAlignment="Center"
@@ -608,6 +597,122 @@
                             FontWeight="SemiBold"
                             Content="{DynamicResource V2F_S148}" />
                     </StackPanel>
+                </Grid>
+
+                <!-- Sub-page: Active rules loaded into Mihomo (system + subscription + user in exact order) -->
+                <Grid
+                    x:Name="panelActiveRules"
+                    Grid.Row="1"
+                    Grid.RowSpan="4"
+                    IsVisible="False"
+                    RowDefinitions="Auto,Auto,*"
+                    RowSpacing="10">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock
+                                FontSize="{StaticResource V2FluxFontBody}"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                Text="{DynamicResource V2F_ActiveRulesSubtitle}"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                x:Name="txtActiveRulesSummary"
+                                FontSize="{StaticResource V2FluxFontCaption}"
+                                Foreground="{DynamicResource V2FluxDimBrush}" />
+                        </StackPanel>
+                        <Border Grid.Column="1" Classes="v2f-pill" VerticalAlignment="Center">
+                            <TextBlock
+                                x:Name="txtActiveRulesBadge"
+                                FontSize="{StaticResource V2FluxFontCaption}"
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource V2FluxAccentBrush}"
+                                TextTrimming="CharacterEllipsis" />
+                        </Border>
+                    </Grid>
+
+                    <Grid Grid.Row="1" ColumnDefinitions="*,180,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+                        <TextBox
+                            x:Name="txtActiveRulesSearch"
+                            Grid.Column="0"
+                            Height="34"
+                            VerticalContentAlignment="Center"
+                            PlaceholderText="{DynamicResource V2F_ActiveProfileRulesSearch}" />
+                        <ComboBox
+                            x:Name="cmbActiveRulesPolicy"
+                            Grid.Column="1"
+                            Height="34"
+                            HorizontalAlignment="Stretch"
+                            VerticalContentAlignment="Center" />
+                        <Button
+                            x:Name="btnRefreshActiveRules"
+                            Grid.Column="2"
+                            Width="34"
+                            Height="34"
+                            Classes="v2f-icon-sq"
+                            ToolTip.Tip="{DynamicResource V2F_RefreshList}">
+                            <Button.Content>
+                                <PathIcon Width="15" Height="15" Data="{StaticResource SemiIconRefresh}" />
+                            </Button.Content>
+                        </Button>
+                        <Button
+                            x:Name="btnAutofitActiveRules"
+                            Grid.Column="3"
+                            Width="34"
+                            Height="34"
+                            Classes="v2f-icon-sq"
+                            ToolTip.Tip="{x:Static resx:ResUI.menuProfileAutofitColumnWidth}">
+                            <Button.Content>
+                                <PathIcon Width="15" Height="15" Data="{StaticResource SemiIconExpand}" />
+                            </Button.Content>
+                        </Button>
+                        <Button
+                            x:Name="btnCopyActiveRules"
+                            Grid.Column="4"
+                            Height="34"
+                            Padding="12,0"
+                            Classes="v2f-btn-ghost"
+                            Content="{DynamicResource V2F_CopyRulesList}" />
+                        <TextBlock
+                            x:Name="txtActiveRulesCount"
+                            Grid.Column="5"
+                            VerticalAlignment="Center"
+                            FontSize="{StaticResource V2FluxFontCaption}"
+                            Foreground="{DynamicResource V2FluxMutedBrush}" />
+                    </Grid>
+
+                    <Panel Grid.Row="2">
+                        <DataGrid
+                            x:Name="gridActiveRules"
+                            AutoGenerateColumns="False"
+                            Background="Transparent"
+                            BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                            BorderThickness="1"
+                            CanUserAddRows="False"
+                            CanUserReorderColumns="False"
+                            CanUserResizeColumns="True"
+                            CanUserSortColumns="False"
+                            GridLinesVisibility="Horizontal"
+                            HeadersVisibility="Column"
+                            IsReadOnly="True"
+                            RowHeight="34"
+                            SelectionMode="Single">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Width="56" Binding="{Binding OrderText}" Header="#" />
+                                <DataGridTextColumn Width="180" Binding="{Binding Section}" Header="{DynamicResource V2F_ProfileRulesColSection}" />
+                                <DataGridTextColumn Width="180" Binding="{Binding Type}" Header="{DynamicResource V2F_S134}" />
+                                <DataGridTextColumn Width="*" Binding="{Binding Value}" Header="{DynamicResource V2F_S135}" />
+                                <DataGridTextColumn Width="100" Binding="{Binding Policy}" Header="{DynamicResource V2F_S096}" />
+                                <DataGridTextColumn Width="110" Binding="{Binding Flags}" Header="{DynamicResource V2F_ProfileRulesColFlags}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock
+                            x:Name="txtActiveRulesEmpty"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            FontSize="{StaticResource V2FluxFontBody}"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            IsVisible="False"
+                            Text="{DynamicResource V2F_ActiveProfileRulesEmpty}" />
+                    </Panel>
                 </Grid>
             </Grid>
         </Border>

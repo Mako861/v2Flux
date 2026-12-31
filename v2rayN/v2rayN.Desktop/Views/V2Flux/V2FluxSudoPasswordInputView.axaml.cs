@@ -1,3 +1,4 @@
+#nullable enable
 using v2rayN.Desktop.Common;
 using CliWrap.Buffered;
 using DialogHostAvalonia;

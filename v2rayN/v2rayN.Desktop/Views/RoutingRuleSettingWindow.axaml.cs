@@ -162,7 +162,8 @@ public partial class RoutingRuleSettingWindow : WindowBase<RoutingRuleSettingVie
     //    txtCustomIcon.Text = fileName;
     //}
 
-    private async void btnBrowseCustomRulesetPath4Singbox_ClickAsync(object? sender, RoutedEventArgs e)
+    // v2Flux: observe failures from Avalonia event handlers.
+    private void btnBrowseCustomRulesetPath4Singbox_ClickAsync(object? sender, RoutedEventArgs e) => v2rayN.Desktop.Common.V2FluxUiAction.Dispatch(async () =>
     {
         var fileName = await UI.OpenFileDialog(null);
         if (fileName.IsNullOrEmpty())
@@ -171,7 +172,7 @@ public partial class RoutingRuleSettingWindow : WindowBase<RoutingRuleSettingVie
         }
 
         txtCustomRulesetPath4Singbox.Text = fileName;
-    }
+    });
 
     private void linkCustomRulesetPath4Singbox(object? sender, RoutedEventArgs e)
     {

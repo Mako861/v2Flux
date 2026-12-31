@@ -1,3 +1,4 @@
+#nullable enable
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Media;
 using ServiceLib.V2Flux;
@@ -104,19 +105,6 @@ public partial class V2FluxHomeView
         }
     }
 
-    internal static DateTimeOffset? ResolveConnectedSince(
-        DateTimeOffset? current,
-        bool isConnected,
-        bool isCoreRunning,
-        DateTimeOffset now)
-    {
-        if (isConnected)
-        {
-            return current ?? now;
-        }
-        return isCoreRunning ? current : null;
-    }
-
     private void UpdateHeroAndBanner()
     {
         var status = StatusBarViewModel.Instance;
@@ -134,34 +122,30 @@ public partial class V2FluxHomeView
             : Loc.Get("V2F_S061");
 
         var isConnected = status.EnableTun && status.HealthState == ClientHealthState.Success && !status.IsHealthBusy;
-        _connectedSince = ResolveConnectedSince(
-            _connectedSince,
+        _home.UpdateConnection(
             isConnected,
             ConnectionService.Instance.IsManagedCoreRunning,
             DateTimeOffset.UtcNow);
+        var isBusy = !isConnected && (status.IsHealthBusy || (status.EnableTun && status.HealthState == ClientHealthState.Info));
+        icoVpnPower.Classes.Set("orb-on", isConnected);
+        icoVpnPower.Classes.Set("orb-busy", isBusy);
+        orbGlowAura.Classes.Set("orb-on", isConnected);
+        orbAccentRing.Classes.Set("orb-on", isConnected);
+
         if (isConnected)
         {
             txtOrbLabel.Text = Loc.Get("V2F_VpnOn");
             txtOrbSub.Text = Loc.Get("V2F_TurnOff");
-            icoVpnPower.Foreground = ResolveBrush("V2FluxSuccessBrush");
-            orbGlowAura.Fill = ResolveBrush("V2FluxOrbOnGlowBrush");
-            orbAccentRing.Stroke = ResolveBrush("V2FluxOrbOnRingBrush");
         }
-        else if (status.IsHealthBusy || (status.EnableTun && status.HealthState == ClientHealthState.Info))
+        else if (isBusy)
         {
             txtOrbLabel.Text = Loc.Get("V2F_Connecting");
             txtOrbSub.Text = Loc.Get("V2F_Wait");
-            icoVpnPower.Foreground = ResolveBrush("V2FluxAccentBrush");
-            orbGlowAura.Fill = ResolveBrush("V2FluxOrbGlowBrush");
-            orbAccentRing.Stroke = ResolveBrush("V2FluxOrbRingBrush");
         }
         else
         {
             txtOrbLabel.Text = Loc.Get("V2F_S053");
             txtOrbSub.Text = Loc.Get("V2F_S054");
-            icoVpnPower.Foreground = ResolveBrush("V2FluxTextStrongBrush");
-            orbGlowAura.Fill = ResolveBrush("V2FluxOrbGlowBrush");
-            orbAccentRing.Stroke = ResolveBrush("V2FluxOrbRingBrush");
         }
 
         if (status.IsHealthBusy)
@@ -170,9 +154,12 @@ public partial class V2FluxHomeView
             txtHealthDetail.Text = string.IsNullOrWhiteSpace(status.HealthBusyDetail)
                 ? Loc.Get("V2F_SettingUp")
                 : status.HealthBusyDetail;
-            dotHealth.Fill = ResolveBrush("V2FluxAccentBrush");
-            statusBanner.Background = ResolveBrush("V2FluxAccentSoftBrush");
-            statusBanner.BorderBrush = ResolveBrush("V2FluxAccentBorderBrush");
+            dotHealth.Classes.Set("banner-ok", false);
+            dotHealth.Classes.Set("banner-warn", false);
+            dotHealth.Classes.Set("banner-err", false);
+            statusBanner.Classes.Set("banner-ok", false);
+            statusBanner.Classes.Set("banner-warn", false);
+            statusBanner.Classes.Set("banner-err", false);
             prgHealthBusy.IsVisible = true;
             btnBannerDisarmKs.IsVisible = false;
             btnDisarmKs.IsVisible = false;
@@ -192,16 +179,15 @@ public partial class V2FluxHomeView
                 txtHealthDetail.Text = status.HealthDetail;
             }
 
-            var (dotKey, bgKey, borderKey) = status.HealthState switch
-            {
-                ClientHealthState.Success => ("V2FluxSuccessBrush", "V2FluxSuccessSoftBrush", "V2FluxSuccessBrush"),
-                ClientHealthState.Warning => ("V2FluxWarningBrush", "V2FluxWarningSoftBrush", "V2FluxWarningBrush"),
-                ClientHealthState.Error => ("V2FluxDangerBrush", "V2FluxDangerBgBrush", "V2FluxDangerBrush"),
-                _ => ("V2FluxAccentBrush", "V2FluxAccentSoftBrush", "V2FluxAccentBorderBrush")
-            };
-            dotHealth.Fill = ResolveBrush(dotKey);
-            statusBanner.Background = ResolveBrush(bgKey);
-            statusBanner.BorderBrush = ResolveBrush(borderKey);
+            var isOk = status.HealthState == ClientHealthState.Success;
+            var isWarn = status.HealthState == ClientHealthState.Warning;
+            var isErr = status.HealthState == ClientHealthState.Error;
+            dotHealth.Classes.Set("banner-ok", isOk);
+            dotHealth.Classes.Set("banner-warn", isWarn);
+            dotHealth.Classes.Set("banner-err", isErr);
+            statusBanner.Classes.Set("banner-ok", isOk);
+            statusBanner.Classes.Set("banner-warn", isWarn);
+            statusBanner.Classes.Set("banner-err", isErr);
 
             var showDisarm = status.HealthState == ClientHealthState.Error && status.KillSwitchOn;
             btnBannerDisarmKs.IsVisible = showDisarm;
@@ -211,6 +197,14 @@ public partial class V2FluxHomeView
         UpdateConnectionTimer();
     }
 
+    internal void SetCheckConnBusy(bool busy)
+    {
+        icoCheckConn.IsVisible = !busy;
+        icoCheckConnSpin.IsVisible = busy;
+        icoCheckConnSpin.Classes.Set("spinning", busy);
+        txtCheckConn.Text = Loc.Get(busy ? "V2F_CheckingPing" : "V2F_CheckPing");
+    }
+
     private void BtnCheckConn_Click(object? sender, EventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         if (_checkingConn || ViewModel is null)
@@ -218,6 +212,7 @@ public partial class V2FluxHomeView
             return;
         }
         _checkingConn = true;
+        SetCheckConnBusy(true);
         try
         {
             var pvm = ViewModel.ProfilesViewModel;
@@ -251,6 +246,7 @@ public partial class V2FluxHomeView
         finally
         {
             _checkingConn = false;
+            SetCheckConnBusy(false);
         }
     });
 
@@ -344,14 +340,20 @@ public partial class V2FluxHomeView
         {
             ApplyMinimalMode();
         }
-        _ = StatisticsManager.Instance.Reconfigure(_config);
+        V2FluxUiAction.Dispatch(() => StatisticsManager.Instance.Reconfigure(_config));
         try
         {
-            await _saveSettings(c => c.V2FluxItem.MinimalHomeMode = next);
+            var saveResult = await _home.SetMinimalModeAsync(next);
+            if (saveResult != 0)
+            {
+                Logging.SaveLog($"{nameof(V2FluxHomeView)}.SetMinimalModeAsync returned {saveResult}");
+                NoticeManager.Instance.Enqueue(Loc.Get("V2F_SaveError"));
+            }
         }
         catch (Exception ex)
         {
             Logging.SaveLog(nameof(V2FluxHomeView), ex);
+            NoticeManager.Instance.Enqueue(ex.Message);
         }
     });
 
@@ -544,16 +546,68 @@ public partial class V2FluxHomeView
         btnSubSupport.IsVisible = !string.IsNullOrWhiteSpace(meta?.SupportUrl);
     }
 
+    internal static (string Text, double PillWidth) FormatConnectionTimer(TimeSpan elapsed)
+    {
+        if (elapsed < TimeSpan.Zero)
+        {
+            elapsed = TimeSpan.Zero;
+        }
+
+        var totalHours = (int)elapsed.TotalHours;
+        var text = $"{totalHours:D2}:{elapsed.Minutes:D2}:{elapsed.Seconds:D2}";
+        var hourDigits = totalHours.ToString(System.Globalization.CultureInfo.InvariantCulture).Length;
+        var pillWidth = hourDigits switch
+        {
+            <= 2 => 136.0,
+            3 => 148.0,
+            4 => 160.0,
+            _ => 160.0 + (hourDigits - 4) * 12.0,
+        };
+        return (text, pillWidth);
+    }
+
+    internal void ApplyConnectionTimer(TimeSpan elapsed)
+    {
+        var (text, width) = FormatConnectionTimer(elapsed);
+        txtConnTimer.Text = text;
+        if (Math.Abs(pillConnTimer.Width - width) > 0.1)
+        {
+            pillConnTimer.Width = width;
+        }
+    }
+
     private void UpdateConnectionTimer()
     {
-        if (_connectedSince is not { } since)
+        if (_home.ConnectedSince is not { } since)
         {
-            txtConnTimer.Text = "00:00:00";
+            ApplyConnectionTimer(TimeSpan.Zero);
             return;
         }
-        var elapsed = DateTimeOffset.UtcNow - since;
-        if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.Zero;
-        txtConnTimer.Text = $"{(int)elapsed.TotalHours:D2}:{elapsed.Minutes:D2}:{elapsed.Seconds:D2}";
+
+        ApplyConnectionTimer(DateTimeOffset.UtcNow - since);
+    }
+
+    private void OnThemeChanged(string? _)
+    {
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            RefreshThemeBrushes();
+        }
+        else
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(RefreshThemeBrushes);
+        }
+    }
+
+    private void RefreshThemeBrushes()
+    {
+        foreach (var row in _serverRows)
+        {
+            row.UpdatePing(ResolveBrush);
+            row.UpdateUdp(ResolveBrush);
+        }
+        UpdateHeroAndBanner();
+        UpdateActiveServerPill();
     }
 
     private IBrush ResolveBrush(string resourceKey)

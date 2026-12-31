@@ -1,3 +1,4 @@
+#nullable enable
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using System.ComponentModel;
 using System.Globalization;

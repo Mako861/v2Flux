@@ -1,3 +1,4 @@
+#nullable enable
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -147,15 +148,24 @@ internal static class V2FluxTrayMenuBuilder
         var icon = TrayIcon.GetIcons(app)?.FirstOrDefault();
         if (icon is not null && !_menuHooked)
         {
-            // Keep a placeholder item so Avalonia Win32 enters OnRightClicked()
-            // and opens TrayPopupRoot (which OnAnyWindowOpened immediately closes
-            // and replaces with V2FluxTrayPopupWindow). On macOS/Linux, Opening and
-            // NeedsUpdate continue to trigger the same popup directly.
-            var hookMenu = new NativeMenu();
-            hookMenu.Add(new NativeMenuItem { Header = "v2Flux", IsVisible = false });
-            hookMenu.NeedsUpdate += (_, _) => TriggerPopupFromMenu(app, onAddFromClipboard, onExit);
-            hookMenu.Opening += (_, _) => TriggerPopupFromMenu(app, onAddFromClipboard, onExit);
-            icon.Menu = hookMenu;
+            if (OperatingSystem.IsMacOS())
+            {
+                // A hidden NativeMenu intercepts NSStatusItem clicks on macOS;
+                // App.axaml already handles Clicked.
+                icon.Menu = null;
+            }
+            else
+            {
+                // Keep a placeholder item so Avalonia Win32 enters OnRightClicked()
+                // and opens TrayPopupRoot (which OnAnyWindowOpened immediately closes
+                // and replaces with V2FluxTrayPopupWindow). On Linux, Opening and
+                // NeedsUpdate continue to trigger the same popup directly.
+                var hookMenu = new NativeMenu();
+                hookMenu.Add(new NativeMenuItem { Header = "v2Flux", IsVisible = false });
+                hookMenu.NeedsUpdate += (_, _) => TriggerPopupFromMenu(app, onAddFromClipboard, onExit);
+                hookMenu.Opening += (_, _) => TriggerPopupFromMenu(app, onAddFromClipboard, onExit);
+                icon.Menu = hookMenu;
+            }
             _menuHooked = true;
         }
 

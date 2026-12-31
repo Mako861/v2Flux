@@ -1,0 +1,62 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxConfirmWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="480"
+    MinWidth="400"
+    SizeToContent="Height"
+    Background="{DynamicResource V2FluxBgBrush}"
+    CanResize="False"
+    WindowStartupLocation="CenterOwner">
+    <Border
+        Margin="16"
+        Classes="v2f-card"
+        Padding="20">
+        <StackPanel Spacing="14">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalAlignment="Center">
+                <PathIcon
+                    Grid.Column="0"
+                    Width="20"
+                    Height="20"
+                    VerticalAlignment="Center"
+                    Data="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"
+                    Foreground="{DynamicResource V2FluxWarningBrush}" />
+                <TextBlock
+                    x:Name="txtTitle"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    FontSize="17"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                    TextWrapping="Wrap" />
+            </Grid>
+
+            <TextBlock
+                x:Name="txtBody"
+                FontSize="13.5"
+                LineHeight="20"
+                Foreground="{DynamicResource V2FluxTextBrush}"
+                TextWrapping="Wrap" />
+
+            <StackPanel
+                Margin="0,6,0,0"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="10">
+                <Button
+                    x:Name="btnCancel"
+                    MinWidth="136"
+                    Padding="14,8"
+                    Classes="v2f-btn-ghost"
+                    IsCancel="True" />
+                <Button
+                    x:Name="btnConfirm"
+                    MinWidth="156"
+                    Padding="14,8"
+                    Classes="v2f-btn-accent"
+                    FontWeight="SemiBold"
+                    IsDefault="True" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

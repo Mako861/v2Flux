@@ -1,3 +1,4 @@
+#nullable enable
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using ServiceLib.V2Flux;
 using v2rayN.Desktop.Common;
@@ -30,7 +31,7 @@ public partial class V2FluxHomeView
         btnHideTraffic.IsEnabled = btnShowTraffic.IsEnabled = false;
         try
         {
-            if (await _saveSettings(c => c.V2FluxItem.HideHomeTraffic = hide) != 0)
+            if (await _home.SetTrafficHiddenAsync(hide) != 0)
             {
                 _reportError(Loc.Get("V2F_WriteError"));
             }
@@ -43,7 +44,7 @@ public partial class V2FluxHomeView
         finally
         {
             ReloadTrafficVisibility();
-            _ = StatisticsManager.Instance.Reconfigure(_config);
+            V2FluxUiAction.Dispatch(() => StatisticsManager.Instance.Reconfigure(_config));
             btnHideTraffic.IsEnabled = btnShowTraffic.IsEnabled = true;
             _savingTraffic = false;
         }
@@ -102,7 +103,7 @@ public partial class V2FluxHomeView
             _trafficSampler.Dispose();
             _trafficSampler = null;
         }
-        _mihomoTrafficActive = false;
+        _home.MihomoTrafficActive = false;
     }
 
     private void ClearTrafficPoints()
@@ -124,7 +125,7 @@ public partial class V2FluxHomeView
     {
         if (!IsTrafficRenderingActive)
         {
-            _mihomoTrafficActive = false;
+            _home.MihomoTrafficActive = false;
             if (!IsRealTimeSpeedEnabled)
             {
                 ResetTrafficDisplay();
@@ -132,7 +133,7 @@ public partial class V2FluxHomeView
             return;
         }
 
-        _mihomoTrafficActive = active;
+        _home.MihomoTrafficActive = active;
         if (active)
         {
             lblSpeedPrimary.Text = Loc.Get("V2F_S076");

@@ -1,3 +1,4 @@
+#nullable enable
 using Avalonia.VisualTree;
 using v2rayN.Desktop.Base;
 
@@ -20,6 +21,7 @@ public partial class V2FluxProfilesSelectWindow : WindowBase<ProfilesSelectViewM
 
         this.WhenActivated(disposables =>
         {
+            if (ViewModel is null) return;
             this.OneWayBind(ViewModel, vm => vm.ProfileItems, v => v.lstProfiles.ItemsSource).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedProfile, v => v.lstProfiles.SelectedItem).DisposeWith(disposables);
 
@@ -28,7 +30,7 @@ public partial class V2FluxProfilesSelectWindow : WindowBase<ProfilesSelectViewM
 
             this.BindCommand(ViewModel, vm => vm.SaveCmd, v => v.btnSave).DisposeWith(disposables);
 
-            this.WhenAnyValue(x => x.ViewModel.MultiSelect)
+            this.WhenAnyValue(x => x.ViewModel!.MultiSelect)
                 .Subscribe(AllowMultiSelect)
                 .DisposeWith(disposables);
 
@@ -82,9 +84,9 @@ public partial class V2FluxProfilesSelectWindow : WindowBase<ProfilesSelectViewM
     private void LstProfiles_Sorting(object? sender, DataGridColumnEventArgs e)
     {
         e.Handled = true;
-        if (ViewModel != null && e.Column?.Tag?.ToString() != null)
+        if (ViewModel != null && e.Column?.Tag?.ToString() is string column)
         {
-            ViewModel.SortServer(e.Column.Tag.ToString());
+            ViewModel.SortServer(column);
         }
     }
 
@@ -125,8 +127,9 @@ public partial class V2FluxProfilesSelectWindow : WindowBase<ProfilesSelectViewM
                 col.Width = new DataGridLength(1, DataGridLengthUnitType.Auto);
             }
         }
-        catch
+        catch (Exception ex)
         {
+            ServiceLib.Common.Logging.SaveLog($"v2Flux column autofit failed: {ex.GetType().Name}");
         }
     }
 

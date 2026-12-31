@@ -1,3 +1,4 @@
+#nullable enable
 namespace v2rayN.Desktop.Views.V2Flux;
 
 public partial class V2FluxClashProxiesView : ReactiveUserControl<ClashProxiesViewModel>

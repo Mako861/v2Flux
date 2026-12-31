@@ -33,7 +33,7 @@ public static class V2FluxProcessIconProvider
 
     public static Bitmap? TryGetIcon(string? exePath)
     {
-        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(exePath))
+        if ((!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS()) || string.IsNullOrWhiteSpace(exePath))
         {
             return null;
         }
@@ -49,9 +49,13 @@ public static class V2FluxProcessIconProvider
         Bitmap? icon = null;
         try
         {
-            if (File.Exists(exePath))
+            if (OperatingSystem.IsWindows() && File.Exists(exePath))
             {
                 icon = LoadWindowsIcon(exePath);
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                icon = TryLoadMacOsAppIcon(exePath);
             }
         }
         catch
@@ -308,4 +312,93 @@ public static class V2FluxProcessIconProvider
 
     [DllImport("gdi32.dll")]
     private static extern bool DeleteObject(IntPtr hObject);
+
+    private static Bitmap? TryLoadMacOsAppIcon(string exePath)
+    {
+        var normalized = exePath.Replace('\\', '/');
+        var idx = normalized.IndexOf(".app/Contents/", StringComparison.OrdinalIgnoreCase);
+        if (idx <= 0)
+        {
+            return null;
+        }
+        var resourcesDir = Path.Combine(normalized[..(idx + 4)], "Contents", "Resources");
+        if (!Directory.Exists(resourcesDir))
+        {
+            return null;
+        }
+
+        var icon = ReadBundleIcon(resourcesDir)
+            ?? Directory.EnumerateFiles(resourcesDir, "*.icns").FirstOrDefault()
+            ?? Directory.EnumerateFiles(resourcesDir, "*.png").FirstOrDefault();
+        if (icon is null) return null;
+        if (icon.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+        {
+            using var stream = File.OpenRead(icon);
+            return Bitmap.DecodeToWidth(stream, 32);
+        }
+
+        if (!File.Exists("/usr/bin/sips")) return null;
+
+        var tempPng = Path.Combine(Path.GetTempPath(), $"v2flux-icon-{Guid.NewGuid():N}.png");
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "/usr/bin/sips",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            psi.ArgumentList.Add("-s");
+            psi.ArgumentList.Add("format");
+            psi.ArgumentList.Add("png");
+            psi.ArgumentList.Add("-Z");
+            psi.ArgumentList.Add("32");
+            psi.ArgumentList.Add(icon);
+            psi.ArgumentList.Add("--out");
+            psi.ArgumentList.Add(tempPng);
+            if (RunIconTool(psi) is null || !File.Exists(tempPng)) return null;
+            using var stream = File.OpenRead(tempPng);
+            return new Bitmap(stream);
+        }
+        finally
+        {
+            try { if (File.Exists(tempPng)) File.Delete(tempPng); } catch { /* Best-effort cleanup. */ }
+        }
+    }
+
+    private static string? ReadBundleIcon(string resources)
+    {
+        var plist = Path.Combine(Path.GetDirectoryName(resources)!, "Info.plist");
+        if (!File.Exists(plist) || !File.Exists("/usr/bin/plutil")) return null;
+        // plutil handles both binary and XML property lists.
+        var psi = new System.Diagnostics.ProcessStartInfo("/usr/bin/plutil")
+        {
+            ArgumentList = { "-extract", "CFBundleIconFile", "raw", "-o", "-", plist },
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        var name = RunIconTool(psi)?.Trim();
+        if (string.IsNullOrEmpty(name) || Path.GetFileName(name) != name) return null;
+        var path = Path.Combine(resources, name);
+        if (File.Exists(path)) return path;
+        return File.Exists(path + ".icns") ? path + ".icns" : null;
+    }
+
+    private static string? RunIconTool(System.Diagnostics.ProcessStartInfo psi)
+    {
+        using var process = System.Diagnostics.Process.Start(psi);
+        if (process is null) return null;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var errors = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(1500))
+        {
+            ServiceLib.V2Flux.V2FluxProcessKiller.TryKillByPid(process.Id, Path.GetFileName(psi.FileName));
+            return null;
+        }
+        Task.WhenAll(output, errors).GetAwaiter().GetResult();
+        return process.ExitCode == 0 ? output.Result : null;
+    }
 }

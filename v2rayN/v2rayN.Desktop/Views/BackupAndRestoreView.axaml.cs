@@ -26,7 +26,8 @@ public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestore
         });
     }
 
-    private async void MenuLocalBackup_Click(object? sender, RoutedEventArgs e)
+    // v2Flux: observe failures from Avalonia event handlers.
+    private void MenuLocalBackup_Click(object? sender, RoutedEventArgs e) => v2rayN.Desktop.Common.V2FluxUiAction.Dispatch(async () =>
     {
         var fileName = await UI.SaveFileDialog("Zip|*.zip");
         if (fileName.IsNullOrEmpty())
@@ -35,9 +36,10 @@ public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestore
         }
 
         ViewModel?.LocalBackup(fileName);
-    }
+    });
 
-    private async void MenuLocalRestore_Click(object? sender, RoutedEventArgs e)
+    // v2Flux: observe failures from Avalonia event handlers.
+    private void MenuLocalRestore_Click(object? sender, RoutedEventArgs e) => v2rayN.Desktop.Common.V2FluxUiAction.Dispatch(async () =>
     {
         var fileName = await UI.OpenFileDialog(null);
         if (fileName.IsNullOrEmpty())
@@ -46,5 +48,5 @@ public partial class BackupAndRestoreView : ReactiveUserControl<BackupAndRestore
         }
 
         ViewModel?.LocalRestore(fileName);
-    }
+    });
 }

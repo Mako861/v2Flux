@@ -49,11 +49,11 @@ public partial class V2FluxConfigPreviewWindow : Window
         }
     }
 
-    private async void Copy_Click(object? sender, RoutedEventArgs e)
+    private void Copy_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         await AvaUtils.SetClipboardData(this, txtConfig.Text ?? string.Empty);
         btnCopy.Content = Loc.Get("V2F_Copied");
-    }
+    });
 
     private void Close_Click(object? sender, RoutedEventArgs e) => Close();
 }

@@ -1,3 +1,4 @@
+#nullable enable
 using v2rayN.Desktop.Base;
 using v2rayN.Desktop.Common;
 
@@ -27,6 +28,7 @@ public partial class V2FluxRoutingRuleSettingWindow : WindowBase<RoutingRuleSett
 
         this.WhenActivated(disposables =>
         {
+            if (ViewModel is null) return;
             this.OneWayBind(ViewModel, vm => vm.RulesItems, v => v.lstRules.ItemsSource).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedSource, v => v.lstRules.SelectedItem).DisposeWith(disposables);
 

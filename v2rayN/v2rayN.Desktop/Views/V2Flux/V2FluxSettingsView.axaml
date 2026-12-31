@@ -14,64 +14,14 @@
     mc:Ignorable="d">
 
     <UserControl.Styles>
-        <Style Selector="Button.v2f-mode-card">
-            <Setter Property="Background" Value="{DynamicResource V2FluxPanel2Brush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="14,12" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="VerticalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="VerticalContentAlignment" Value="Top" />
-            <Setter Property="Cursor" Value="Hand" />
+        <Style Selector="Border.v2f-sub-url-hover TextBlock.url-real">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
-        <Style Selector="Button.v2f-mode-card:pointerover">
-            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+        <Style Selector="Border.v2f-sub-url-hover:pointerover TextBlock.url-real">
+            <Setter Property="IsVisible" Value="True" />
         </Style>
-        <Style Selector="Button.v2f-mode-card.active">
-            <Setter Property="Background" Value="{DynamicResource V2FluxAccentSoftBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBorderBrush}" />
-        </Style>
-
-        <Style Selector="Border.v2f-s-row">
-            <Setter Property="Background" Value="{DynamicResource V2FluxPanel2Brush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="11" />
-            <Setter Property="Padding" Value="14,11" />
-        </Style>
-
-        <Style Selector="Border.v2f-callout-warn">
-            <Setter Property="Background" Value="{DynamicResource V2FluxWarningSoftBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxWarningBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="14,12" />
-        </Style>
-
-        <Style Selector="Button.v2f-snav">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="9" />
-            <Setter Property="Padding" Value="10,8" />
-            <Setter Property="Foreground" Value="{DynamicResource V2FluxMutedBrush}" />
-            <Setter Property="FontSize" Value="13.5" />
-            <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Cursor" Value="Hand" />
-        </Style>
-        <Style Selector="Button.v2f-snav:pointerover">
-            <Setter Property="Background" Value="{DynamicResource V2FluxSurfaceHoverBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
-        </Style>
-        <Style Selector="Button.v2f-snav.active">
-            <Setter Property="Background" Value="{DynamicResource V2FluxAccentSoftBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBorderBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+        <Style Selector="Border.v2f-sub-url-hover:pointerover TextBlock.url-mask">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
     </UserControl.Styles>
 
@@ -273,10 +223,29 @@
                                                                     Text="{Binding ModeLabel}" />
                                                             </Border>
                                                         </StackPanel>
+                                                        <Border
+                                                            Classes="v2f-sub-url-hover"
+                                                            Background="Transparent"
+                                                            Padding="0,1">
+                                                            <Panel>
+                                                                <TextBlock
+                                                                    Classes="url-mask"
+                                                                    FontSize="12"
+                                                                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                                                                    Text="{Binding MaskedUrlText}"
+                                                                    TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock
+                                                                    Classes="url-real"
+                                                                    FontSize="12"
+                                                                    Foreground="{DynamicResource V2FluxTextBrush}"
+                                                                    Text="{Binding UrlText}"
+                                                                    TextTrimming="CharacterEllipsis" />
+                                                            </Panel>
+                                                        </Border>
                                                         <TextBlock
                                                             FontSize="12"
-                                                            Foreground="{DynamicResource V2FluxMutedBrush}"
-                                                            Text="{Binding Subtitle}"
+                                                            Foreground="{DynamicResource V2FluxDimBrush}"
+                                                            Text="{Binding MetaSubtitle}"
                                                             TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
                                                     <Button
@@ -324,6 +293,16 @@
                                         <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S238}" TextWrapping="Wrap" />
                                     </StackPanel>
                                     <ToggleSwitch x:Name="togKillSwitchSettings" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_KillAllowLanTitle}" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_KillAllowLanDesc}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togKillSwitchAllowLan" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
                                 </Grid>
                             </Border>
 

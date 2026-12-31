@@ -1,3 +1,4 @@
+#nullable enable
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using System.Collections.ObjectModel;
 using System.Text;
@@ -14,17 +15,16 @@ namespace v2rayN.Desktop.Views.V2Flux;
 
 public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
 {
-    private readonly RuleDraft[] _drafts = [new(), new()];
-    private RuleDraft Draft => _drafts[_globalRules ? 1 : 0];
+    private readonly V2FluxRulesState _rules = new();
+    private RuleDraft Draft => _rules.Draft;
     private List<UserRuleEntry> _entries => Draft.Entries;
-    private readonly ObservableCollection<RuleRow> _rows = [];
-    private bool _globalRules;
+    private ObservableCollection<RuleRow> _rows => _rules.Rows;
+    private bool _globalRules => _rules.Global;
     private bool _rawMode => Draft.Raw;
     private bool _saving;
     private bool _forceShowV2Flux;
     private bool _forceShowV2RayN;
     private bool _updatingRoutingCombo;
-    private string _search = string.Empty;
     private readonly DispatcherTimer _rawTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
 
     public IReadOnlyList<string> RuleTypes { get; } = UserRuleTextParser.SupportedTypes
@@ -39,8 +39,10 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
     {
         var top = Loc.Get("V2F_PlacementTop");
         var bottom = Loc.Get("V2F_PlacementBottom");
-        if (PlacementChoices.Count == 2 && PlacementChoices[0] == top && PlacementChoices[1] == bottom)
+        if (PlacementChoices.Count == 2)
         {
+            if (PlacementChoices[0] != top) PlacementChoices[0] = top;
+            if (PlacementChoices[1] != bottom) PlacementChoices[1] = bottom;
             return;
         }
         PlacementChoices.Clear();
@@ -67,6 +69,7 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
 
         btnSetRules.Click += (_, _) => SwitchRuleSet(globalRules: false);
         btnSetGlobal.Click += (_, _) => SwitchRuleSet(globalRules: true);
+        InitActiveRulesSubPage();
         btnToggleRaw.Click += (_, _) => ToggleRawMode();
         btnApplyRaw.Click += (_, _) =>
         {
@@ -134,10 +137,11 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
 
         txtSearch.TextChanged += (_, _) =>
         {
-            _search = txtSearch.Text?.Trim() ?? string.Empty;
+            _rules.Search = txtSearch.Text?.Trim() ?? string.Empty;
             RebuildRows();
         };
         gridRules.SelectionChanged += (_, _) => UpdateDuplicateButton();
+        gridRules.CellEditEnded += (_, _) => UpdateStatus();
 
         ReloadCurrentRuleSet();
         UpdateLoadedButtons();
@@ -149,12 +153,14 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
         Loc.Watch(this, () =>
         {
             RefreshPlacementChoices();
+            RefreshActiveRulesPolicyChoices();
             btnToggleRaw.Content = Loc.Get(_rawMode ? "V2F_Table" : "V2F_S128");
             UpdateDynamicModeVisibility();
             UpdateLoadedButtons();
             RefreshRowErrors();
             RefreshRawStatus();
             RefreshRawCaret();
+            RefreshActiveRulesIfVisible();
         });
 
         this.WhenActivated(disposables =>
@@ -218,15 +224,39 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
         Grid.SetRowSpan(panelV2FluxEditor, showClassic ? 1 : 2);
     }
 
+    private Action? _closeDialog;
+
+    internal void ConfigureDialog(bool globalRules, Action close)
+    {
+        _closeDialog = close;
+        _forceShowV2Flux = true;
+        btnEngineV2RayN.IsVisible = false;
+        btnSetGlobal.IsVisible = globalRules;
+        btnSetRules.IsVisible = !globalRules;
+        btnSetActiveRules.IsVisible = false;
+        SwitchRuleSet(globalRules);
+        UpdateDynamicModeVisibility();
+    }
+
     private void SwitchRuleSet(bool globalRules)
     {
         if (_globalRules == globalRules)
         {
+            if (_showingActiveRules)
+            {
+                ShowActiveRulesSubPage(false);
+            }
+            btnSetRules.Classes.Set("active", !_globalRules);
+            btnSetGlobal.Classes.Set("active", _globalRules);
             return;
         }
         _rawTimer.Stop();
-        _globalRules = globalRules;
+        _rules.Global = globalRules;
         txtRawEditor.Document = Draft.Document;
+        if (_showingActiveRules)
+        {
+            ShowActiveRulesSubPage(false);
+        }
         btnSetRules.Classes.Set("active", !_globalRules);
         btnSetGlobal.Classes.Set("active", _globalRules);
         ShowEditorMode();
@@ -243,6 +273,7 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
         RuleSaveService.Instance.RulesSaved += OnExternalRulesSaved;
 
         SyncDraft();
+        SubscribeRows();
         RefreshRawStatus();
         UpdateLoadedButtons();
     }
@@ -250,6 +281,7 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         _rawTimer.Stop();
+        UnsubscribeRows();
         RuleSaveService.Instance.RulesSaved -= OnExternalRulesSaved;
     }
 
@@ -262,6 +294,7 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
                 SyncDraft();
                 UpdateLoadedButtons();
             }
+            RefreshActiveRulesIfVisible();
         });
     }
 
@@ -301,8 +334,9 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
             () => Persisted(globalRules) == expected);
         if (result.Outcome is not (RuleSaveOutcome.Invalid or RuleSaveOutcome.WriteFailed or RuleSaveOutcome.Conflict))
         {
-            draft.Baseline = text;
-            draft.CleanText = text;
+            var persisted = Persisted(globalRules);
+            draft.Baseline = persisted;
+            draft.CleanText = persisted;
         }
         return result;
     }

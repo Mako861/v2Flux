@@ -1,6 +1,7 @@
 using Avalonia.Platform.Storage;
 using ServiceLib.Models.Dto;
 using v2rayN.Desktop.Common;
+using v2rayN.Desktop.Views.V2Flux;
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 
 namespace v2rayN.Desktop.Views;
@@ -11,6 +12,7 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
     {
         InitializeComponent();
         btnUpdateFromArchive.Click += BtnUpdateFromArchive_Click;
+        btnCheckUpdate.Click += BtnCheckUpdate_Click;
 
         this.WhenActivated(disposables =>
         {
@@ -18,11 +20,45 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
 
             this.Bind(ViewModel, vm => vm.EnableUpdateViaProxy, v => v.togEnableUpdateViaProxy.IsChecked).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.CheckOnlyCmd, v => v.btnCheckOnly).DisposeWith(disposables);
-            this.BindCommand(ViewModel, vm => vm.CheckUpdateCmd, v => v.btnCheckUpdate).DisposeWith(disposables);
         });
     }
 
-    private async void BtnUpdateFromArchive_Click(object? sender, RoutedEventArgs e)
+    private void BtnCheckUpdate_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
+    {
+        if (ViewModel is null)
+        {
+            return;
+        }
+
+        btnCheckUpdate.IsEnabled = false;
+        try
+        {
+            var owner = TopLevel.GetTopLevel(this) as Window;
+            var confirmed = await V2FluxConfirmWindow.ShowAsync(
+                owner,
+                Loc.Get("V2F_UpdateLeakWarningTitle"),
+                Loc.Get("V2F_UpdateLeakWarningBody"),
+                Loc.Get("V2F_UpdateCancel"),
+                Loc.Get("V2F_UpdateContinue"));
+            if (!confirmed)
+            {
+                return;
+            }
+
+            await ViewModel.CheckUpdateCmd.Execute().ToTask();
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("CheckUpdateView.BtnCheckUpdate", ex);
+            NoticeManager.Instance.SendMessageEx(ex.Message);
+        }
+        finally
+        {
+            btnCheckUpdate.IsEnabled = true;
+        }
+    });
+
+    private void BtnUpdateFromArchive_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         if (ViewModel is null)
         {
@@ -72,9 +108,9 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
         {
             btnUpdateFromArchive.IsEnabled = true;
         }
-    }
+    });
 
-    private async void BtnCheckSingle_Click(object? sender, RoutedEventArgs e)
+    private void BtnCheckSingle_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         if (ViewModel is null || sender is not Button { Tag: CheckUpdateModel item } btn)
         {
@@ -93,5 +129,5 @@ public partial class CheckUpdateView : ReactiveUserControl<CheckUpdateViewModel>
         {
             btn.IsEnabled = true;
         }
-    }
+    });
 }

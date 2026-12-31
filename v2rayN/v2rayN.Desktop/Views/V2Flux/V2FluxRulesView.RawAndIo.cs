@@ -1,3 +1,4 @@
+#nullable enable
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using System.Text;
 using Avalonia.Media;
@@ -38,6 +39,8 @@ public partial class V2FluxRulesView
         gridRules.IsVisible = !raw;
         panelRaw.IsVisible = raw;
         btnToggleRaw.Content = raw ? Loc.Get("V2F_Table") : Loc.Get("V2F_S128");
+        btnToggleRaw.Classes.Set("v2f-btn-accent", raw);
+        btnToggleRaw.Classes.Set("v2f-btn-ghost", !raw);
         if (raw)
         {
             txtRawEditor.Focus();
@@ -319,6 +322,7 @@ public partial class V2FluxRulesView
             {
                 Draft.CleanText = CurrentDocumentText();
                 ClearUndo();
+                _closeDialog?.Invoke();
             }
         }
         catch (Exception ex)

@@ -1,3 +1,4 @@
+#nullable enable
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -59,33 +60,14 @@ public partial class V2FluxTrayPopupWindow : Window
         cmbTraySub.SelectionChanged += CmbTraySub_SelectionChanged;
         cmbTrayServer.SelectionChanged += CmbTrayServer_SelectionChanged;
 
-        btnTrayDisarmKs.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
-        {
-            btnTrayDisarmKs.IsEnabled = false;
-            try
-            {
-                var result = await V2FluxHost.Guard.DisarmHardKillSwitchAsync();
-                NoticeManager.Instance.Enqueue(result.Success
-                    ? Loc.Get("V2F_KillOff")
-                    : Loc.Format("V2F_KillOffFailed", result.Msg));
-            }
-            catch (Exception ex)
-            {
-                NoticeManager.Instance.Enqueue(Loc.Format("V2F_KillOffFailed", ex.Message));
-            }
-            finally
-            {
-                btnTrayDisarmKs.IsEnabled = true;
-                StatusBarViewModel.Instance.RefreshKillSwitchStatus();
-                StatusBarViewModel.Instance.RefreshHealth();
-                RefreshState();
-            }
-        });
+        btnTrayDisarmKs.Click += (_, _) => V2FluxUiAction.Dispatch(() =>
+            V2FluxKillSwitchUiActions.DisarmAsync([btnTrayDisarmKs], RefreshState));
 
         btnTrayKs.Click += (_, _) =>
         {
-            _ = StatusBarViewModel.Instance.ToggleKillSwitchCmd.Execute()
-                .Subscribe(_ => Dispatcher.UIThread.Post(RefreshState));
+            StatusBarViewModel.Instance.ToggleKillSwitchCmd.ExecuteSafe(
+                "Tray.ToggleKillSwitch",
+                _ => Dispatcher.UIThread.Post(RefreshState));
         };
 
         btnTrayImport.Click += (_, _) =>
@@ -315,6 +297,9 @@ public partial class V2FluxTrayPopupWindow : Window
         => ComputePopupPosition(bounds, workingArea, popupWidth, popupHeight, margin, anchorPos: null);
 
     public static PixelPoint ComputePopupPosition(PixelRect bounds, PixelRect workingArea, int popupWidth, int popupHeight, int margin, PixelPoint? anchorPos)
+        => ComputePopupPosition(bounds, workingArea, popupWidth, popupHeight, margin, anchorPos, OperatingSystem.IsMacOS());
+
+    public static PixelPoint ComputePopupPosition(PixelRect bounds, PixelRect workingArea, int popupWidth, int popupHeight, int margin, PixelPoint? anchorPos, bool isMacOs)
     {
         var bottomInset = Math.Max(0, bounds.Bottom - workingArea.Bottom);
         var topInset = Math.Max(0, workingArea.Y - bounds.Y);
@@ -325,8 +310,9 @@ public partial class V2FluxTrayPopupWindow : Window
 
         int rawX;
         int rawY;
-        if (maxInset > 0 && topInset == maxInset)
+        if (isMacOs || (maxInset > 0 && topInset == maxInset))
         {
+            // macOS status bar icons always live in the top menu bar, even when the Dock creates a larger bottom/side inset.
             rawX = anchorPos is { } a ? a.X - (popupWidth / 2) : workingArea.Right - popupWidth - margin;
             rawY = workingArea.Y + margin;
         }
@@ -417,7 +403,13 @@ public partial class V2FluxTrayPopupWindow : Window
                 }
                 Dispatcher.UIThread.Post(RefreshState);
             }
-            handler = (_, _) => Complete();
+            handler = (_, args) =>
+            {
+                if (args.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Reset || items.Count > 0)
+                {
+                    Complete();
+                }
+            };
             items.CollectionChanged += handler;
             profilesVm.SelectedSub = choice.Model;
             DispatcherTimer.RunOnce(Complete, TimeSpan.FromMilliseconds(500));

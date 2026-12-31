@@ -268,6 +268,8 @@ public static class V2FluxTheme
 
     private static readonly Dictionary<string, ThemeVariant> Variants = new(StringComparer.Ordinal);
 
+    public static event Action<string?>? ThemeChanged;
+
     public static IReadOnlyList<string> CustomThemeNames { get; } =
     [
         nameof(ETheme.V2Flux),
@@ -310,6 +312,7 @@ public static class V2FluxTheme
                 app.Resources.ThemeDictionaries[variant] = BuildPalette(palette);
             }
             app.RequestedThemeVariant = variant;
+            ThemeChanged?.Invoke(normalized);
             return;
         }
 
@@ -323,6 +326,7 @@ public static class V2FluxTheme
             nameof(ETheme.Light) => ThemeVariant.Light,
             _ => ThemeVariant.Default
         };
+        ThemeChanged?.Invoke(normalized ?? theme);
     }
 
     public static ResourceDictionary BuildPalette(V2FluxPalette p)

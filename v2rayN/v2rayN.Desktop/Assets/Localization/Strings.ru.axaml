@@ -62,6 +62,7 @@
     <sys:String x:Key="V2F_S058">Нет активного профиля</sys:String>
     <sys:String x:Key="V2F_S059">Проверить</sys:String>
     <sys:String x:Key="V2F_CheckPing">Проверить пинг</sys:String>
+    <sys:String x:Key="V2F_CheckingPing">Проверка…</sys:String>
     <sys:String x:Key="V2F_S060">ЗАЩИТА ОТ УТЕЧКИ</sys:String>
     <sys:String x:Key="V2F_S061">Выключен. Сейчас при сбое в работе VPN трафик пойдёт через обычную сеть.</sys:String>
     <sys:String x:Key="V2F_S062">Снять Kill Switch сейчас</sys:String>
@@ -87,7 +88,7 @@
     <sys:String x:Key="V2F_S082">Блок скорости скрыт</sys:String>
     <sys:String x:Key="V2F_S083">Показать</sys:String>
     <sys:String x:Key="V2F_S084">Поток логов</sys:String>
-    <sys:String x:Key="V2F_S085">Активные соединения</sys:String>
+    <sys:String x:Key="V2F_S085">Соединения</sys:String>
     <sys:String x:Key="V2F_S086">Прокси Mihomo</sys:String>
     <sys:String x:Key="V2F_S087">ДИАГНОСТИКА СЕТИ И ЯДЕР</sys:String>
     <sys:String x:Key="V2F_S088">Мониторинг</sys:String>
@@ -696,11 +697,12 @@
     <sys:String x:Key="V2F_ThemesLight">СВЕТЛЫЕ</sys:String>
     <sys:String x:Key="V2F_RulesConfigMenu">Конфиг ▾</sys:String>
     <sys:String x:Key="V2F_RulesFromFileMenu">+ Добавить приложение / папку ▾</sys:String>
+    <sys:String x:Key="V2F_RulesImportExportMenu">Импорт / Экспорт ▾</sys:String>
     <sys:String x:Key="V2F_RulesMoreTip">Импорт и экспорт</sys:String>
     <sys:String x:Key="V2F_ConnectionDetailsTitle">Детали соединения</sys:String>
     <sys:String x:Key="V2F_RulesHelpBtn">Справка</sys:String>
     <sys:String x:Key="V2F_RulesHelpTitle">Справка по редактору правил</sys:String>
-    <sys:String x:Key="V2F_RulesHelpBody" xml:space="preserve">## Позиция правила (приоритет)&#10;&#10;В v2Flux пользовательские правила разделены на два блока. От позиции зависит, сработает ли ваше правило раньше или позже правил подписки:&#10;&#10;## Переопределить подписку (USER_UP_RULES)&#10;&#10;Выполняется раньше правил подписки (но ниже системных правил ядра, защищающих локальную сеть и Xray).&#10;- Когда нужно: чтобы конкретный ресурс или программа шли вопреки подписке.&#10;- Пример: браузер идёт через PROXY, но один сайт или сервис должен гарантированно открываться DIRECT (или наоборот – строго через PROXY).&#10;&#10;## Синхронизация с подпиской (в конец подписки) (USER_DOWN_RULES)&#10;&#10;Выполняется после правил подписки, прямо перед финальным MATCH.&#10;- Когда нужно: когда вы добавляете новую программу (например, дополнительный браузер или игру) и хотите, чтобы её подключения подчинялись вышестоящим правилам подписки.&#10;- Пример: второй браузер направляется в PROXY, но все российские сайты (RU → DIRECT), блокировка рекламы и торрент-правила подписки продолжают работать.&#10;&#10;## Действия&#10;&#10;- DIRECT – напрямую через вашу сеть, мимо VPN.&#10;- PROXY – через активный сервер Xray.&#10;- REJECT – заблокировать подключение.&#10;&#10;## Полезные кнопки&#10;&#10;- «+ Добавить правило» – создаёт правило через отдельное окно с выбором позиции и проверкой значения.&#10;- «Приложение / папка ▾» – добавляет правило по выбранному .exe или папке без ручного ввода пути.&#10;- «Raw-редактор» – массовое редактирование правил текстом.&#10;- «Правила перед Global» – исключения для режима Global (по умолчанию RU идёт DIRECT).</sys:String>
+    <sys:String x:Key="V2F_RulesHelpBody" xml:space="preserve">## Позиция правила (приоритет)&#10;&#10;В v2Flux пользовательские правила разделены на два блока. От позиции зависит, сработает ли ваше правило раньше или позже правил подписки:&#10;&#10;## Переопределить подписку (USER_UP_RULES)&#10;&#10;Выполняется раньше правил подписки (но ниже системных правил ядра, защищающих локальную сеть и Xray).&#10;- Когда нужно: чтобы конкретный ресурс или программа шли вопреки подписке.&#10;- Пример: браузер идёт через PROXY, но один сайт или сервис должен гарантированно открываться DIRECT (или наоборот – строго через PROXY).&#10;&#10;## Синхронизация с подпиской (в конец подписки) (USER_DOWN_RULES)&#10;&#10;Выполняется после правил подписки, прямо перед финальным MATCH.&#10;- Когда нужно: когда вы добавляете новую программу (например, дополнительный браузер или игру) и хотите, чтобы её подключения подчинялись вышестоящим правилам подписки.&#10;- Пример: второй браузер направляется в PROXY, но все российские сайты (RU → DIRECT), блокировка рекламы и торрент-правила подписки продолжают работать.&#10;&#10;## Действия&#10;&#10;- DIRECT – напрямую через вашу сеть, мимо VPN.&#10;- PROXY – через активный сервер Xray.&#10;- REJECT – заблокировать подключение.&#10;&#10;## Типы правил Mihomo&#10;&#10;- DOMAIN – точное совпадение домена (например, example.com).&#10;- DOMAIN-SUFFIX – домен и все его поддомены (например, google.com).&#10;- DOMAIN-KEYWORD – совпадение по подстроке в домене.&#10;- DOMAIN-REGEX – регулярное выражение для домена.&#10;- GEOSITE – категория сайтов из базы geosite.dat (например, category-ru, youtube).&#10;- GEOIP – страна по IP-адресу из базы geoip.dat (например, ru, private).&#10;- IP-CIDR и IP-CIDR6 – подсеть IPv4 или IPv6 (флаг no-resolve отключает лишний DNS-запрос перед проверкой).&#10;- PROCESS-NAME – точное имя исполняемого файла (например, chrome.exe).&#10;- PROCESS-NAME-REGEX – регулярное выражение для имени процесса.&#10;- PROCESS-PATH – полный путь к файлу приложения.&#10;- PROCESS-PATH-WILDCARD – путь к файлу или папке с шаблоном * (например, *steamapps\common\Game*).&#10;- PROCESS-PATH-REGEX – регулярное выражение для пути к процессу.&#10;- DST-PORT / SRC-PORT – порт назначения или источника (например, 443 или 6881-6999).&#10;- NETWORK – транспортный протокол (tcp или udp).&#10;- MATCH – финальное правило по умолчанию для всего, что не совпало выше.&#10;&#10;## Полезные кнопки&#10;&#10;- «+ Добавить правило» – создаёт правило через отдельное окно с выбором позиции и проверкой значения.&#10;- «Приложение / папка ▾» – добавляет правило по выбранному .exe или папке без ручного ввода пути.&#10;- «Raw-редактор» – массовое редактирование правил текстом.&#10;- «Правила перед Global» – исключения для режима Global (по умолчанию RU идёт DIRECT).</sys:String>
     <sys:String x:Key="V2F_MinimalMode">Минимальный</sys:String>
     <sys:String x:Key="V2F_FullMode">Обычный вид</sys:String>
     <sys:String x:Key="V2F_MinimalModeTip">Переключить минимальный режим главной страницы</sys:String>
@@ -748,4 +750,16 @@
     <sys:String x:Key="V2F_SettingsSearch">Поиск по настройкам…</sys:String>
     <sys:String x:Key="V2F_SettingsApplied">Настройки применены</sys:String>
     <sys:String x:Key="V2F_SettingsSavedReady">Настройки сохранены</sys:String>
+    <sys:String x:Key="V2F_KillAllowLanTitle">Разрешать локальную сеть (LAN) при Kill Switch</sys:String>
+    <sys:String x:Key="V2F_KillAllowLanDesc">Оставлять доступ к устройствам в локальной сети (роутер, принтеры, SMB) при активном Kill Switch. Локальный DNS/DoT (порты 53, 853) всё равно блокируется.</sys:String>
+    <sys:String x:Key="V2F_SubUrlHoverHint">Наведите, чтобы показать ссылку</sys:String>
+    <sys:String x:Key="V2F_UpdateLeakWarningTitle">Предупреждение перед обновлением</sys:String>
+    <sys:String x:Key="V2F_UpdateLeakWarningBody">При обновлении v2Flux будет закрыт, и на время перезапуска возможна утечка трафика через прямой выход системы. Закройте чувствительные приложения и вкладки перед продолжением.</sys:String>
+    <sys:String x:Key="V2F_UpdateCancel">Отменить обновление</sys:String>
+    <sys:String x:Key="V2F_UpdateContinue">Продолжить обновление</sys:String>
+    <sys:String x:Key="V2F_ActiveRulesTab">Активные правила</sys:String>
+    <sys:String x:Key="V2F_ActiveRulesSubtitle">Полный порядок правил в ядре Mihomo (системные, подписка и пользовательские)</sys:String>
+    <sys:String x:Key="V2F_ConnsActiveTab">Активные ({0})</sys:String>
+    <sys:String x:Key="V2F_ConnsClosedTab">Закрытые ({0})</sys:String>
+    <sys:String x:Key="V2F_ConnsClearClosed">Очистить закрытые</sys:String>
 </ResourceDictionary>

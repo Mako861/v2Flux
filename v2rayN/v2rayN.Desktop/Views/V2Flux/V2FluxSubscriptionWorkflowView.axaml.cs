@@ -1,4 +1,6 @@
+#nullable enable
 using DialogHostAvalonia;
+using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views.V2Flux;
 
@@ -23,7 +25,7 @@ public partial class V2FluxSubscriptionWorkflowView : ReactiveUserControl<Subscr
 
             if (ViewModel is not null)
             {
-                _ = ViewModel.LoadSubscriptionsAsync();
+                V2FluxUiAction.Dispatch(() => ViewModel.LoadSubscriptionsAsync());
             }
         });
     }

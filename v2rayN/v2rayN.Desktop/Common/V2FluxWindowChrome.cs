@@ -53,9 +53,10 @@ public static class V2FluxWindowChrome
             return;
         }
 
+        var isMacOs = OperatingSystem.IsMacOS();
         window.ExtendClientAreaToDecorationsHint = true;
         window.ExtendClientAreaTitleBarHeightHint = 48;
-        window.WindowDecorations = WindowDecorations.BorderOnly;
+        window.WindowDecorations = isMacOs ? WindowDecorations.Full : WindowDecorations.BorderOnly;
         window[!TemplatedControl.BackgroundProperty] = new DynamicResourceExtension("V2FluxBgBrush");
 
         var titleText = new TextBlock
@@ -72,7 +73,8 @@ public static class V2FluxWindowChrome
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = isMacOs ? new Thickness(72, 0, 0, 0) : new Thickness(0)
         };
         if (GetBrandIcon() is { } icon)
         {
@@ -92,29 +94,32 @@ public static class V2FluxWindowChrome
             Spacing = 2,
             VerticalAlignment = VerticalAlignment.Center
         };
-        if (window.CanResize)
+        if (!isMacOs)
         {
-            var btnMaximize = new Button
+            if (window.CanResize)
             {
-                Content = "□",
-                Classes = { "v2f-win-btn" }
-            };
-            btnMaximize.Click += (_, _) =>
-            {
-                window.WindowState = window.WindowState == WindowState.Maximized
-                    ? WindowState.Normal
-                    : WindowState.Maximized;
-            };
-            rightStack.Children.Add(btnMaximize);
-        }
+                var btnMaximize = new Button
+                {
+                    Content = "□",
+                    Classes = { "v2f-win-btn" }
+                };
+                btnMaximize.Click += (_, _) =>
+                {
+                    window.WindowState = window.WindowState == WindowState.Maximized
+                        ? WindowState.Normal
+                        : WindowState.Maximized;
+                };
+                rightStack.Children.Add(btnMaximize);
+            }
 
-        var btnClose = new Button
-        {
-            Content = "✕",
-            Classes = { "v2f-win-close" }
-        };
-        btnClose.Click += (_, _) => window.Close();
-        rightStack.Children.Add(btnClose);
+            var btnClose = new Button
+            {
+                Content = "✕",
+                Classes = { "v2f-win-close" }
+            };
+            btnClose.Click += (_, _) => window.Close();
+            rightStack.Children.Add(btnClose);
+        }
 
         var headerGrid = new Grid
         {

@@ -13,10 +13,10 @@ internal static class V2FluxUiAction
         {
             await action();
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { /* Expected cancellation from UI action dispatch. */ }
         catch (Exception ex)
         {
-            Logging.SaveLog($"UI action failed ({caller}): {ex.GetType().Name}");
+            Logging.SaveLog($"UI action failed ({caller})", ex);
         }
     }
 

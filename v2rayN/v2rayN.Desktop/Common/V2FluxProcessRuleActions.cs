@@ -106,6 +106,16 @@ public static class V2FluxProcessRuleActions
             return false;
         }
 
+        var normalizedPosix = exePath.Replace('\\', '/');
+        if (normalizedPosix.StartsWith("/System/", StringComparison.OrdinalIgnoreCase)
+            || normalizedPosix.StartsWith("/usr/libexec/", StringComparison.OrdinalIgnoreCase)
+            || normalizedPosix.StartsWith("/usr/sbin/", StringComparison.OrdinalIgnoreCase)
+            || normalizedPosix.StartsWith("/sbin/", StringComparison.OrdinalIgnoreCase)
+            || normalizedPosix.StartsWith("/Library/Apple/", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         var normalized = exePath.Replace('/', '\\');
         if (StartsWithDirectory(normalized, @"C:\Windows"))
         {
@@ -169,13 +179,23 @@ public static class V2FluxProcessRuleActions
         }
 
         string? folder;
-        try
+        var posixPath = path.Replace('\\', '/');
+        var appContentsIdx = posixPath.IndexOf(".app/Contents/", StringComparison.OrdinalIgnoreCase);
+        if (appContentsIdx > 0)
         {
-            folder = Path.GetDirectoryName(path);
+            // Cover the entire macOS .app bundle (Frameworks/, Helpers/, MacOS/).
+            folder = path[..(appContentsIdx + 4)];
         }
-        catch
+        else
         {
-            return null;
+            try
+            {
+                folder = Path.GetDirectoryName(path);
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         if (string.IsNullOrWhiteSpace(folder))

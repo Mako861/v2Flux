@@ -73,17 +73,19 @@ public partial class MsgView : ReactiveUserControl<MsgViewModel>
         }, DispatcherPriority.Render);
     }
 
-    private async void menuMsgViewCopy_Click(object? sender, RoutedEventArgs e)
+    // v2Flux: observe failures from Avalonia event handlers.
+    private void menuMsgViewCopy_Click(object? sender, RoutedEventArgs e) => v2rayN.Desktop.Common.V2FluxUiAction.Dispatch(async () =>
     {
         var data = txtMsg.SelectedText.TrimEx();
         await AvaUtils.SetClipboardData(this, data);
-    }
+    });
 
-    private async void menuMsgViewCopyAll_Click(object? sender, RoutedEventArgs e)
+    // v2Flux: observe failures from Avalonia event handlers.
+    private void menuMsgViewCopyAll_Click(object? sender, RoutedEventArgs e) => v2rayN.Desktop.Common.V2FluxUiAction.Dispatch(async () =>
     {
         var data = txtMsg.Text.TrimEx();
         await AvaUtils.SetClipboardData(this, data);
-    }
+    });
 
     private void menuMsgViewClear_Click(object? sender, RoutedEventArgs e)
     {

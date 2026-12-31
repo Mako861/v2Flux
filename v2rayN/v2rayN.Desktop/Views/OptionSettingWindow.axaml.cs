@@ -244,7 +244,8 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         }
     }
 
-    private async void BtnBrowseCustomSystemProxyPacPath_Click(object? sender, RoutedEventArgs e)
+    // v2Flux: observe failures from Avalonia event handlers.
+    private void BtnBrowseCustomSystemProxyPacPath_Click(object? sender, RoutedEventArgs e) => v2rayN.Desktop.Common.V2FluxUiAction.Dispatch(async () =>
     {
         var fileName = await UI.OpenFileDialog(null);
         if (fileName.IsNullOrEmpty())
@@ -253,9 +254,10 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         }
 
         txtCustomSystemProxyPacPath.Text = fileName;
-    }
+    });
 
-    private async void BtnBrowseCustomSystemProxyScriptPath_Click(object? sender, RoutedEventArgs e)
+    // v2Flux: observe failures from Avalonia event handlers.
+    private void BtnBrowseCustomSystemProxyScriptPath_Click(object? sender, RoutedEventArgs e) => v2rayN.Desktop.Common.V2FluxUiAction.Dispatch(async () =>
     {
         var fileName = await UI.OpenFileDialog(null);
         if (fileName.IsNullOrEmpty())
@@ -264,7 +266,7 @@ public partial class OptionSettingWindow : WindowBase<OptionSettingViewModel>
         }
 
         txtCustomSystemProxyScriptPath.Text = fileName;
-    }
+    });
 
     private void UpdateLoadedButtons()
     {

@@ -63,7 +63,29 @@ public partial class FirstRunLanguageWindow : Window
         txtError.Text = string.Empty;
     }
 
-    private async void ContinueClick(object? sender, RoutedEventArgs e)
+    internal static SubItem CreateSubscription(string url, string? remark)
+    {
+        return new SubItem
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Remarks = string.IsNullOrEmpty(remark) ? Loc.Get("V2F_MySubscription") : remark,
+            RemarksUserSet = !string.IsNullOrEmpty(remark),
+            SubItemType = ESubItemType.Subscription,
+            Url = url,
+            Enabled = true,
+            IsV2FluxManaged = true,
+            CustomCoreType = ECoreType.Xray,
+            UserAgent = V2FluxConstants.UserAgentV2Flux,
+        };
+    }
+
+    internal void SelectSubscription(SubItem subscription)
+    {
+        ConfigTextHandler.Config.SubIndexId = subscription.Id;
+        AddedSubscriptionId = subscription.Id;
+    }
+
+    private void ContinueClick(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         if (_saving)
         {
@@ -104,23 +126,11 @@ public partial class FirstRunLanguageWindow : Window
                     }
 
                     var remark = txtFirstSubName.Text?.Trim();
-                    var subItem = new SubItem
-                    {
-                        Id = Guid.NewGuid().ToString("N"),
-                        Remarks = string.IsNullOrEmpty(remark) ? Loc.Get("V2F_MySubscription") : remark,
-                        RemarksUserSet = !string.IsNullOrEmpty(remark),
-                        SubItemType = ESubItemType.Subscription,
-                        Url = url,
-                        Enabled = true,
-                        IsV2FluxManaged = true,
-                        CustomCoreType = ECoreType.Xray,
-                        UserAgent = V2FluxConstants.UserAgentV2Flux,
-                    };
+                    var subItem = CreateSubscription(url, remark);
                     var addResult = await ConfigDbHandler.AddSubItem(subItem);
                     if (addResult == 0)
                     {
-                        config.SubIndexId = subItem.Id;
-                        AddedSubscriptionId = subItem.Id;
+                        SelectSubscription(subItem);
                     }
                     else if (addResult == ConfigDbHandler.DuplicateSubscriptionUrl)
                     {
@@ -129,8 +139,7 @@ public partial class FirstRunLanguageWindow : Window
                                 && string.Equals(s.Url, url, StringComparison.Ordinal));
                         if (existing is not null)
                         {
-                            config.SubIndexId = existing.Id;
-                            AddedSubscriptionId = existing.Id;
+                            SelectSubscription(existing);
                         }
                     }
                     else
@@ -189,5 +198,5 @@ public partial class FirstRunLanguageWindow : Window
             _saving = false;
             btnContinue.IsEnabled = btnBack.IsEnabled = true;
         }
-    }
+    });
 }

@@ -34,8 +34,9 @@ internal class AvaUtils
 
             await clipboard.SetTextAsync(strData);
         }
-        catch
+        catch (Exception ex)
         {
+            ServiceLib.Common.Logging.SaveLog($"Clipboard write failed: {ex.GetType().Name}");
         }
     }
 

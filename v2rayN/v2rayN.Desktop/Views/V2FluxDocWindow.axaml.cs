@@ -37,22 +37,18 @@ public partial class V2FluxDocWindow : Window
         V2FluxDocRenderer.Render(bodyPanel, body);
     }
 
-    private async void OnClosed(object? sender, EventArgs e)
+    private void OnClosed(object? sender, EventArgs e)
     {
         if (!_markOnboardingShown)
         {
             return;
         }
-        try
+        V2FluxUiAction.Dispatch(async () =>
         {
             var config = ConfigTextHandler.Config;
             config.V2FluxItem ??= new();
             config.V2FluxItem.OnboardingShown = true;
             await ConfigTextHandler.SaveConfig();
-        }
-        catch
-        {
-            // A missing flag only means the page is shown again next time.
-        }
+        });
     }
 }

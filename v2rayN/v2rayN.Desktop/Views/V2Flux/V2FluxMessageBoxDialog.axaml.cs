@@ -1,3 +1,4 @@
+#nullable enable
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views.V2Flux;

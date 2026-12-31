@@ -1,3 +1,4 @@
+#nullable enable
 using v2rayN.Desktop.Base;
 using v2rayN.Desktop.Common;
 
@@ -15,7 +16,8 @@ public partial class V2FluxAddServer2Window : WindowBase<AddServer2ViewModel>
 
         this.WhenActivated(disposables =>
         {
-            this.WhenAnyValue(v => v.ViewModel.SelectedSource)
+            if (ViewModel is null) return;
+            this.WhenAnyValue(v => v.ViewModel!.SelectedSource)
                 .KeepNotNull()
                 .Subscribe(InitializeData)
                 .DisposeWith(disposables);

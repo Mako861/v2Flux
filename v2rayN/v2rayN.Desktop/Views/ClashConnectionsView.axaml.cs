@@ -32,6 +32,8 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
         btnConnAddExactExe.Click += AddExactExeRule_Click;
         btnConnAddProcessFolder.Click += AddProcessFolderRule_Click;
         btnCloseDetails.Click += (_, _) => ClearSelection();
+        btnTabActiveConns.Click += (_, _) => { if (ViewModel is not null) ViewModel.ShowClosed = false; };
+        btnTabClosedConns.Click += (_, _) => { if (ViewModel is not null) ViewModel.ShowClosed = true; };
         lstConnections.SelectionChanged += (_, _) => ClearQuickRuleStatus();
         KeyDown += ClashConnectionsView_KeyDown;
         AttachedToVisualTree += OnAttachedToVisualTree;
@@ -41,7 +43,11 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
         cmbConnRulePolicy.SelectedIndex = 0;
         RefreshQuickRulePlacementChoices();
         cmbConnRulePlacement.SelectedIndex = 1;
-        Loc.Watch(this, RefreshQuickRulePlacementChoices);
+        Loc.Watch(this, () =>
+        {
+            RefreshQuickRulePlacementChoices();
+            UpdateConnectionTabLabels();
+        });
 
         this.WhenActivated(disposables =>
         {
@@ -52,11 +58,21 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
             this.BindCommand(ViewModel, vm => vm.ConnectionCloseAllCmd, v => v.menuConnectionCloseAll).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.ConnectionCloseProcessCmd, v => v.menuConnectionCloseProcess).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.ConnectionCloseProcessCmd, v => v.btnCloseProcessConnections).DisposeWith(disposables);
+            this.BindCommand(ViewModel, vm => vm.ClearClosedCmd, v => v.btnClearClosedConns).DisposeWith(disposables);
 
             this.Bind(ViewModel, vm => vm.HostFilter, v => v.txtHostFilter.Text).DisposeWith(disposables);
             this.BindCommand(ViewModel, vm => vm.ConnectionCloseAllCmd, v => v.btnConnectionCloseAll).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.AutoRefresh, v => v.togAutoRefresh.IsChecked).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.StableOrder, v => v.togStableOrder.IsChecked).DisposeWith(disposables);
+
+            if (ViewModel is not null)
+            {
+                ViewModel.WhenAnyValue(x => x.ShowClosed, x => x.ActiveCount, x => x.ClosedCount)
+                    .ObserveOn(RxSchedulers.MainThreadScheduler)
+                    .Subscribe(_ => UpdateConnectionTabLabels())
+                    .DisposeWith(disposables);
+            }
+            UpdateConnectionTabLabels();
 
             AppEvents.AppExitRequested
               .AsObservable()
@@ -68,6 +84,18 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
         RestoreUI();
     }
 
+    private void UpdateConnectionTabLabels()
+    {
+        var showClosed = ViewModel?.ShowClosed == true;
+        var activeCount = ViewModel?.ActiveCount ?? 0;
+        var closedCount = ViewModel?.ClosedCount ?? 0;
+        btnTabActiveConns.Content = Loc.Format("V2F_ConnsActiveTab", activeCount);
+        btnTabClosedConns.Content = Loc.Format("V2F_ConnsClosedTab", closedCount);
+        btnTabActiveConns.Classes.Set("active", !showClosed);
+        btnTabClosedConns.Classes.Set("active", showClosed);
+        btnClearClosedConns.IsVisible = showClosed;
+    }
+
     private void BtnAutofitColumnWidth_Click(object? sender, RoutedEventArgs e)
     {
         AutofitColumnWidth();
@@ -76,7 +104,7 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
     private void AutofitColumnWidth()
         => V2FluxGridUtils.AutofitColumns(lstConnections);
 
-    private async void CopyRule_Click(object? sender, RoutedEventArgs e)
+    private void CopyRule_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         var rule = ViewModel?.SelectedSource?.Rule;
         if (string.IsNullOrWhiteSpace(rule))
@@ -84,9 +112,9 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
             return;
         }
         await AvaUtils.SetClipboardData(this, rule);
-    }
+    });
 
-    private async void KillProcess_Click(object? sender, RoutedEventArgs e)
+    private void KillProcess_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         if (_killingProcess || ViewModel?.SelectedSource is not { } selected)
         {
@@ -118,7 +146,7 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
             NoticeManager.Instance.SendMessageEx(result.Message);
             if (result.Success)
             {
-                _ = ViewModel.ConnectionCloseProcessCmd.Execute().Subscribe(_ => { });
+                ViewModel.ConnectionCloseProcessCmd.ExecuteSafe("ClashConnections.CloseProcess");
             }
         }
         catch (Exception ex)
@@ -130,7 +158,7 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
         {
             _killingProcess = false;
         }
-    }
+    });
 
     private void btnClose_Click(object? sender, RoutedEventArgs e)
     {
@@ -163,7 +191,7 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
     private string SelectedQuickRulePolicy =>
         cmbConnRulePolicy.SelectedItem as string ?? "PROXY";
 
-    private async void AddExactExeRule_Click(object? sender, RoutedEventArgs e)
+    private void AddExactExeRule_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         if (ViewModel?.SelectedSource is not { } selected)
         {
@@ -172,9 +200,9 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
         var rule = V2FluxProcessRuleActions.BuildExactExeRule(
             selected.ProcessPath, selected.Process, SelectedQuickRulePolicy, SelectedQuickRulePlacement);
         await ApplyQuickRuleAsync(rule);
-    }
+    });
 
-    private async void AddProcessFolderRule_Click(object? sender, RoutedEventArgs e)
+    private void AddProcessFolderRule_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
         if (ViewModel?.SelectedSource is not { } selected)
         {
@@ -183,7 +211,7 @@ public partial class ClashConnectionsView : ReactiveUserControl<ClashConnections
         var rule = V2FluxProcessRuleActions.BuildProcessFolderRule(
             selected.ProcessPath, SelectedQuickRulePolicy, SelectedQuickRulePlacement);
         await ApplyQuickRuleAsync(rule);
-    }
+    });
 
     private void ClearQuickRuleStatus()
     {

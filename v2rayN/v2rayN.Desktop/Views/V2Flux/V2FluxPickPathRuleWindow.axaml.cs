@@ -1,3 +1,4 @@
+#nullable enable
 using v2rayN.Desktop.Common;
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;

@@ -1,3 +1,4 @@
+#nullable enable
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -145,7 +146,7 @@ public partial class V2FluxServerActionsWindow : Window
         Close();
         if (_vm is not null)
         {
-            _ = _vm.ServerSpeedtest(actionType);
+            V2FluxUiAction.Dispatch(() => _vm.ServerSpeedtest(actionType));
         }
     }
 

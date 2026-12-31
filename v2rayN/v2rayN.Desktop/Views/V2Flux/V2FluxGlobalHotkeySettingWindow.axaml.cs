@@ -1,3 +1,4 @@
+#nullable enable
 using v2rayN.Desktop.Base;
 using v2rayN.Desktop.Manager;
 

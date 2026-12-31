@@ -1,3 +1,4 @@
+#nullable enable
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views.V2Flux;
@@ -11,6 +12,7 @@ public partial class V2FluxMsgView : ReactiveUserControl<MsgViewModel>
 
         this.WhenActivated(disposables =>
         {
+            if (ViewModel is null) return;
             this.Bind(ViewModel, vm => vm.MsgFilter, v => v.cmbMsgFilter.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.AutoRefresh, v => v.togAutoRefresh.IsChecked).DisposeWith(disposables);
 

@@ -1,3 +1,4 @@
+#nullable enable
 using v2rayN.Desktop.Base;
 
 namespace v2rayN.Desktop.Views.V2Flux;
@@ -51,7 +52,8 @@ public partial class V2FluxRoutingRuleDetailsWindow : WindowBase<RoutingRuleDeta
 
         this.WhenActivated(disposables =>
         {
-            this.WhenAnyValue(v => v.ViewModel.SelectedSource)
+            if (ViewModel is null) return;
+            this.WhenAnyValue(v => v.ViewModel!.SelectedSource)
                 .KeepNotNull()
                 .Subscribe(InitializeData)
                 .DisposeWith(disposables);
@@ -157,7 +159,7 @@ public partial class V2FluxRoutingRuleDetailsWindow : WindowBase<RoutingRuleDeta
     {
         if (ViewModel is { } viewModel)
         {
-            viewModel.ProtocolItems = clbProtocol.SelectedItems.Cast<string>().ToList();
+            viewModel.ProtocolItems = clbProtocol.SelectedItems?.Cast<string>().ToList() ?? [];
         }
     }
 
@@ -165,7 +167,7 @@ public partial class V2FluxRoutingRuleDetailsWindow : WindowBase<RoutingRuleDeta
     {
         if (ViewModel is { } viewModel)
         {
-            viewModel.InboundTagItems = clbInboundTag.SelectedItems.Cast<string>().ToList();
+            viewModel.InboundTagItems = clbInboundTag.SelectedItems?.Cast<string>().ToList() ?? [];
         }
     }
 

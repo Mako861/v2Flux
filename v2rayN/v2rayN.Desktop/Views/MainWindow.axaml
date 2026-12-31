@@ -21,7 +21,7 @@
     ExtendClientAreaToDecorationsHint="True"
     Icon="/Assets/NotifyIcon1.ico"
     ShowInTaskbar="True"
-    WindowDecorations="BorderOnly"
+    WindowDecorations="{OnPlatform Default=BorderOnly, macOS=Full}"
     WindowStartupLocation="CenterScreen"
     mc:Ignorable="d">
     <Border x:Name="windowChromeBorder" BorderBrush="{DynamicResource V2FluxBorderBrush}" BorderThickness="1">
@@ -70,7 +70,7 @@
                                 FontSize="11"
                                 FontWeight="Medium"
                                 Foreground="{DynamicResource V2FluxMutedBrush}"
-                                Text="v0.1.10" />
+                                Text="v0.1.11" />
                         </Border>
                     </StackPanel>
 
@@ -134,7 +134,7 @@
                             x:Name="btnV2FluxMenu"
                             Classes="v2f-btn-accent"
                             Padding="9,5"
-                            FontSize="12.5"
+                            FontSize="{StaticResource V2FluxFontButton}"
                             FontWeight="SemiBold"
                             Content="v2Flux ▾">
                             <Button.Flyout>
@@ -144,7 +144,6 @@
                                     <MenuItem x:Name="miV2FluxDiagLog" Header="{DynamicResource V2F_S387}" />
                                     <MenuItem x:Name="miV2FluxShowMihomo" Header="{DynamicResource V2F_S394}" />
                                     <MenuItem x:Name="miV2FluxShowXray" Header="{DynamicResource V2F_S395}" />
-                                    <MenuItem x:Name="miV2FluxShowSubRules" Header="{DynamicResource V2F_ActiveProfileRules}" />
                                     <MenuItem x:Name="miV2FluxConfigEditor" Header="{DynamicResource V2F_S396}" />
                                     <Separator />
                                     <MenuItem x:Name="miV2FluxOpenFolder" Header="{DynamicResource V2F_S397}" />
@@ -158,7 +157,7 @@
                             x:Name="btnThemeMenu"
                             Classes="v2f-btn-ghost"
                             Padding="9,5"
-                            FontSize="12.5"
+                            FontSize="{StaticResource V2FluxFontButton}"
                             ToolTip.Tip="{DynamicResource V2F_S399}">
                             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                                 <PathIcon Width="13" Height="13" Data="M12 2l2.1 5.9L20 10l-5.9 2.1L12 18l-2.1-5.9L4 10l5.9-2.1L12 2zm6.5 12.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1 1-2.5z" />

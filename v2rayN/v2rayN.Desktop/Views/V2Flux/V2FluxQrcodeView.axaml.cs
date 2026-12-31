@@ -1,3 +1,4 @@
+#nullable enable
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 using DialogHostAvalonia;
 using v2rayN.Desktop.Common;

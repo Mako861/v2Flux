@@ -62,6 +62,7 @@
     <sys:String x:Key="V2F_S058">No active profile</sys:String>
     <sys:String x:Key="V2F_S059">Test</sys:String>
     <sys:String x:Key="V2F_CheckPing">Check ping</sys:String>
+    <sys:String x:Key="V2F_CheckingPing">Checking…</sys:String>
     <sys:String x:Key="V2F_S060">LEAK PROTECTION</sys:String>
     <sys:String x:Key="V2F_S061">Off. Currently, if the VPN fails, traffic will go through your regular network.</sys:String>
     <sys:String x:Key="V2F_S062">Disarm Kill Switch now</sys:String>
@@ -87,7 +88,7 @@
     <sys:String x:Key="V2F_S082">Speed card hidden</sys:String>
     <sys:String x:Key="V2F_S083">Show</sys:String>
     <sys:String x:Key="V2F_S084">Log stream</sys:String>
-    <sys:String x:Key="V2F_S085">Active connections</sys:String>
+    <sys:String x:Key="V2F_S085">Connections</sys:String>
     <sys:String x:Key="V2F_S086">Mihomo proxies</sys:String>
     <sys:String x:Key="V2F_S087">NETWORK &amp; CORE DIAGNOSTICS</sys:String>
     <sys:String x:Key="V2F_S088">Monitoring</sys:String>
@@ -696,11 +697,12 @@
     <sys:String x:Key="V2F_ThemesLight">LIGHT</sys:String>
     <sys:String x:Key="V2F_RulesConfigMenu">Config ▾</sys:String>
     <sys:String x:Key="V2F_RulesFromFileMenu">+ Add app / folder ▾</sys:String>
+    <sys:String x:Key="V2F_RulesImportExportMenu">Import / Export ▾</sys:String>
     <sys:String x:Key="V2F_RulesMoreTip">Import &amp; Export</sys:String>
     <sys:String x:Key="V2F_ConnectionDetailsTitle">Connection details</sys:String>
     <sys:String x:Key="V2F_RulesHelpBtn">Help</sys:String>
     <sys:String x:Key="V2F_RulesHelpTitle">Rules Editor Guide</sys:String>
-    <sys:String x:Key="V2F_RulesHelpBody" xml:space="preserve">## Rule position (priority)&#10;&#10;User rules in v2Flux are split into two blocks that determine whether your rule runs before or after subscription rules:&#10;&#10;## Override subscription (USER_UP_RULES)&#10;&#10;Runs before subscription rules (below system rules that protect LAN and Xray).&#10;- Use when a specific resource or app must override the subscription.&#10;- Example: your browser uses PROXY, but one site must always go DIRECT (or strictly through PROXY).&#10;&#10;## Sync with subscription (end of list) (USER_DOWN_RULES)&#10;&#10;Runs after subscription rules, right before the final MATCH.&#10;- Use when adding a new app (such as another browser or game) whose traffic should still obey higher-priority subscription rules.&#10;- Example: a second browser uses PROXY, while regional presets (RU → DIRECT), ad blocking, and torrent rules continue to apply.&#10;&#10;## Actions&#10;&#10;- DIRECT – bypass VPN and connect directly.&#10;- PROXY – route through the active Xray server.&#10;- REJECT – block the connection.&#10;&#10;## Helpful actions&#10;&#10;- &quot;+ Add rule&quot; – opens a dialog with placement choice and live validation.&#10;- &quot;App / Folder ▾&quot; – adds a rule for an .exe or folder without typing paths.&#10;- &quot;Raw editor&quot; – edit rules as plain text in bulk.&#10;- &quot;Rules before Global&quot; – exceptions for Global mode (RU defaults to DIRECT).</sys:String>
+    <sys:String x:Key="V2F_RulesHelpBody" xml:space="preserve">## Rule position (priority)&#10;&#10;User rules in v2Flux are split into two blocks that determine whether your rule runs before or after subscription rules:&#10;&#10;## Override subscription (USER_UP_RULES)&#10;&#10;Runs before subscription rules (below system rules that protect LAN and Xray).&#10;- Use when a specific resource or app must override the subscription.&#10;- Example: your browser uses PROXY, but one site must always go DIRECT (or strictly through PROXY).&#10;&#10;## Sync with subscription (end of list) (USER_DOWN_RULES)&#10;&#10;Runs after subscription rules, right before the final MATCH.&#10;- Use when adding a new app (such as another browser or game) whose traffic should still obey higher-priority subscription rules.&#10;- Example: a second browser uses PROXY, while regional presets (RU → DIRECT), ad blocking, and torrent rules continue to apply.&#10;&#10;## Actions&#10;&#10;- DIRECT – bypass VPN and connect directly.&#10;- PROXY – route through the active Xray server.&#10;- REJECT – block the connection.&#10;&#10;## Mihomo rule types&#10;&#10;- DOMAIN – exact domain match (e.g., example.com).&#10;- DOMAIN-SUFFIX – domain and all its subdomains (e.g., google.com).&#10;- DOMAIN-KEYWORD – substring match in the domain name.&#10;- DOMAIN-REGEX – regular expression matched against the domain.&#10;- GEOSITE – site category from geosite.dat (e.g., category-ru, youtube).&#10;- GEOIP – country by IP address from geoip.dat (e.g., ru, private).&#10;- IP-CIDR and IP-CIDR6 – IPv4 or IPv6 subnet (the no-resolve flag skips unnecessary DNS lookup).&#10;- PROCESS-NAME – exact executable name (e.g., chrome.exe).&#10;- PROCESS-NAME-REGEX – regular expression matched against the process name.&#10;- PROCESS-PATH – full path to the executable file.&#10;- PROCESS-PATH-WILDCARD – file or folder path with * wildcards (e.g., *steamapps\common\Game*).&#10;- PROCESS-PATH-REGEX – regular expression matched against the process path.&#10;- DST-PORT / SRC-PORT – destination or source port (e.g., 443 or 6881-6999).&#10;- NETWORK – transport protocol (tcp or udp).&#10;- MATCH – final fallback rule for traffic that did not match anything above.&#10;&#10;## Helpful actions&#10;&#10;- &quot;+ Add rule&quot; – opens a dialog with placement choice and live validation.&#10;- &quot;App / Folder ▾&quot; – adds a rule for an .exe or folder without typing paths.&#10;- &quot;Raw editor&quot; – edit rules as plain text in bulk.&#10;- &quot;Rules before Global&quot; – exceptions for Global mode (RU defaults to DIRECT).</sys:String>
     <sys:String x:Key="V2F_MinimalMode">Minimal</sys:String>
     <sys:String x:Key="V2F_FullMode">Full view</sys:String>
     <sys:String x:Key="V2F_MinimalModeTip">Toggle minimal Home view</sys:String>
@@ -748,4 +750,16 @@
     <sys:String x:Key="V2F_SettingsSearch">Search settings…</sys:String>
     <sys:String x:Key="V2F_SettingsApplied">Settings applied</sys:String>
     <sys:String x:Key="V2F_SettingsSavedReady">Settings saved</sys:String>
+    <sys:String x:Key="V2F_KillAllowLanTitle">Allow local network (LAN) during Kill Switch</sys:String>
+    <sys:String x:Key="V2F_KillAllowLanDesc">Keep access to local devices (router, printers, SMB) while Kill Switch is active. Local DNS/DoT (ports 53, 853) stays blocked.</sys:String>
+    <sys:String x:Key="V2F_SubUrlHoverHint">Hover to reveal link</sys:String>
+    <sys:String x:Key="V2F_UpdateLeakWarningTitle">Warning before updating</sys:String>
+    <sys:String x:Key="V2F_UpdateLeakWarningBody">During the update, v2Flux will close and traffic may leak through the system's direct route until it restarts. Close sensitive apps and browser tabs before continuing.</sys:String>
+    <sys:String x:Key="V2F_UpdateCancel">Cancel update</sys:String>
+    <sys:String x:Key="V2F_UpdateContinue">Continue update</sys:String>
+    <sys:String x:Key="V2F_ActiveRulesTab">Active rules</sys:String>
+    <sys:String x:Key="V2F_ActiveRulesSubtitle">Exact rule order loaded into Mihomo (system, subscription, and user rules)</sys:String>
+    <sys:String x:Key="V2F_ConnsActiveTab">Active ({0})</sys:String>
+    <sys:String x:Key="V2F_ConnsClosedTab">Closed ({0})</sys:String>
+    <sys:String x:Key="V2F_ConnsClearClosed">Clear closed</sys:String>
 </ResourceDictionary>

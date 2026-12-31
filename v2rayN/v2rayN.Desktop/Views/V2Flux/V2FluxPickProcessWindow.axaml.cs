@@ -1,3 +1,4 @@
+#nullable enable
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -34,7 +35,7 @@ public partial class V2FluxPickProcessWindow : Window
 
         txtSearch.TextChanged += (_, _) => ApplyFilter();
         chkHideSystem.IsCheckedChanged += (_, _) => ApplyFilter();
-        btnRefresh.Click += (_, _) => _ = ReloadProcessesAsync();
+        btnRefresh.Click += (_, _) => V2FluxUiAction.Dispatch(ReloadProcessesAsync);
         btnClose.Click += (_, _) => Close();
         Closed += (_, _) => _closed = true;
 
@@ -44,7 +45,7 @@ public partial class V2FluxPickProcessWindow : Window
             ApplyFilter();
         });
 
-        _ = ReloadProcessesAsync();
+        V2FluxUiAction.Dispatch(ReloadProcessesAsync);
     }
 
     internal void SetProcessesForTest(IReadOnlyList<RunningProcessEntry> entries)

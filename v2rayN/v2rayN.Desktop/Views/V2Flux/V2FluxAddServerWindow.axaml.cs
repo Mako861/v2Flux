@@ -1,3 +1,4 @@
+#nullable enable
 using v2rayN.Desktop.Base;
 
 namespace v2rayN.Desktop.Views.V2Flux;
@@ -37,7 +38,8 @@ public partial class V2FluxAddServerWindow : WindowBase<AddServerViewModel>
 
         this.WhenActivated(disposables =>
         {
-            this.WhenAnyValue(v => v.ViewModel.SelectedSource)
+            if (ViewModel is null) return;
+            this.WhenAnyValue(v => v.ViewModel!.SelectedSource)
                 .KeepNotNull()
                 .Subscribe(InitializeData)
                 .DisposeWith(disposables);
@@ -50,7 +52,7 @@ public partial class V2FluxAddServerWindow : WindowBase<AddServerViewModel>
             this.Bind(ViewModel, vm => vm.SelectedSource.Address, v => v.txtAddress.Text).DisposeWith(disposables);
             this.Bind(ViewModel, vm => vm.SelectedSource.Port, v => v.txtPort.Text).DisposeWith(disposables);
 
-            this.WhenAnyValue(v => v.ViewModel.SelectedSource.ConfigType)
+            this.WhenAnyValue(v => v.ViewModel!.SelectedSource.ConfigType)
                 .Subscribe(configType =>
                 {
                     var currentTypeDisposables = new MultipleDisposable();

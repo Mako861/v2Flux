@@ -14,10 +14,8 @@
     Design.DataContext="{x:Static dd:DesignData.ClashConnections}"
     mc:Ignorable="d">
     <UserControl.Styles>
-        <Style Selector="DataGrid#lstConnections ScrollBar:horizontal">
+        <Style Selector="DataGrid#lstConnections /template/ ScrollBar#PART_HorizontalScrollbar">
             <Setter Property="MinHeight" Value="14" />
-            <Setter Property="Margin" Value="0,6,0,0" />
-            <Setter Property="Background" Value="{DynamicResource V2FluxPanel2Brush}" />
         </Style>
     </UserControl.Styles>
 
@@ -28,9 +26,32 @@
             DockPanel.Dock="Top"
             Orientation="Horizontal">
 
+            <Border Margin="{StaticResource MarginLr8}" Classes="v2f-seg">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button
+                        x:Name="btnTabActiveConns"
+                        Classes="v2f-seg active"
+                        Padding="12,5"
+                        Content="{DynamicResource V2F_ConnsActiveTab}" />
+                    <Button
+                        x:Name="btnTabClosedConns"
+                        Classes="v2f-seg"
+                        Padding="12,5"
+                        Content="{DynamicResource V2F_ConnsClosedTab}" />
+                </StackPanel>
+            </Border>
+
+            <Button
+                x:Name="btnClearClosedConns"
+                Margin="{StaticResource MarginLr8}"
+                Classes="v2f-btn-ghost"
+                Padding="10,5"
+                IsVisible="False"
+                Content="{DynamicResource V2F_ConnsClearClosed}" />
+
             <TextBox
                 x:Name="txtHostFilter"
-                Width="340"
+                Width="280"
                 Margin="{StaticResource MarginLr8}"
                 VerticalContentAlignment="Center"
                 PlaceholderText="{DynamicResource V2F_ConnectionSearch}" />
@@ -238,38 +259,44 @@
             Width="360"
             MaxHeight="520"
             Margin="0,14,14,14"
-            Padding="14,12"
+            Padding="0"
             HorizontalAlignment="Right"
             VerticalAlignment="Bottom"
             ZIndex="10"
-            Background="{DynamicResource V2FluxPanelBrush}"
-            BorderBrush="{DynamicResource V2FluxBorderStrongBrush}"
-            BorderThickness="1"
-            BoxShadow="0 10 28 0 #55000000"
+            Background="{DynamicResource V2FluxPanel3Brush}"
+            BorderBrush="{DynamicResource V2FluxAccentBorderBrush}"
+            BorderThickness="1.5"
+            BoxShadow="0 14 36 0 #88000000"
+            ClipToBounds="True"
             CornerRadius="12"
             IsVisible="{Binding SelectedSource, Converter={x:Static converters:ObjectConverters.IsNotNull}}">
             <DockPanel LastChildFill="True">
-                <Grid
-                    Margin="0,0,0,10"
-                    ColumnDefinitions="*,Auto"
-                    ColumnSpacing="8"
+                <Border
+                    Padding="14,10"
+                    Background="{DynamicResource V2FluxPanel2Brush}"
+                    BorderBrush="{DynamicResource V2FluxBorderBrush}"
+                    BorderThickness="0,0,0,1"
                     DockPanel.Dock="Top">
-                    <TextBlock
-                        Grid.Column="0"
-                        VerticalAlignment="Center"
-                        FontSize="{StaticResource V2FluxFontCardTitle}"
-                        FontWeight="SemiBold"
-                        Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                        Text="{DynamicResource V2F_ConnectionDetailsTitle}" />
-                    <Button
-                        x:Name="btnCloseDetails"
-                        Grid.Column="1"
-                        Width="28"
-                        Height="28"
-                        Classes="v2f-win-close"
-                        Content="✕"
-                        ToolTip.Tip="{DynamicResource V2F_S104}" />
-                </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            FontSize="{StaticResource V2FluxFontCardTitle}"
+                            FontWeight="SemiBold"
+                            Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                            Text="{DynamicResource V2F_ConnectionDetailsTitle}" />
+                        <Button
+                            x:Name="btnCloseDetails"
+                            Grid.Column="1"
+                            Width="28"
+                            Height="28"
+                            Classes="v2f-win-close"
+                            Content="✕"
+                            ToolTip.Tip="{DynamicResource V2F_S104}" />
+                    </Grid>
+                </Border>
+
+                <DockPanel Margin="14,10,14,12" LastChildFill="True">
 
                 <StackPanel
                     Margin="0,10,0,0"
@@ -399,6 +426,7 @@
                             TextWrapping="Wrap" />
                     </StackPanel>
                 </ScrollViewer>
+                </DockPanel>
             </DockPanel>
         </Border>
         </Panel>

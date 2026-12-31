@@ -57,22 +57,54 @@
             <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBrush}" />
         </Style>
 
-        <Style Selector="Button.v2f-seg-btn">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="10,6" />
-            <Setter Property="Foreground" Value="{DynamicResource V2FluxMutedBrush}" />
-            <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Style Selector="PathIcon#icoVpnPower">
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
         </Style>
-        <Style Selector="Button.v2f-seg-btn.active">
+        <Style Selector="PathIcon#icoVpnPower.orb-on">
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxSuccessBrush}" />
+        </Style>
+        <Style Selector="PathIcon#icoVpnPower.orb-busy">
+            <Setter Property="Foreground" Value="{DynamicResource V2FluxAccentBrush}" />
+        </Style>
+        <Style Selector="Ellipse#orbGlowAura">
+            <Setter Property="Fill" Value="{DynamicResource V2FluxOrbGlowBrush}" />
+        </Style>
+        <Style Selector="Ellipse#orbGlowAura.orb-on">
+            <Setter Property="Fill" Value="{DynamicResource V2FluxOrbOnGlowBrush}" />
+        </Style>
+        <Style Selector="Ellipse#orbAccentRing">
+            <Setter Property="Stroke" Value="{DynamicResource V2FluxOrbRingBrush}" />
+        </Style>
+        <Style Selector="Ellipse#orbAccentRing.orb-on">
+            <Setter Property="Stroke" Value="{DynamicResource V2FluxOrbOnRingBrush}" />
+        </Style>
+        <Style Selector="Border#statusBanner">
             <Setter Property="Background" Value="{DynamicResource V2FluxAccentSoftBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBorderBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource V2FluxTextStrongBrush}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Border#statusBanner.banner-ok">
+            <Setter Property="Background" Value="{DynamicResource V2FluxSuccessSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxSuccessBrush}" />
+        </Style>
+        <Style Selector="Border#statusBanner.banner-warn">
+            <Setter Property="Background" Value="{DynamicResource V2FluxWarningSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxWarningBrush}" />
+        </Style>
+        <Style Selector="Border#statusBanner.banner-err">
+            <Setter Property="Background" Value="{DynamicResource V2FluxDangerBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxDangerBrush}" />
+        </Style>
+        <Style Selector="Ellipse#dotHealth">
+            <Setter Property="Fill" Value="{DynamicResource V2FluxAccentBrush}" />
+        </Style>
+        <Style Selector="Ellipse#dotHealth.banner-ok">
+            <Setter Property="Fill" Value="{DynamicResource V2FluxSuccessBrush}" />
+        </Style>
+        <Style Selector="Ellipse#dotHealth.banner-warn">
+            <Setter Property="Fill" Value="{DynamicResource V2FluxWarningBrush}" />
+        </Style>
+        <Style Selector="Ellipse#dotHealth.banner-err">
+            <Setter Property="Fill" Value="{DynamicResource V2FluxDangerBrush}" />
         </Style>
 
         <Style Selector="ListBox#lstServerCards > ListBoxItem">
@@ -93,6 +125,9 @@
         </Style>
         <Style Selector="ListBox#lstServerCards > ListBoxItem:pointerover Border.v2f-srv-row">
             <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderStrongBrush}" />
+        </Style>
+        <Style Selector="Border#pillActiveServer">
+            <Setter Property="BorderBrush" Value="{DynamicResource V2FluxBorderBrush}" />
         </Style>
         <Style Selector="Border#pillActiveServer:pointerover">
             <Setter Property="BorderBrush" Value="{DynamicResource V2FluxAccentBrush}" />
@@ -143,8 +178,8 @@
                             Content="{DynamicResource V2F_S040}">
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                    <MenuItem x:Name="flyAddViaClipboard" Header="{x:Static resx:ResUI.menuAddServerViaClipboard}" InputGesture="Ctrl+V" />
-                                    <MenuItem x:Name="flyAddViaScan" Header="{x:Static resx:ResUI.menuAddServerViaScan}" InputGesture="Ctrl+S" />
+                                    <MenuItem x:Name="flyAddViaClipboard" Header="{x:Static resx:ResUI.menuAddServerViaClipboard}" />
+                                    <MenuItem x:Name="flyAddViaScan" Header="{x:Static resx:ResUI.menuAddServerViaScan}" />
                                     <MenuItem x:Name="flyAddViaImage" Header="{x:Static resx:ResUI.menuAddServerViaImage}" />
                                     <Separator />
                                     <MenuItem x:Name="flyAddCustom" Header="{x:Static resx:ResUI.menuAddCustomServer}" />
@@ -353,13 +388,15 @@
                                                 TextTrimming="CharacterEllipsis" />
                                             <Border
                                                 Margin="0,0,4,0"
-                                                Padding="5,1"
+                                                Padding="6,2"
+                                                VerticalAlignment="Center"
                                                 CornerRadius="6"
                                                 BorderThickness="1"
                                                 Background="{DynamicResource V2FluxWarningSoftBrush}"
                                                 BorderBrush="{DynamicResource V2FluxAmberBrush}"
                                                 IsVisible="{Binding IsActive}">
                                                 <TextBlock
+                                                    VerticalAlignment="Center"
                                                     FontSize="9.5"
                                                     FontWeight="Bold"
                                                     Foreground="{DynamicResource V2FluxAmberBrush}"
@@ -367,7 +404,8 @@
                                             </Border>
                                             <Border
                                                 Margin="0,0,4,0"
-                                                Padding="5,1"
+                                                Padding="6,2"
+                                                VerticalAlignment="Center"
                                                 CornerRadius="6"
                                                 BorderThickness="1"
                                                 Background="{Binding UdpBgBrush}"
@@ -375,13 +413,15 @@
                                                 IsVisible="{Binding HasUdp}"
                                                 ToolTip.Tip="{Binding UdpTooltip}">
                                                 <TextBlock
+                                                    VerticalAlignment="Center"
                                                     FontSize="10"
                                                     FontWeight="SemiBold"
                                                     Foreground="{Binding UdpFgBrush}"
                                                     Text="{Binding UdpText}" />
                                             </Border>
                                             <Border
-                                                Padding="5,1"
+                                                Padding="6,2"
+                                                VerticalAlignment="Center"
                                                 CornerRadius="6"
                                                 BorderThickness="1"
                                                 Background="{DynamicResource V2FluxAccentSoftBrush}"
@@ -389,6 +429,7 @@
                                                 IsVisible="{Binding HasSpeed}"
                                                 ToolTip.Tip="{DynamicResource V2F_SpeedCardTip}">
                                                 <TextBlock
+                                                    VerticalAlignment="Center"
                                                     FontSize="10"
                                                     FontWeight="SemiBold"
                                                     Foreground="{DynamicResource V2FluxAccentBrush}"
@@ -532,8 +573,6 @@
                         x:Name="statusBanner"
                         Grid.Row="0"
                         Padding="14,10"
-                        Background="{DynamicResource V2FluxSuccessSoftBrush}"
-                        BorderBrush="{DynamicResource V2FluxSuccessBrush}"
                         BorderThickness="1"
                         CornerRadius="12"
                         ToolTip.Tip="{Binding StatusBarViewModel.HealthTooltip}">
@@ -547,8 +586,7 @@
                                     x:Name="dotHealth"
                                     Width="10"
                                     Height="10"
-                                    VerticalAlignment="Center"
-                                    Fill="{DynamicResource V2FluxSuccessBrush}" />
+                                    VerticalAlignment="Center" />
                                 <TextBlock
                                     x:Name="txtHealthTitle"
                                     FontSize="14.5"
@@ -614,17 +652,23 @@
                             x:Name="heroPowerZone"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            Spacing="14">
-                        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                            Spacing="10">
+                        <Grid
+                            Width="226"
+                            Height="226"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            ClipToBounds="False">
                             <Ellipse
                                 x:Name="orbGlowAura"
                                 Width="256"
                                 Height="256"
+                                Margin="-15"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
-                                Fill="{DynamicResource V2FluxOrbGlowBrush}"
                                 IsHitTestVisible="False" />
                             <Ellipse
+                                x:Name="orbOuterRing"
                                 Width="226"
                                 Height="226"
                                 HorizontalAlignment="Center"
@@ -639,7 +683,6 @@
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
                                 IsHitTestVisible="False"
-                                Stroke="{DynamicResource V2FluxOrbRingBrush}"
                                 StrokeThickness="3" />
                             <ToggleButton
                                 x:Name="btnVpnPower"
@@ -653,8 +696,7 @@
                                         Width="40"
                                         Height="40"
                                         HorizontalAlignment="Center"
-                                        Data="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42A6.92 6.92 0 0 1 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.16.98-4.09 2.58-5.41L6.17 5.17A8.932 8.932 0 0 0 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"
-                                        Foreground="{DynamicResource V2FluxTextStrongBrush}" />
+                                        Data="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42A6.92 6.92 0 0 1 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.16.98-4.09 2.58-5.41L6.17 5.17A8.932 8.932 0 0 0 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z" />
                                     <TextBlock
                                         x:Name="txtOrbLabel"
                                         HorizontalAlignment="Center"
@@ -675,13 +717,20 @@
                         </Grid>
 
                         <Border
+                            x:Name="pillConnTimer"
+                            Width="136"
+                            Height="32"
                             HorizontalAlignment="Center"
-                            Padding="12,5"
+                            Padding="12,0"
                             Background="{DynamicResource V2FluxPanel2Brush}"
                             BorderBrush="{DynamicResource V2FluxBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="999">
-                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <StackPanel
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="6">
                                 <TextBlock
                                     FontSize="13"
                                     Foreground="{DynamicResource V2FluxDimBrush}"
@@ -689,10 +738,12 @@
                                     VerticalAlignment="Center" />
                                 <TextBlock
                                     x:Name="txtConnTimer"
+                                    FontFamily="Cascadia Mono, Consolas, SF Mono, Menlo, DejaVu Sans Mono, Monospace"
                                     FontSize="14.5"
                                     FontWeight="SemiBold"
                                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
                                     Text="00:00:00"
+                                    TextAlignment="Center"
                                     VerticalAlignment="Center" />
                             </StackPanel>
                         </Border>
@@ -738,8 +789,8 @@
                             Classes="v2f-seg"
                             IsVisible="False">
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
-                                <Button x:Name="btnHeroRouteRules" Grid.Column="0" Classes="v2f-seg-btn" Content="{DynamicResource V2F_ModeRules}" />
-                                <Button x:Name="btnHeroRouteGlobal" Grid.Column="1" Classes="v2f-seg-btn" Content="{DynamicResource V2F_ModeGlobal}" />
+                                <Button x:Name="btnHeroRouteRules" Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="v2f-seg" Content="{DynamicResource V2F_ModeRules}" />
+                                <Button x:Name="btnHeroRouteGlobal" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="v2f-seg" Content="{DynamicResource V2F_ModeGlobal}" />
                             </Grid>
                         </Border>
 
@@ -749,7 +800,6 @@
                                 Grid.Column="0"
                                 Padding="12,8"
                                 Background="{DynamicResource V2FluxPanel2Brush}"
-                                BorderBrush="{DynamicResource V2FluxBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="12"
                                 Cursor="Hand"
@@ -826,11 +876,20 @@
                                 Classes="v2f-btn-accent">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <PathIcon
+                                        x:Name="icoCheckConn"
                                         Width="14"
                                         Height="14"
                                         Data="{StaticResource SemiIconBolt}"
                                         Foreground="{DynamicResource V2FluxAccentBrush}" />
-                                    <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="{DynamicResource V2F_CheckPing}" />
+                                    <PathIcon
+                                        x:Name="icoCheckConnSpin"
+                                        Width="14"
+                                        Height="14"
+                                        Classes="v2f-spin"
+                                        Data="{StaticResource SemiIconRefresh}"
+                                        Foreground="{DynamicResource V2FluxAccentBrush}"
+                                        IsVisible="False" />
+                                    <TextBlock x:Name="txtCheckConn" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Text="{DynamicResource V2F_CheckPing}" />
                                 </StackPanel>
                             </Button>
                         </Grid>
@@ -923,8 +982,8 @@
                             x:Name="panelRoutingV2Flux"
                             Classes="v2f-seg">
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
-                                <Button x:Name="btnRouteRules" Grid.Column="0" Classes="v2f-seg-btn" Content="{DynamicResource V2F_ModeRules}" />
-                                <Button x:Name="btnRouteGlobal" Grid.Column="1" Classes="v2f-seg-btn" Content="{DynamicResource V2F_ModeGlobal}" />
+                                <Button x:Name="btnRouteRules" Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="v2f-seg" Content="{DynamicResource V2F_ModeRules}" />
+                                <Button x:Name="btnRouteGlobal" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="v2f-seg" Content="{DynamicResource V2F_ModeGlobal}" />
                             </Grid>
                         </Border>
 

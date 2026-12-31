@@ -161,7 +161,8 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
         RestoreUI();
     }
 
-    private async void LstProfiles_Sorting(object? sender, DataGridColumnEventArgs e)
+    // v2Flux: observe failures from Avalonia event handlers.
+    private void LstProfiles_Sorting(object? sender, DataGridColumnEventArgs e) => v2rayN.Desktop.Common.V2FluxUiAction.Dispatch(async () =>
     {
         e.Handled = true;
 
@@ -171,7 +172,7 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
         }
 
         e.Handled = false;
-    }
+    });
 
     #region Event
 
@@ -227,7 +228,8 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
         }
     }
 
-    private async void LstProfiles_DoubleTapped(object? sender, TappedEventArgs e)
+    // v2Flux: observe failures from Avalonia event handlers.
+    private void LstProfiles_DoubleTapped(object? sender, TappedEventArgs e) => v2rayN.Desktop.Common.V2FluxUiAction.Dispatch(async () =>
     {
         if (ViewModel is null || e.Source is not Visual source)
         {
@@ -251,7 +253,7 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
             Logging.SaveLog(_tag, ex);
             NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_ProfileActionLog"));
         }
-    }
+    });
 
     //private void LstProfiles_ColumnHeader_Click(object? sender, RoutedEventArgs e)
     //{
@@ -440,7 +442,8 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
         }
     }
 
-    private async void CopyIpInfo_Click(object? sender, RoutedEventArgs e)
+    // v2Flux: observe failures from Avalonia event handlers.
+    private void CopyIpInfo_Click(object? sender, RoutedEventArgs e) => v2rayN.Desktop.Common.V2FluxUiAction.Dispatch(async () =>
     {
         try
         {
@@ -453,7 +456,7 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
         {
             // Ignore
         }
-    }
+    });
 
     private void StorageUI()
     {
