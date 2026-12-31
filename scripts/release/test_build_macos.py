@@ -56,13 +56,19 @@ class MacOsReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             portable = base / "portable"
-            portable.mkdir()
+            (portable / "bin").mkdir(parents=True)
             (portable / "v2Flux").write_bytes(b"bin")
+            (portable / "bin" / "geoip.dat").write_bytes(b"geo")
             (portable / "v2rayN.icns").write_bytes(b"icns")
             app_dir = base / "v2Flux.app"
             bm.assemble_app_bundle(portable, app_dir, "0.1.10")
             self.assertTrue((app_dir / "Contents/MacOS/v2Flux").is_file())
-            self.assertTrue((app_dir / "Contents/MacOS/NotStoreConfigHere.txt").is_file())
+            self.assertFalse((app_dir / "Contents/MacOS/v2Flux").is_symlink())
+            self.assertTrue((app_dir / "Contents/Resources/bin/geoip.dat").is_file())
+            self.assertTrue((app_dir / "Contents/MacOS/bin/geoip.dat").is_symlink())
+            self.assertEqual((app_dir / "Contents/MacOS/bin/geoip.dat").read_bytes(), b"geo")
+            self.assertTrue((app_dir / "Contents/Resources/NotStoreConfigHere.txt").is_file())
+            self.assertTrue((app_dir / "Contents/MacOS/NotStoreConfigHere.txt").is_symlink())
             self.assertEqual((app_dir / "Contents/Resources/AppIcon.icns").read_bytes(), b"icns")
             self.assertIn("0.1.10", (app_dir / "Contents/Info.plist").read_text(encoding="utf-8"))
 
@@ -143,10 +149,10 @@ class MacOsReleaseNotesPatchTests(unittest.TestCase):
                 p.write_bytes(b"bin")
 
             targets = bm.collect_app_sign_targets(app_dir)
-            self.assertEqual(targets[-2], exe)
             self.assertEqual(targets[-1], app_dir)
+            self.assertNotIn(exe, targets)
             for dep in (dylib, xray, mihomo, amaz):
-                self.assertLess(targets.index(dep), targets.index(exe))
+                self.assertLess(targets.index(dep), targets.index(app_dir))
 
     def test_sign_app_bundle_applies_entitlements_to_amaztool(self):
         source = Path(bm.__file__).read_text(encoding="utf-8")

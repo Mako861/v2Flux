@@ -162,23 +162,72 @@ def verify_macos_zip(rid, path):
     print(f"Verified ZIP {path.name}: {len(files)} files ({rid})", flush=True)
 
 
+MACHO_MAGICS_LE = {0xFEEDFACF, 0xCFFAEDFE, 0xFEEDFACE, 0xCEFAEDFE}
+MACHO_MAGICS_BE = {0xCAFEBABE, 0xBEBAFECA}
+MACOS_MAIN_EXES = {"v2Flux", "AmazTool", "bin/xray/xray", "bin/mihomo/mihomo"}
+
+
+def _is_macho_file(path):
+    if path.suffix.lower() in (".dylib", ".so"):
+        return True
+    try:
+        with path.open("rb") as stream:
+            header = stream.read(4)
+    except OSError:
+        return False
+    if len(header) < 4:
+        return False
+    magic_le = struct.unpack_from("<I", header, 0)[0]
+    magic_be = struct.unpack_from(">I", header, 0)[0]
+    return magic_le in MACHO_MAGICS_LE or magic_be in MACHO_MAGICS_BE
+
+
 def assemble_app_bundle(portable_dir, app_dir, version):
     contents = app_dir / "Contents"
     macos_dir = contents / "MacOS"
     resources_dir = contents / "Resources"
     if app_dir.exists():
         shutil.rmtree(app_dir)
+    macos_dir.mkdir(parents=True, exist_ok=True)
     resources_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(portable_dir, macos_dir, symlinks=True)
-    (macos_dir / "NotStoreConfigHere.txt").write_text(
+
+    # macOS codesign rejects non-Mach-O data files inside Contents/MacOS/.
+    # Keep Mach-O binaries in Contents/MacOS/ and store static data files in
+    # Contents/Resources/ with relative symlinks back in Contents/MacOS/.
+    for src in sorted(portable_dir.rglob("*")):
+        if not src.is_file() or src.is_symlink():
+            continue
+        rel = src.relative_to(portable_dir)
+        rel_posix = rel.as_posix()
+        if rel_posix in MACOS_MAIN_EXES or _is_macho_file(src):
+            dst = macos_dir / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+        else:
+            res_dst = resources_dir / rel
+            res_dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, res_dst)
+            res_dst.chmod(0o644)
+            link_dst = macos_dir / rel
+            link_dst.parent.mkdir(parents=True, exist_ok=True)
+            os.symlink(os.path.relpath(res_dst, link_dst.parent), link_dst)
+
+    marker_res = resources_dir / "NotStoreConfigHere.txt"
+    marker_res.write_text(
         "When this file exists, v2Flux stores user configs outside the .app bundle.\n",
         encoding="utf-8",
     )
+    marker_res.chmod(0o644)
+    marker_link = macos_dir / "NotStoreConfigHere.txt"
+    os.symlink(os.path.relpath(marker_res, marker_link.parent), marker_link)
+
     icon_src = portable_dir / "v2rayN.icns"
     if not icon_src.is_file():
         icon_src = SOURCE / "v2rayN.Desktop" / "v2rayN.icns"
     if icon_src.is_file():
-        shutil.copyfile(icon_src, resources_dir / "AppIcon.icns")
+        app_icon = resources_dir / "AppIcon.icns"
+        shutil.copyfile(icon_src, app_icon)
+        app_icon.chmod(0o644)
     (contents / "Info.plist").write_text(render_info_plist(version), encoding="utf-8")
 
 
@@ -211,9 +260,8 @@ def collect_app_sign_targets(app_dir):
             if helper.is_file() and not helper.is_symlink():
                 nested.append(helper)
     targets = list(dict.fromkeys(nested))
-    main_exe = macos_dir / "v2Flux"
-    if main_exe.is_file() and not main_exe.is_symlink():
-        targets.append(main_exe)
+    # Signing the .app bundle signs CFBundleExecutable (Contents/MacOS/v2Flux)
+    # and seals CodeResources in one pass.
     targets.append(app_dir)
     return targets
 
