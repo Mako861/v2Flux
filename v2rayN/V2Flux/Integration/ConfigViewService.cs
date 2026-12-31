@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using V2Flux.Guard;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -152,7 +153,8 @@ internal sealed class ConfigViewService(PlanStore planStore)
             xrayProcessPath,
             controllerSecret,
             GlobalUserRules: globalRules,
-            IncludeSubscriptionRejectInGlobal: app.V2FluxItem?.GlobalIncludeSubscriptionReject != false));
+            IncludeSubscriptionRejectInGlobal: app.V2FluxItem?.GlobalIncludeSubscriptionReject != false,
+            Guard: GuardRegistry.Default.GetSnapshot()));
         var headerLines = new List<string>();
         if (beforeStart)
         {
@@ -242,7 +244,8 @@ internal sealed class ConfigViewService(PlanStore planStore)
                 xrayProcessPath,
                 ManagedConfigInputs.NewControllerSecret(),
                 GlobalUserRules: globalRules,
-                IncludeSubscriptionRejectInGlobal: Config.V2FluxItem?.GlobalIncludeSubscriptionReject != false));
+                IncludeSubscriptionRejectInGlobal: Config.V2FluxItem?.GlobalIncludeSubscriptionReject != false,
+                Guard: GuardRegistry.Default.GetSnapshot()));
             var profileName = string.IsNullOrWhiteSpace(fallbackProfile.Remarks) ? item.Remarks : fallbackProfile.Remarks;
             return new ActiveProfileRulesSnapshot(
                 string.IsNullOrWhiteSpace(profileName) ? "v2Flux" : profileName,

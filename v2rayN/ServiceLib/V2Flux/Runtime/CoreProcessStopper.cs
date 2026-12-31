@@ -38,12 +38,17 @@ internal sealed class CoreProcessStopper(Func<ProcessService, Task<bool>> stop)
     // Only the lifecycle gate owner starts a cleanup pass.
     internal async Task<bool> StopPairAsync(ProcessService? main, ProcessService? pre)
     {
-        ProcessService[] retries;
-        lock (_pending) retries = [.. _pending];
-        var tasks = retries.Select(StopAsync).ToList();
-        tasks.Add(StopAsync(main));
-        tasks.Add(StopAsync(pre));
-        await Task.WhenAll(tasks);
+        var targets = new HashSet<ProcessService>(ReferenceEqualityComparer.Instance);
+        lock (_pending)
+        {
+            foreach (var pending in _pending)
+            {
+                targets.Add(pending);
+            }
+        }
+        if (main is not null) targets.Add(main);
+        if (pre is not null) targets.Add(pre);
+        await Task.WhenAll(targets.Select(StopAsync));
         return !HasPending;
     }
 }

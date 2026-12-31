@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using YamlDotNet.RepresentationModel;
+using V2Flux.Guard;
 
 namespace V2Flux.Core;
 
@@ -42,7 +43,7 @@ public static class MihomoConfigGenerator
         AppendGeneralSettings(builder, input, tun);
         AppendTun(builder, tun);
         AppendBridge(builder, input.Plan);
-        AppendDns(builder, tun, input.ServerDomainsOrIps ?? []);
+        AppendDns(builder, tun, input.ServerDomainsOrIps ?? [], input.Guard);
         AppendRouting(builder, input, expected);
 
         var yaml = builder.ToString();
@@ -133,7 +134,7 @@ public static class MihomoConfigGenerator
         builder.AppendLine($"      - {Quote(ProxyName)}");
     }
 
-    private static void AppendDns(StringBuilder builder, TunSettings tun, IEnumerable<string> serverValues)
+    private static void AppendDns(StringBuilder builder, TunSettings tun, IEnumerable<string> serverValues, GuardSnapshot? guard = null)
     {
         builder.AppendLine("dns:");
         builder.AppendLine("  enable: true");
@@ -191,12 +192,32 @@ public static class MihomoConfigGenerator
         builder.AppendLine("    - '+.argotunnel.com'");
         builder.AppendLine("    - '+.tailscale.com'");
         builder.AppendLine("    - '+.ts.net'");
+        // WSL2 / Docker / Hyper-V internal domains
+        builder.AppendLine("    - '+.docker.internal'");
+        builder.AppendLine("    - '+.mshome.net'");
+        builder.AppendLine("    - '+.wsl.localhost'");
         // OS connectivity checks
         builder.AppendLine("    - '+.msftconnecttest.com'");
         builder.AppendLine("    - '+.msftncsi.com'");
         builder.AppendLine("    - 'connectivitycheck.gstatic.com'");
         builder.AppendLine("    - 'captive.apple.com'");
         foreach (var value in serverValues.Where(x => !IsIp(x))) builder.AppendLine($"    - {Quote(value)}");
+        if (guard is { DnsPolicies.Count: > 0 })
+        {
+            var directTarget = tun.DirectDnsForDirectRules ? "system" : "https://1.1.1.1/dns-query";
+            builder.AppendLine("  nameserver-policy:");
+            foreach (var policy in guard.DnsPolicies)
+            {
+                if (string.IsNullOrWhiteSpace(policy.Match) || string.IsNullOrWhiteSpace(policy.Target))
+                {
+                    continue;
+                }
+                var target = string.Equals(policy.Target, GuardDnsTargets.DirectDnsSentinel, StringComparison.Ordinal)
+                    ? directTarget
+                    : policy.Target;
+                builder.AppendLine($"    {Quote(policy.Match)}: {Quote(target)}");
+            }
+        }
     }
 
     private static void AppendRouting(StringBuilder builder, MihomoGenerationInput input, List<MihomoExpectedRule> expected)
@@ -205,9 +226,9 @@ public static class MihomoConfigGenerator
         builder.AppendLine("rules:");
         builder.AppendLine("  #region v2Flux system rules");
         // In direct Xray egress mode, Xray binds to the physical interface via
-        // sockopt.interface and bypasses TUN. Omitting top PROCESS-* rules lets
-        // find-process-mode: strict skip OS process-table scans on every new
-        // connection when no user/subscription rule needs process matching.
+        // sockopt.interface and bypasses TUN, so no top-level PROCESS-* rule for
+        // Xray is needed (note that mandatory guard rules below still use
+        // PROCESS-*-REGEX under find-process-mode: strict).
         if (string.IsNullOrWhiteSpace(input.Plan.DirectInterface))
         {
             if (input.XrayProcessPath.Contains(','))
@@ -229,6 +250,7 @@ public static class MihomoConfigGenerator
         builder.AppendLine("  - 'GEOIP,private,DIRECT,no-resolve'");
         expected.Add(new("GEOIP", "private", "DIRECT"));
         builder.AppendLine("  #endregion v2Flux system rules");
+        AppendMandatoryGuardRules(builder, input.Guard, expected);
         if (input.Mode == MihomoMode.Global)
         {
             var directLines = input.ConvertedRules.Lines
@@ -332,6 +354,47 @@ public static class MihomoConfigGenerator
         return includeReject
             && (policy.Equals("REJECT", StringComparison.OrdinalIgnoreCase)
                 || policy.Equals("REJECT-DROP", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static void AppendMandatoryGuardRules(StringBuilder builder, GuardSnapshot? guard, List<MihomoExpectedRule> expected)
+    {
+        if (guard is not { Rules.Count: > 0 })
+        {
+            return;
+        }
+        builder.AppendLine("  #region v2Flux mandatory guard rules");
+        foreach (var rule in guard.Rules)
+        {
+            var type = rule.Kind switch
+            {
+                GuardMatchKind.ProcessPathRegex => "PROCESS-PATH-REGEX",
+                GuardMatchKind.ProcessNameRegex => "PROCESS-NAME-REGEX",
+                GuardMatchKind.ProcessPathExact => "PROCESS-PATH",
+                GuardMatchKind.Geosite => "GEOSITE",
+                GuardMatchKind.DomainSuffix => "DOMAIN-SUFFIX",
+                GuardMatchKind.DomainFull => "DOMAIN",
+                GuardMatchKind.Geoip => "GEOIP",
+                GuardMatchKind.IpCidr => rule.Pattern.Contains(':') ? "IP-CIDR6" : "IP-CIDR",
+                _ => null
+            };
+            if (type is null || string.IsNullOrWhiteSpace(rule.Pattern))
+            {
+                continue;
+            }
+            if (XrayRuleConverter.HasUnsafeLineCharacters(rule.Pattern)
+                || (rule.Kind is not (GuardMatchKind.ProcessPathRegex or GuardMatchKind.ProcessNameRegex)
+                    && rule.Pattern.Contains(',')))
+            {
+                continue;
+            }
+            var policy = rule.Action == GuardAction.Reject ? "REJECT" : "DIRECT";
+            var noResolve = rule.NoResolve && RuleValueUtil.SupportsNoResolve(type) ? ",no-resolve" : string.Empty;
+            var line = $"{type},{rule.Pattern},{policy}{noResolve}";
+            ValidateRuleLine(line);
+            builder.AppendLine($"  - {Quote(line)}");
+            expected.Add(new(type, rule.Pattern, policy));
+        }
+        builder.AppendLine("  #endregion v2Flux mandatory guard rules");
     }
 
     private static void AppendUserRules(StringBuilder builder, IReadOnlyList<UserRule>? rules,

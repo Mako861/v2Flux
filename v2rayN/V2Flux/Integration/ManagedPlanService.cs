@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using V2Flux.Guard;
 using ServiceLib;
 using ServiceLib.Common;
 using ServiceLib.Enums;
@@ -250,6 +251,7 @@ internal sealed class ManagedPlanService(PlanStore planStore, Action<string, str
             var controllerPort = planStore.TryGetRunning(out var running)
                 ? running.ControllerPort
                 : GetControllerPort(preContext.AppConfig);
+            var guardSnapshot = GuardRegistry.Default.GetSnapshot();
             var input = new MihomoGenerationInput(
                 state.Plan,
                 state.Converted,
@@ -261,7 +263,8 @@ internal sealed class ManagedPlanService(PlanStore planStore, Action<string, str
                 xrayProcessPath,
                 state.ControllerSecret,
                 GlobalUserRules: globalRules,
-                IncludeSubscriptionRejectInGlobal: includeRejectInGlobal);
+                IncludeSubscriptionRejectInGlobal: includeRejectInGlobal,
+                Guard: guardSnapshot);
             var yaml = MihomoConfigGenerator.Generate(input, out _, out var expectedRules);
             var check = MihomoRuleCheck.Create(input, expectedRules);
             var emittedRuleLines = MihomoConfigGenerator.CountSubscriptionRules(state.Converted, mode, includeRejectInGlobal);
@@ -277,7 +280,7 @@ internal sealed class ManagedPlanService(PlanStore planStore, Action<string, str
                 string.Empty);
             yaml = header + yaml;
             MihomoConfigGenerator.ValidateYaml(yaml);
-            var hash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules, includeRejectInGlobal);
+            var hash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules, includeRejectInGlobal, guardSnapshot);
             return (
                 new RetResult(true, "v2Flux Mihomo configuration generated.", yaml),
                 ("configPre", yaml, state.Plan.SourceHash),

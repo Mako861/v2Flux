@@ -20,12 +20,17 @@ public static class V2FluxHost
     public static IV2FluxConfigViewHost ConfigView => Current;
     public static IV2FluxUiHost Ui => Current;
 
+    public static event Action? GuardChanged;
+
+    public static void NotifyGuardChanged() => GuardChanged?.Invoke();
+
     public static void Reset() => _current = new NoopHost();
 
     private sealed class NoopHost : IV2FluxHost
     {
         public bool IsEnabled => false;
         public bool KillSwitchEnabled => false;
+        public bool AntiBypassEnabled => false;
         public string? ClashControllerSecret => null;
         public int? ClashControllerPort => null;
         public int? RunningBridgePort => null;
@@ -33,6 +38,7 @@ public static class V2FluxHost
         public bool IsTunOnlyMode => false;
         public bool CanStartTun => false;
         public bool IsHardKillSwitchArmed => false;
+        public bool IsAntiBypassArmed => false;
         public string? EgressGuardStatus => null;
         public string DisplayVersion => Utils.GetDisplayVersion();
         public string UpdateVersion => Utils.GetVersionInfoFull();

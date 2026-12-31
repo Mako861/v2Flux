@@ -12,6 +12,7 @@ using ServiceLib.Models.Dto;
 using ServiceLib.Models.Entities;
 using ServiceLib.V2Flux;
 using V2Flux.Diagnostics;
+using V2Flux.Guard;
 using V2Flux.KillSwitch;
 
 [assembly: InternalsVisibleTo("V2Flux.Tests")]
@@ -55,7 +56,9 @@ public sealed class V2FluxHostImpl : IV2FluxHost
     private static V2FluxItem Settings => Config.V2FluxItem ??= new();
 
     public bool IsEnabled => true;
+    public KillSwitchMode KillSwitchMode => _guard.Mode;
     public bool KillSwitchEnabled => _guard.Enabled;
+    public bool AntiBypassEnabled => _guard.AntiBypassEnabled;
     public bool IsTunOnlyMode => Settings.TunOnly;
     public bool CanStartTun => Environment.IsPrivilegedProcess || AppManager.Instance.LinuxSudoPwd.IsNotEmpty();
     public string DisplayVersion => Utils.GetDisplayVersion();
@@ -92,6 +95,7 @@ public sealed class V2FluxHostImpl : IV2FluxHost
     public int? LinuxEgressSocketMark
         => OperatingSystem.IsLinux() ? V2Flux.Core.LinuxEgress.SocketMark : null;
     public bool IsHardKillSwitchArmed => _guard.IsArmed;
+    public bool IsAntiBypassArmed => _guard.IsAntiBypassArmed;
     public bool GuardCleanupPending => _guard.CleanupPending;
     public string? EgressGuardStatus => _guard.Status;
 
@@ -120,9 +124,16 @@ public sealed class V2FluxHostImpl : IV2FluxHost
 
     public async Task AfterCoreStartedAsync(CoreConfigContext? managedPreContext)
     {
-        // Both a restored tunnel and a deliberate switch to stock mode release the guard.
-        await _guard.OnCoreStartedAsync();
+        // Both a restored tunnel and a deliberate switch to stock mode transition the guard.
+        if (managedPreContext is not null)
+        {
+            GuardRuntimeServices.EnsureInitialized(
+                Settings.SignatureGuardEnabled,
+                () => _managedController.TryHotReloadConfigAsync());
+        }
+        await _guard.OnCoreStartedAsync(isManagedTun: managedPreContext is not null);
         CoreManager.Instance.NotifyGuardChanged();
+        V2FluxHost.NotifyGuardChanged();
         if (managedPreContext is null || !IsTunOnlyMode)
         {
             return;
@@ -156,19 +167,31 @@ public sealed class V2FluxHostImpl : IV2FluxHost
     public async Task RecoverEgressGuardAsync()
     {
         try { await _guard.RecoverEgressGuardAsync(); }
-        finally { CoreManager.Instance.NotifyGuardChanged(); }
+        finally
+        {
+            CoreManager.Instance.NotifyGuardChanged();
+            V2FluxHost.NotifyGuardChanged();
+        }
     }
     public Task OnAppClosingAsync()
     {
+        GuardRuntimeServices.Shutdown();
         _networkWatcher.Dispose();
         return _guard.OnAppClosingAsync();
     }
+    public Task<RetResult> SetKillSwitchModeAsync(KillSwitchMode mode) => ReportGuardChangeAsync(_guard.SetKillSwitchModeAsync(mode));
     public Task<RetResult> SetKillSwitchAsync(bool enabled) => ReportGuardChangeAsync(_guard.SetKillSwitchAsync(enabled));
+    public Task<RetResult> SetAntiBypassAsync(bool enabled) => ReportGuardChangeAsync(_guard.SetAntiBypassAsync(enabled));
+    public Task<RetResult> RefreshIfArmedAsync() => ReportGuardChangeAsync(_guard.RefreshIfArmedAsync());
 
     private static async Task<RetResult> ReportGuardChangeAsync(Task<RetResult> change)
     {
         try { return await change; }
-        finally { CoreManager.Instance.NotifyGuardChanged(); }
+        finally
+        {
+            CoreManager.Instance.NotifyGuardChanged();
+            V2FluxHost.NotifyGuardChanged();
+        }
     }
 
     public Task<RetResult> ExportDiagnosticLogAsync() => DiagnosticLogService.ExportAsync();

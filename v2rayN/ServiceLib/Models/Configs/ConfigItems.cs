@@ -215,6 +215,13 @@ public class ClashUIItem
     public List<ColumnItem> ConnectionsColumnItem { get; set; }
 }
 
+public enum KillSwitchMode
+{
+    Off = 0,
+    TunnelOnly = 1,
+    Strict = 2
+}
+
 public class V2FluxItem
 {
     public string RoutingMode { get; set; } = "rule";
@@ -224,11 +231,14 @@ public class V2FluxItem
     public bool DoubleClickDefaultApplied { get; set; }
     public bool ThemeDefaultApplied { get; set; }
     public bool TunMtuDefaultApplied { get; set; }
+    public KillSwitchMode? KillSwitchMode { get; set; }
     public bool KillSwitchEnabled { get; set; }
+    public bool AntiBypassEnabled { get; set; } = true;
     public bool KillSwitchAllowLan { get; set; } = true;
     public bool TunOnly { get; set; } = true;
     public bool DirectDnsForDirectRules { get; set; } = true;
     public bool DirectXrayEgress { get; set; } = true;
+    public bool SignatureGuardEnabled { get; set; } = true;
     public bool GlobalIncludeSubscriptionReject { get; set; } = true;
     public DateTime? KillSwitchPausedUntil { get; set; }
     // Legacy migration field from pre-0.1.5 Soft/Hard split (null after normalization).
@@ -248,9 +258,38 @@ public class V2FluxItem
         {
             KillSwitchEnabled = KillSwitchEnabled && KillSwitchHard.Value;
             KillSwitchHard = null;
+            if (KillSwitchEnabled)
+            {
+                KillSwitchMode = Configs.KillSwitchMode.Strict;
+            }
             return true;
         }
         return false;
+    }
+
+    public KillSwitchMode GetEffectiveKillSwitchMode()
+    {
+        NormalizeKillSwitch();
+        if (KillSwitchMode.HasValue)
+        {
+            return KillSwitchMode.Value;
+        }
+        if (KillSwitchEnabled)
+        {
+            return Configs.KillSwitchMode.Strict;
+        }
+        return AntiBypassEnabled
+            ? Configs.KillSwitchMode.TunnelOnly
+            : Configs.KillSwitchMode.Off;
+    }
+
+    public void SetKillSwitchMode(KillSwitchMode mode)
+    {
+        KillSwitchMode = mode;
+        KillSwitchHard = null;
+        KillSwitchPausedUntil = null;
+        KillSwitchEnabled = mode == Configs.KillSwitchMode.Strict;
+        AntiBypassEnabled = mode != Configs.KillSwitchMode.Off;
     }
 }
 

@@ -81,7 +81,8 @@ public static class UserRuleTextParser
 
 internal static class RuleValueUtil
 {
-    public static bool IsRegexType(string type) => type is "DOMAIN-REGEX" or "PROCESS-NAME-REGEX" or "PROCESS-PATH-REGEX";
+    public static bool IsRegexType(string? type)
+        => type?.Trim().ToUpperInvariant() is "DOMAIN-REGEX" or "PROCESS-NAME-REGEX" or "PROCESS-PATH-REGEX";
 
     /// <summary>
     /// Mihomo's rule parser trims every comma-separated field, so a regex body

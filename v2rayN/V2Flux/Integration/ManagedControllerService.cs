@@ -1,4 +1,5 @@
 using System.Text.Json;
+using V2Flux.Guard;
 using System.Text.Json.Nodes;
 using ServiceLib.Common;
 using ServiceLib.Handler.Data;
@@ -193,6 +194,7 @@ internal sealed class ManagedControllerService
         var xrayProcessPath = ManagedConfigInputs.ResolveXrayProcessPath();
         try
         {
+            var guardSnapshot = GuardRegistry.Default.GetSnapshot();
             var input = new MihomoGenerationInput(
                 state.Plan,
                 state.Converted,
@@ -204,10 +206,11 @@ internal sealed class ManagedControllerService
                 xrayProcessPath,
                 secret,
                 GlobalUserRules: globalRules,
-                IncludeSubscriptionRejectInGlobal: includeRejectInGlobal);
+                IncludeSubscriptionRejectInGlobal: includeRejectInGlobal,
+                Guard: guardSnapshot);
             yaml = MihomoConfigGenerator.Generate(input, out _, out var expectedRules);
             check = MihomoRuleCheck.Create(input, expectedRules);
-            semanticHash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules, includeRejectInGlobal);
+            semanticHash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules, includeRejectInGlobal, guardSnapshot);
             appliedMode = mode;
         }
         catch (Exception ex)

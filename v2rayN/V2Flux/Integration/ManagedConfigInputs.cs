@@ -5,6 +5,7 @@ using ServiceLib.Common;
 using ServiceLib.Enums;
 using ServiceLib.Models.Configs;
 using V2Flux.Core;
+using V2Flux.Guard;
 
 namespace V2Flux.Integration;
 
@@ -130,7 +131,7 @@ internal static class ManagedConfigInputs
 
     internal static string ComputeSemanticHash(PlanState state, MihomoMode mode, TunSettings tun,
         string xrayProcessPath, IReadOnlyList<UserRule> userRules, IReadOnlyList<UserRule> globalRules,
-        bool includeSubscriptionRejectInGlobal = true)
+        bool includeSubscriptionRejectInGlobal = true, GuardSnapshot? guard = null)
     {
         static string RuleSignature(IReadOnlyList<UserRule> rules)
             => string.Join("\u001e", rules.Where(rule => rule.Enabled).Select(rule =>
@@ -153,6 +154,12 @@ internal static class ManagedConfigInputs
         else
         {
             builder.Append("user=").Append(RuleSignature(userRules)).Append('\n');
+        }
+        if (guard is { Rules.Count: > 0 } || guard is { DnsPolicies.Count: > 0 })
+        {
+            builder.Append("guard=").Append(guard.Version).Append('\u001e')
+                .Append(string.Join('\u001e', guard.Rules.Select(r => $"{r.Kind}\u001f{r.Pattern}\u001f{r.Action}\u001f{r.NoResolve}"))).Append('\u001e')
+                .Append(string.Join('\u001e', guard.DnsPolicies.Select(d => $"{d.Match}\u001f{d.Target}"))).Append('\n');
         }
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString())));
     }

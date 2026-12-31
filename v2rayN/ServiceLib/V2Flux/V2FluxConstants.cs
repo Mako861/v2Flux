@@ -11,6 +11,8 @@ public static class V2FluxConstants
     public const string RepositoryUrl = "https://github.com/Mako861/v2Flux";
     public const string UpstreamRepositoryUrl = "https://github.com/2dust/v2rayN";
     public const string UpdateRepository = "Mako861/v2Flux";
+    public const string GuardManifestUrl = "https://raw.githubusercontent.com/Mako861/v2Flux/master/guard/guard-manifest.json";
+    public const string GuardManifestCacheFileName = "v2flux-guard-manifest.json";
     public static string CoreVersion { get; } = ReadMetadata(nameof(CoreVersion));
     public static string CoreRevision { get; } = ReadMetadata(nameof(CoreRevision));
 

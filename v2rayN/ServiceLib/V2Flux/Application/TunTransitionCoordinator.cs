@@ -147,8 +147,6 @@ internal sealed class TunTransitionCoordinator
                 reload = _reloadPending && _intent.Current.Desired
                     && _config.TunModeItem.EnableTun;
                 _reloadPending = false;
-                _toggleBusy = false;
-                _activeLoopTask = null;
             }
             try
             {
@@ -163,6 +161,11 @@ internal sealed class TunTransitionCoordinator
             }
             finally
             {
+                lock (_stateLock)
+                {
+                    _toggleBusy = false;
+                    _activeLoopTask = null;
+                }
                 tcs.TrySetResult();
             }
         }

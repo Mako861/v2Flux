@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using V2Flux.Guard;
 
 namespace V2Flux.Core;
 
@@ -111,7 +112,8 @@ public sealed record MihomoGenerationInput(
     string XrayProcessPath = "xray",
     string? ControllerSecret = null,
     IReadOnlyList<UserRule>? GlobalUserRules = null,
-    bool IncludeSubscriptionRejectInGlobal = true)
+    bool IncludeSubscriptionRejectInGlobal = true,
+    GuardSnapshot? Guard = null)
 {
     public override string ToString() => $"{nameof(MihomoGenerationInput)} {{ Mode = {Mode}, ControllerPort = {ControllerPort} }}";
 }

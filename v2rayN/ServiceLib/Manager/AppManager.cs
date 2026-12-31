@@ -67,6 +67,12 @@ public sealed class AppManager
         }
 
         Logging.Setup();
+        if (ServiceLib.V2Flux.Security.FileAclHelper.IsCurrentProcessAdministrator())
+        {
+            ServiceLib.V2Flux.Security.FileAclHelper.ApplyStartupDirectoryProtection(
+                Utils.GetConfigPath(),
+                Utils.GetBinPath(""));
+        }
         if (ConfigTextHandler.Init() != true)
         {
             return false;

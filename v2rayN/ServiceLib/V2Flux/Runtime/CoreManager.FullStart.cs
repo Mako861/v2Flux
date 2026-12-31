@@ -125,6 +125,7 @@ public partial class CoreManager
         // Mihomo can finish creating TUN while the dialog is open and vanish
         // only after the user clicks OK.
         await StopPairAsync();
+        launch.ReplacingPair = false;
         await ReportLaunchErrorAsync(error);
         return false;
     }

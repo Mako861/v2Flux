@@ -354,7 +354,9 @@ public static partial class DiagnosticLogService
         sb.AppendLine($"TunXrayRouteOnly: {tun?.XrayRouteOnly == true}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"TunMtu: {tun?.Mtu ?? 0}");
         sb.AppendLine($"TunDnsMode: {AllowlistedDnsMode(tun?.DnsMode)}");
-        sb.AppendLine($"KillSwitch: {v2fl?.KillSwitchEnabled == true}");
+        sb.AppendLine($"KillSwitchMode: {v2fl?.GetEffectiveKillSwitchMode() ?? ServiceLib.Models.Configs.KillSwitchMode.TunnelOnly}");
+        sb.AppendLine($"KillSwitch: {v2fl?.GetEffectiveKillSwitchMode() == ServiceLib.Models.Configs.KillSwitchMode.Strict}");
+        sb.AppendLine($"AntiBypass: {v2fl?.GetEffectiveKillSwitchMode() != ServiceLib.Models.Configs.KillSwitchMode.Off}");
         sb.AppendLine($"TunOnly: {v2fl?.TunOnly == true}");
         sb.AppendLine($"DirectXrayEgress: {v2fl?.DirectXrayEgress == true}");
         sb.AppendLine($"DirectDnsForDirectRules: {v2fl?.DirectDnsForDirectRules == true}");

@@ -455,6 +455,11 @@ public static class XrayRuleConverter
                 // constrain every positive alternative, including source IPs.
                 if (positives.Count > 0 && negatives.Count > 0)
                     groups.Add(positives);
+                else if (key == "ip" && !resolveIpForRules && positives.Count == 0 && negatives.Count > 0)
+                    // In Mihomo, negated IP/GEOIP matchers with no-resolve evaluate
+                    // to true on unresolved domains; guard them so they only match
+                    // literal IPv4/IPv6 destinations without triggering DNS resolution.
+                    groups.Add(["IP-CIDR,0.0.0.0/0,no-resolve", "IP-CIDR6,::/0,no-resolve"]);
                 else
                     group.AddRange(positives);
                 if (negatives.Count > 0)
@@ -519,10 +524,10 @@ public static class XrayRuleConverter
                     ? $"GEOSITE,{extTag}" : null,
             "domain" => $"DOMAIN-SUFFIX,{body}",
             "full" => $"DOMAIN,{body}",
-            // Mihomo forces ignore-case for DOMAIN-REGEX; Xray only does so if the expression asks for it.
-            "regexp" when !RuleValueUtil.HasRegexWhitespaceHazard(body) && BalancedParentheses(body, regex: true) => $"DOMAIN-REGEX,(?-i){body}",
+            // Mihomo compiles DOMAIN-REGEX case-insensitively by default; an explicit (?-i) in body still enforces case sensitivity.
+            "regexp" when !RuleValueUtil.HasRegexWhitespaceHazard(body) && BalancedParentheses(body, regex: true) => $"DOMAIN-REGEX,{body}",
             "dotless" when !body.Contains('.') && !RuleValueUtil.HasRegexWhitespaceHazard(body)
-                => $"DOMAIN-REGEX,(?-i)^[^.]*{Regex.Escape(body)}[^.]*$",
+                => $"DOMAIN-REGEX,^[^.]*{Regex.Escape(body)}[^.]*$",
             "keyword" => $"DOMAIN-KEYWORD,{body}",
             _ => null
         };
@@ -644,12 +649,12 @@ public static class XrayRuleConverter
         {
             type = "PROCESS-PATH-REGEX";
         }
-        // Mihomo compiles PROCESS-*-REGEX with regexp2.IgnoreCase; Xray regexes
-        // are case-sensitive unless the expression enables (?i) itself. Prefix
-        // (?-i) so ^CURL$ does not start matching curl; an inline (?i) still wins.
+        // Mihomo compiles PROCESS-*-REGEX with regexp2.IgnoreCase so patterns are
+        // case-insensitive by default without requiring (?i). An explicit (?-i)
+        // in the expression still enforces case sensitivity.
         return !RuleValueUtil.HasRegexWhitespaceHazard(body)
             && RuleValueUtil.TryNormalizeRegex(body, escapeWindowsPath: true, out var pattern)
-            ? $"{type},(?-i){pattern}"
+            ? $"{type},{pattern}"
             : null;
     }
 

@@ -80,7 +80,9 @@ internal static class ManagedSubscriptionDownload
                 continue;
             }
             if (rule["ruleTag"] is JsonValue tag && tag.TryGetValue<string>(out var text) &&
-                text.Contains(V2FluxConstants.UserRulesMarker, StringComparison.OrdinalIgnoreCase)) return true;
+                (text.Contains(V2FluxConstants.UserRulesMarker, StringComparison.OrdinalIgnoreCase)
+                 || text.Contains("USER_UP_RULES", StringComparison.OrdinalIgnoreCase)
+                 || text.Contains("USER_DOWN_RULES", StringComparison.OrdinalIgnoreCase))) return true;
             var process = rule["process"];
             IEnumerable<JsonNode?> values = process is JsonArray array ? array : new[] { process };
             if (values.Any(value => value is JsonValue v && v.TryGetValue<string>(out var matcher) &&

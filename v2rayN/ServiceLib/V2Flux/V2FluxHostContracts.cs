@@ -6,17 +6,34 @@ namespace ServiceLib.V2Flux;
 /// </summary>
 public interface IV2FluxGuardHost
 {
+    KillSwitchMode KillSwitchMode => KillSwitchEnabled
+        ? KillSwitchMode.Strict
+        : AntiBypassEnabled ? KillSwitchMode.TunnelOnly : KillSwitchMode.Off;
+
     bool KillSwitchEnabled { get; }
+
+    bool AntiBypassEnabled => false;
 
     /// <summary>True when the OS-level egress guard (hard kill switch) is armed.</summary>
     bool IsHardKillSwitchArmed { get; }
+
+    /// <summary>True when WFP/nftables is armed strictly to prevent TUN bypass during an active tunnel.</summary>
+    bool IsAntiBypassArmed => false;
 
     bool GuardCleanupPending => false;
 
     /// <summary>Human-readable state of the OS egress guard, already sanitized.</summary>
     string? EgressGuardStatus { get; }
 
+    Task<RetResult> SetKillSwitchModeAsync(KillSwitchMode mode)
+        => SetKillSwitchAsync(mode == KillSwitchMode.Strict);
+
     Task<RetResult> SetKillSwitchAsync(bool enabled);
+
+    Task<RetResult> SetAntiBypassAsync(bool enabled) => Task.FromResult(new RetResult(true, null, null));
+
+    /// <summary>Re-applies firewall rules when options such as AllowLan change while armed.</summary>
+    Task<RetResult> RefreshIfArmedAsync() => Task.FromResult(new RetResult(true, null, null));
 
     /// <summary>Disarms the OS egress guard immediately (button / app exit).</summary>
     Task<RetResult> DisarmHardKillSwitchAsync();
