@@ -9,7 +9,8 @@ public sealed record EgressGuardOptions(
     string MihomoPath,
     bool AllowLan,
     bool AllowDhcp,
-    string? XrayPath = null);
+    string? XrayPath = null,
+    bool IsKillSwitchBlock = true);
 
 public sealed record EgressGuardResult(bool Ok, string Message)
 {
@@ -135,6 +136,8 @@ public static class KillSwitchRuleBuilder
         builder.AppendLine("    type filter hook output priority 0; policy drop;");
         builder.AppendLine("    oifname \"lo\" accept");
         builder.AppendLine($"    oifname \"{SanitizeIfName(options.TunDeviceName)}\" accept");
+        // Keep Docker / Podman / libvirt bridge traffic and container DNS working across all v2Flux states.
+        builder.AppendLine("    oifname { \"docker*\", \"br-*\", \"podman*\", \"cni-podman*\", \"virbr*\" } accept");
         // A root socket alone is insufficient. Require the managed core mark too.
         builder.AppendLine($"    meta skuid 0 meta mark {Core.LinuxEgress.SocketMark} accept");
         if (options.AllowLan)

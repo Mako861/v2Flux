@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -51,7 +52,13 @@ public sealed class WindowsWfpGuard : IEgressGuard
     private const uint FwpV6AddrMask = 0x101;
 
     private static readonly SemaphoreSlim Gate = new(1, 1);
+    private readonly WindowsWfpNetEventMonitor _netEvents = new();
+    private readonly HashSet<ulong> _blockFilterIds = [];
     private IntPtr _engine;
+    private Guid _subLayerKey;
+    private string? _tunDeviceName;
+    private readonly HashSet<ulong> _permittedVirtLuids = [];
+    private bool _networkSubscribed;
     private volatile bool _armed;
 
     public bool IsArmed => _armed;
@@ -117,9 +124,28 @@ public sealed class WindowsWfpGuard : IEgressGuard
             };
             EnsureSuccess(FwpmSubLayerAdd0(_engine, in subLayer, IntPtr.Zero), nameof(FwpmSubLayerAdd0));
 
+            _subLayerKey = subLayer.subLayerKey;
+            _tunDeviceName = options.TunDeviceName;
+            _permittedVirtLuids.Clear();
+            _blockFilterIds.Clear();
+
             if (hasTun)
             {
                 AddPermitForTun(tunLuid, subLayer.subLayerKey);
+            }
+            // Permit WSL2 / Docker / Hyper-V virtual switches so container/VM traffic
+            // and their internal DNS work seamlessly while physical NIC bypass stays blocked.
+            foreach (var virtLuid in DiscoverVirtualizationInterfaceLuids(options.TunDeviceName))
+            {
+                AddPermitForTun(virtLuid, subLayer.subLayerKey);
+                _permittedVirtLuids.Add(virtLuid);
+            }
+            // Permit trusted system/admin-protected virtualization host binaries for WSL2 mirrored mode & Docker networking.
+            foreach (var hostExe in GetVirtualizationHostCandidatePaths(
+                         Environment.GetEnvironmentVariable("SystemRoot"),
+                         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)))
+            {
+                AddPermitForApp(hostExe, subLayer.subLayerKey);
             }
             AddPermitForApp(options.MihomoPath, subLayer.subLayerKey);
             if (!string.IsNullOrWhiteSpace(options.XrayPath))
@@ -132,6 +158,15 @@ public sealed class WindowsWfpGuard : IEgressGuard
             transactionOpen = false;
 
             _armed = true;
+            if (!options.IsKillSwitchBlock)
+            {
+                _netEvents.Start(_blockFilterIds, OnWfpBypassBlocked);
+            }
+            if (!_networkSubscribed)
+            {
+                NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
+                _networkSubscribed = true;
+            }
             GuardMarker.Write();
             return EgressGuardResult.Success("WFP guard armed");
         }
@@ -175,6 +210,133 @@ public sealed class WindowsWfpGuard : IEgressGuard
         {
             Gate.Release();
         }
+    }
+
+    internal static IReadOnlyList<string> GetVirtualizationHostCandidatePaths(string? systemRoot, string? programFiles)
+    {
+        var paths = new List<string>(5);
+        if (!string.IsNullOrWhiteSpace(systemRoot))
+        {
+            var root = systemRoot.TrimEnd('\\', '/');
+            paths.Add($@"{root}\System32\wslservice.exe");
+            paths.Add($@"{root}\System32\wslhost.exe");
+            paths.Add($@"{root}\System32\vmcompute.exe");
+        }
+        if (!string.IsNullOrWhiteSpace(programFiles))
+        {
+            var pf = programFiles.TrimEnd('\\', '/');
+            paths.Add($@"{pf}\Docker\Docker\resources\com.docker.backend.exe");
+            paths.Add($@"{pf}\Docker\Docker\resources\vpnkit.exe");
+        }
+        return paths;
+    }
+
+    private void OnNetworkAddressChanged(object? sender, EventArgs e)
+        => _ = RefreshVirtualizationInterfacesAsync();
+
+    private async Task RefreshVirtualizationInterfacesAsync()
+    {
+        if (!_armed || !OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        await Gate.WaitAsync().ConfigureAwait(false);
+        var transactionOpen = false;
+        try
+        {
+            if (!_armed || _engine == IntPtr.Zero || _subLayerKey == Guid.Empty)
+            {
+                return;
+            }
+            var newLuids = DiscoverVirtualizationInterfaceLuids(_tunDeviceName)
+                .Where(luid => !_permittedVirtLuids.Contains(luid))
+                .ToList();
+            if (newLuids.Count == 0)
+            {
+                return;
+            }
+
+            EnsureSuccess(FwpmTransactionBegin0(_engine, 0), nameof(FwpmTransactionBegin0));
+            transactionOpen = true;
+            foreach (var luid in newLuids)
+            {
+                AddPermitForTun(luid, _subLayerKey);
+            }
+            EnsureSuccess(FwpmTransactionCommit0(_engine), nameof(FwpmTransactionCommit0));
+            transactionOpen = false;
+
+            foreach (var luid in newLuids)
+            {
+                _permittedVirtLuids.Add(luid);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (transactionOpen)
+            {
+                _ = TryWfpCleanup(() => FwpmTransactionAbort0(_engine), nameof(FwpmTransactionAbort0));
+            }
+            ServiceLib.Common.Logging.SaveLog($"v2Flux WFP: virtualization interface refresh failed: {ex.GetType().Name}");
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    internal static bool IsVirtualizationInterface(string? name, string? description, string? tunDeviceName)
+    {
+        if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(description))
+        {
+            return false;
+        }
+        if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(tunDeviceName)
+            && string.Equals(name, tunDeviceName, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+        if (!string.IsNullOrWhiteSpace(name) && (
+            name.StartsWith("vEthernet (WSL", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("vEthernet (Default Switch", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("vEthernet (Docker", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("WSL", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("Docker", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+        if (!string.IsNullOrWhiteSpace(description) && (
+            description.Contains("Hyper-V Virtual Ethernet", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("WSL", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("Docker", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+        return false;
+    }
+
+    private static List<ulong> DiscoverVirtualizationInterfaceLuids(string? tunDeviceName)
+    {
+        var luids = new List<ulong>();
+        var seen = new HashSet<ulong>();
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (!IsVirtualizationInterface(nic.Name, nic.Description, tunDeviceName))
+                {
+                    continue;
+                }
+                if (ConvertInterfaceAliasToLuid(nic.Name, out var luid) == ErrorSuccess && luid != 0 && seen.Add(luid))
+                {
+                    luids.Add(luid);
+                }
+            }
+        }
+        catch
+        {
+            // Keep arming resilient if NIC enumeration throws transiently.
+        }
+        return luids;
     }
 
     private void AddPermitForTun(ulong luid, Guid subLayerKey)
@@ -356,7 +518,7 @@ public sealed class WindowsWfpGuard : IEgressGuard
         AddFilter(LayerConnectV6, subLayerKey, FwpActionBlock, BlockWeight, []);
     }
 
-    private void AddFilter(Guid layer, Guid subLayerKey, uint action, byte weight, FwpmFilterCondition0[] conditions)
+    private ulong AddFilter(Guid layer, Guid subLayerKey, uint action, byte weight, FwpmFilterCondition0[] conditions)
     {
         var conditionSize = Marshal.SizeOf<FwpmFilterCondition0>();
         var conditionsMem = conditions.Length == 0 ? IntPtr.Zero : Marshal.AllocHGlobal(conditions.Length * conditionSize);
@@ -377,15 +539,34 @@ public sealed class WindowsWfpGuard : IEgressGuard
                 filterCondition = conditionsMem,
                 action = new FwpmAction0 { type = action },
             };
-            var result = FwpmFilterAdd0(_engine, in filter, IntPtr.Zero, out _);
+            var result = FwpmFilterAdd0(_engine, in filter, IntPtr.Zero, out var filterId);
             if (result != ErrorSuccess)
             {
                 EnsureSuccess(result, $"{nameof(FwpmFilterAdd0)} (layer {layer}, action 0x{action:X})");
             }
+            if (action == FwpActionBlock && filterId != 0)
+            {
+                _blockFilterIds.Add(filterId);
+            }
+            return filterId;
         }
         finally
         {
             if (conditionsMem != IntPtr.Zero) Marshal.FreeHGlobal(conditionsMem);
+        }
+    }
+
+    private static void OnWfpBypassBlocked(string target, bool showToast)
+    {
+        V2Flux.Guard.GuardHitLog.Default.Record("wfp", target, "BLOCK", "anti-bypass");
+        ServiceLib.Common.Logging.SaveLog($"v2Flux WFP blocked bypass: {target}");
+        if (showToast)
+        {
+            ServiceLib.Manager.NoticeManager.Instance.SendMessageAndEnqueue($"Защита туннеля (WFP): заблокирован обход – {target}");
+        }
+        else
+        {
+            ServiceLib.Manager.NoticeManager.Instance.SendMessageEx($"Защита туннеля (WFP, прогрев): заблокирован обход – {target}");
         }
     }
 
@@ -412,12 +593,22 @@ public sealed class WindowsWfpGuard : IEgressGuard
 
     private string? TryCloseEngine()
     {
+        _netEvents.Stop();
         if (_engine != IntPtr.Zero
             && TryWfpCleanup(() => FwpmEngineClose0(_engine), nameof(FwpmEngineClose0)) is { } closeError)
         {
             // Do not claim disarm or forget a potentially active handle.
             return closeError;
         }
+        if (_networkSubscribed)
+        {
+            NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
+            _networkSubscribed = false;
+        }
+        _permittedVirtLuids.Clear();
+        _blockFilterIds.Clear();
+        _subLayerKey = Guid.Empty;
+        _tunDeviceName = null;
         _engine = IntPtr.Zero;
         _armed = false;
         return null;

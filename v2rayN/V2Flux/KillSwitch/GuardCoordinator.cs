@@ -9,7 +9,8 @@ using ServiceLib.V2Flux;
 namespace V2Flux.KillSwitch;
 
 /// <summary>
-/// One coordinator per platform guard. The gate serializes firewall calls.
+/// One coordinator per platform guard managing both Kill Switch and Anti-Bypass WFP
+/// over a single OS firewall session. The gate serializes firewall calls.
 /// OFF, disarm and shutdown invalidate queued arms before waiting for the gate.
 /// A crash or transition keeps protection through stop until successful start.
 /// Failed cleanup leaves the platform state visible for a later retry.
@@ -17,6 +18,7 @@ namespace V2Flux.KillSwitch;
 internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdown, Func<Task> saveConfig)
 {
     private enum GuardDecision { Arm, Disabled, Cancelled }
+    private enum GuardHoldMode { None, ActiveTunnel, KillSwitchBlock }
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _stateLock = new();
@@ -24,24 +26,55 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
     private int _pendingDisarms;
     private bool _shuttingDown;
     private bool _keepOnStop;
+    private bool _managedTunnelRunning;
+    private GuardHoldMode _holdMode;
     private volatile string? _status;
     public bool CleanupPending => _cleanupPending;
     private volatile bool _cleanupPending;
 
     private static V2FluxItem Settings => ConfigTextHandler.Config.V2FluxItem ??= new();
-    public bool IsArmed => platform.IsArmed;
-    public string? Status => _status;
-    public bool Enabled
+
+    /// <summary>True only when the firewall is armed as a Kill Switch block (crash/transition).</summary>
+    public bool IsArmed
     {
         get
         {
             lock (_stateLock)
             {
-                Settings.NormalizeKillSwitch();
-                return Settings.KillSwitchEnabled;
+                return platform.IsArmed && _holdMode == GuardHoldMode.KillSwitchBlock;
             }
         }
     }
+
+    /// <summary>True when the firewall is armed solely to prevent TUN bypass during a healthy tunnel.</summary>
+    public bool IsAntiBypassArmed
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return platform.IsArmed && _holdMode == GuardHoldMode.ActiveTunnel;
+            }
+        }
+    }
+
+    public bool IsPlatformArmed => platform.IsArmed;
+    public string? Status => _status;
+
+    public KillSwitchMode Mode
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return Settings.GetEffectiveKillSwitchMode();
+            }
+        }
+    }
+
+    public bool Enabled => Mode == KillSwitchMode.Strict;
+
+    public bool AntiBypassEnabled => Mode != KillSwitchMode.Off;
 
     private long? CaptureArmRevision()
     {
@@ -50,6 +83,10 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
 
     public async Task OnCoreFailedAsync(string reason, Action clearRunningController)
     {
+        lock (_stateLock)
+        {
+            _managedTunnelRunning = false;
+        }
         var armRevision = CaptureArmRevision();
         clearRunningController();
         // A failed retry can arrive while a previous crash is still arming.
@@ -67,19 +104,33 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
         {
             GuardDecision decision;
             lock (_stateLock) decision = GetGuardDecision(armRevision);
-            if (decision == GuardDecision.Arm && !platform.IsArmed)
+            if (decision == GuardDecision.Arm)
             {
-                await ArmEgressGuardUnderGateAsync(armRevision);
+                if (!platform.IsArmed)
+                {
+                    await ArmEgressGuardUnderGateAsync(armRevision, GuardHoldMode.KillSwitchBlock);
+                }
+                else
+                {
+                    // Seamlessly promote an active Anti-Bypass session into a Kill Switch block without dropping WFP.
+                    lock (_stateLock)
+                    {
+                        _holdMode = GuardHoldMode.KillSwitchBlock;
+                    }
+                    _status = $"{platform.PlatformName}: armed";
+                }
             }
 
             lock (_stateLock)
             {
-                // The platform call can be asynchronous. Settings may have
-                // changed during it, including via the settings dialog.
                 decision = GetGuardDecision(armRevision);
                 if (decision == GuardDecision.Arm)
                 {
                     _keepOnStop = platform.IsArmed;
+                    if (_keepOnStop)
+                    {
+                        _holdMode = GuardHoldMode.KillSwitchBlock;
+                    }
                     notice = _keepOnStop
                         ? "Kill Switch: сеть заблокирована до снятия блокировки."
                         : $"Kill Switch не смог включиться: {_status ?? "неизвестная ошибка"}.";
@@ -88,12 +139,13 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
 
             if (decision == GuardDecision.Disabled)
             {
-                // Tell the user only when Kill Switch was actually armed.
+                var wasKillSwitch = false;
+                lock (_stateLock) wasKillSwitch = _holdMode == GuardHoldMode.KillSwitchBlock;
                 var wasArmed = platform.IsArmed;
                 var result = await DisarmEgressGuardUnderGateAsync(onlyIfArmed: true);
                 if (result.Success)
                 {
-                    if (wasArmed)
+                    if (wasArmed && wasKillSwitch)
                     {
                         notice = "Kill Switch выключен в настройках.";
                     }
@@ -128,21 +180,20 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
             lock (_stateLock) decision = GetGuardDecision(armRevision);
             if (decision != GuardDecision.Arm)
             {
-                // OFF/exit/disarm is already in progress: do not fight the
-                // explicit user action; the transition proceeds without a
-                // transition guard.
                 return new RetResult(true, decision == GuardDecision.Disabled
                     ? "Kill Switch выключен."
                     : "Снятие Kill Switch уже выполняется.", null);
             }
             if (!platform.IsArmed)
             {
-                await ArmEgressGuardUnderGateAsync(armRevision);
+                await ArmEgressGuardUnderGateAsync(armRevision, GuardHoldMode.KillSwitchBlock);
+            }
+            else
+            {
+                lock (_stateLock) _holdMode = GuardHoldMode.KillSwitchBlock;
             }
             lock (_stateLock)
             {
-                // StopPairAsync -> OnCoreStoppedAsync keeps an armed guard only
-                // when KeepOnStop is set; this is what closes the TUN gap.
                 _keepOnStop = platform.IsArmed;
             }
             return platform.IsArmed
@@ -161,13 +212,15 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
         await _gate.WaitAsync();
         try
         {
-            // The marker survives a crash and means firewall rules may still be
-            // active. Recovery failure must be visible: otherwise the user sees
-            // a working client with no network and no explanation.
             var hadStaleRules = GuardMarker.Exists();
             var result = await platform.RecoverStaleAsync();
             if (result.Ok && !platform.IsArmed)
             {
+                lock (_stateLock)
+                {
+                    _holdMode = GuardHoldMode.None;
+                    _keepOnStop = false;
+                }
                 _cleanupPending = false;
                 _status = null;
                 if (hadStaleRules)
@@ -207,11 +260,7 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
     public Task OnAppClosingAsync() => RequestDisarmAsync(shutdown: true);
 
     private bool HardGuardEnabled()
-    {
-        var settings = Settings;
-        settings.NormalizeKillSwitch();
-        return settings.KillSwitchEnabled;
-    }
+        => Settings.GetEffectiveKillSwitchMode() == KillSwitchMode.Strict;
 
     // Called with StateLock held. Config is the source of truth because the
     // options and first-run dialogs also write these settings directly.
@@ -220,38 +269,87 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
             ? GuardDecision.Cancelled
             : HardGuardEnabled() ? GuardDecision.Arm : GuardDecision.Disabled;
 
-    private async Task ArmEgressGuardUnderGateAsync(long? armRevision)
+    private async Task ArmEgressGuardUnderGateAsync(long? armRevision, GuardHoldMode targetMode)
     {
-        var options = new EgressGuardOptions(ServiceLib.Common.TunInterfaceProbe.GetActiveTunDeviceName(), ResolveMihomoPath() ?? string.Empty,
-            AllowLan: Settings.KillSwitchAllowLan, AllowDhcp: true, XrayPath: ResolveXrayPath());
+        var options = new EgressGuardOptions(
+            ServiceLib.Common.TunInterfaceProbe.GetActiveTunDeviceName(),
+            ResolveMihomoPath() ?? string.Empty,
+            AllowLan: Settings.KillSwitchAllowLan,
+            AllowDhcp: true,
+            XrayPath: ResolveXrayPath(),
+            IsKillSwitchBlock: targetMode == GuardHoldMode.KillSwitchBlock);
         try
         {
             Task<EgressGuardResult> arm;
             lock (_stateLock)
             {
-                // This check and dispatch are ordered with OFF/exit/disarm.
-                if (GetGuardDecision(armRevision) != GuardDecision.Arm)
+                if (targetMode == GuardHoldMode.KillSwitchBlock && GetGuardDecision(armRevision) != GuardDecision.Arm)
+                {
+                    return;
+                }
+                if (targetMode == GuardHoldMode.ActiveTunnel && (_shuttingDown || Settings.GetEffectiveKillSwitchMode() == KillSwitchMode.Off || !_managedTunnelRunning))
                 {
                     return;
                 }
                 arm = platform.ArmAsync(options);
             }
             var result = await arm;
+            lock (_stateLock)
+            {
+                if (result.Ok && platform.IsArmed)
+                {
+                    _holdMode = targetMode;
+                }
+                else if (!platform.IsArmed)
+                {
+                    _holdMode = GuardHoldMode.None;
+                }
+            }
             _status = result.Ok && platform.IsArmed
                 ? $"{platform.PlatformName}: armed"
                 : $"guard error: {result.Message}";
         }
         catch (Exception ex)
         {
+            lock (_stateLock) _holdMode = GuardHoldMode.None;
             _status = $"guard error: {ex.GetType().Name}";
         }
-        Logging.SaveLog($"v2Flux kill switch: {_status}");
+        Logging.SaveLog($"v2Flux guard ({targetMode}): {_status}");
     }
 
-    public Task OnCoreStartedAsync() => ClearEgressGuardAsync(keepAfterCrash: false);
-    public Task OnCoreStoppedAsync() => ClearEgressGuardAsync(keepAfterCrash: true);
+    public async Task OnCoreStartedAsync(bool isManagedTun = false)
+    {
+        RetResult? disarmResult = null;
+        await _gate.WaitAsync();
+        try
+        {
+            bool shouldArmAntiBypass;
+            lock (_stateLock)
+            {
+                _managedTunnelRunning = isManagedTun;
+                _keepOnStop = false;
+                shouldArmAntiBypass = isManagedTun && Settings.GetEffectiveKillSwitchMode() != KillSwitchMode.Off && !_shuttingDown;
+            }
 
-    private async Task ClearEgressGuardAsync(bool keepAfterCrash)
+            if (shouldArmAntiBypass)
+            {
+                // Always (re-)arm with the current TUN interface LUID/name and LAN policy:
+                // after a crash or restart a previously armed session may lack the new TUN
+                // interface or still reference a stale LUID / dynamic utun<N>.
+                await ArmEgressGuardUnderGateAsync(armRevision: null, GuardHoldMode.ActiveTunnel);
+                return;
+            }
+
+            disarmResult = await DisarmEgressGuardUnderGateAsync(onlyIfArmed: true);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+        if (disarmResult is { Success: false }) NoticeManager.Instance.SendMessageEx(DisarmFailure(disarmResult));
+    }
+
+    public async Task OnCoreStoppedAsync()
     {
         RetResult result;
         await _gate.WaitAsync();
@@ -259,7 +357,8 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
         {
             lock (_stateLock)
             {
-                if (keepAfterCrash && _keepOnStop && GetGuardDecision(_armRevision) == GuardDecision.Arm)
+                _managedTunnelRunning = false;
+                if (_keepOnStop && _holdMode == GuardHoldMode.KillSwitchBlock && GetGuardDecision(_armRevision) == GuardDecision.Arm)
                 {
                     return;
                 }
@@ -273,15 +372,16 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
         if (!result.Success) NoticeManager.Instance.SendMessageEx(DisarmFailure(result));
     }
 
-    private async Task<RetResult> RequestDisarmAsync(bool turnOff = false, bool shutdown = false)
+    private async Task<RetResult> RequestDisarmAsync(bool turnOff = false, bool shutdown = false, bool disableAntiBypass = false)
     {
         lock (_stateLock)
         {
             if (turnOff)
             {
                 var settings = Settings;
-                settings.KillSwitchEnabled = false;
-                settings.KillSwitchPausedUntil = null;
+                settings.SetKillSwitchMode(!disableAntiBypass && settings.GetEffectiveKillSwitchMode() != KillSwitchMode.Off
+                    ? KillSwitchMode.TunnelOnly
+                    : KillSwitchMode.Off);
             }
             _shuttingDown |= shutdown;
             _armRevision++;
@@ -294,13 +394,33 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
             await _gate.WaitAsync();
             try
             {
+                bool keepForAntiBypass;
+                lock (_stateLock)
+                {
+                    keepForAntiBypass = turnOff && !disableAntiBypass && !shutdown && _managedTunnelRunning
+                        && Settings.GetEffectiveKillSwitchMode() != KillSwitchMode.Off && platform.IsArmed;
+                    if (keepForAntiBypass)
+                    {
+                        // Demoting Strict -> TunnelOnly while the managed tunnel is healthy
+                        // keeps the active-tunnel firewall session armed without dropping WFP.
+                        _keepOnStop = false;
+                        _holdMode = GuardHoldMode.ActiveTunnel;
+                    }
+                }
+                if (keepForAntiBypass)
+                {
+                    return new RetResult(true, "Kill Switch переведён в режим защиты туннеля.", null);
+                }
+
+                var wasKillSwitch = false;
+                lock (_stateLock) wasKillSwitch = _holdMode == GuardHoldMode.KillSwitchBlock;
                 var wasArmed = platform.IsArmed;
                 var result = await DisarmEgressGuardUnderGateAsync();
                 if (!result.Success && (shutdown || turnOff))
                 {
                     notice = DisarmFailure(result);
                 }
-                else if (shutdown && wasArmed && result.Success)
+                else if (shutdown && wasArmed && wasKillSwitch && result.Success)
                 {
                     notice = "Kill Switch снят. После закрытия v2Flux трафик пойдёт через сеть пользователя.";
                 }
@@ -320,11 +440,13 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
 
     private async Task<RetResult> DisarmEgressGuardUnderGateAsync(bool onlyIfArmed = false)
     {
-        // A failed cleanup must remain eligible for retry on stop/shutdown.
-        // IsArmed remains the platform's report of the actual firewall state.
-        lock (_stateLock) _keepOnStop = false;
+        lock (_stateLock)
+        {
+            _keepOnStop = false;
+        }
         if (onlyIfArmed && !platform.IsArmed && !_cleanupPending)
         {
+            lock (_stateLock) _holdMode = GuardHoldMode.None;
             return new RetResult(true, "Kill Switch не активен.", null);
         }
         try
@@ -332,6 +454,7 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
             var result = await platform.DisarmAsync();
             if (result.Ok && !platform.IsArmed)
             {
+                lock (_stateLock) _holdMode = GuardHoldMode.None;
                 _cleanupPending = false;
                 _status = null;
                 return new RetResult(true, "Kill Switch снят.", null);
@@ -371,30 +494,151 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
         catch (Exception ex)
         {
             ServiceLib.Common.Logging.SaveLog($"v2Flux core path lookup failed: {ex.GetType().Name}");
-            // The guard refuses to arm without the exact core path
         }
         return null;
     }
 
-    public async Task<RetResult> SetKillSwitchAsync(bool enabled)
+    public async Task<RetResult> SetKillSwitchModeAsync(KillSwitchMode mode)
     {
         RetResult result;
-        if (!enabled)
+        if (mode == KillSwitchMode.Off)
         {
-            result = await RequestDisarmAsync(turnOff: true);
+            result = await RequestDisarmAsync(turnOff: true, disableAntiBypass: true);
+            await saveConfig();
+            return result;
         }
-        else
+
+        if (mode == KillSwitchMode.TunnelOnly)
         {
             lock (_stateLock)
             {
-                var settings = Settings;
-                settings.KillSwitchHard = null;
-                settings.KillSwitchEnabled = true;
-                settings.KillSwitchPausedUntil = null;
+                Settings.SetKillSwitchMode(KillSwitchMode.TunnelOnly);
+                _armRevision++;
+                _pendingDisarms++;
             }
-            result = new(true, null, null);
+            try
+            {
+                await _gate.WaitAsync();
+                try
+                {
+                    bool shouldArm;
+                    bool keepArmed;
+                    lock (_stateLock)
+                    {
+                        keepArmed = _managedTunnelRunning && !_shuttingDown && platform.IsArmed;
+                        if (keepArmed)
+                        {
+                            _keepOnStop = false;
+                            _holdMode = GuardHoldMode.ActiveTunnel;
+                        }
+                        shouldArm = _managedTunnelRunning && !_shuttingDown && !platform.IsArmed;
+                    }
+
+                    if (keepArmed)
+                    {
+                        result = new RetResult(true, _status ?? "armed", null);
+                    }
+                    else if (shouldArm)
+                    {
+                        await ArmEgressGuardUnderGateAsync(armRevision: null, GuardHoldMode.ActiveTunnel);
+                        result = platform.IsArmed
+                            ? new RetResult(true, _status ?? "armed", null)
+                            : new RetResult(false, _status ?? "не удалось включить защиту туннеля", null);
+                    }
+                    else
+                    {
+                        result = await DisarmEgressGuardUnderGateAsync(onlyIfArmed: true);
+                    }
+                }
+                finally
+                {
+                    _gate.Release();
+                }
+            }
+            finally
+            {
+                lock (_stateLock) _pendingDisarms--;
+            }
+            await saveConfig();
+            return result;
+        }
+
+        // KillSwitchMode.Strict: includes ActiveTunnel protection while running + KillSwitchBlock on failure.
+        result = new(true, null, null);
+        bool needsArm;
+        lock (_stateLock)
+        {
+            Settings.SetKillSwitchMode(KillSwitchMode.Strict);
+            needsArm = _managedTunnelRunning && !platform.IsArmed && !_shuttingDown;
+        }
+        if (needsArm)
+        {
+            await _gate.WaitAsync();
+            try
+            {
+                bool stillNeedsArm;
+                lock (_stateLock)
+                {
+                    stillNeedsArm = _managedTunnelRunning && !platform.IsArmed && !_shuttingDown
+                        && Settings.GetEffectiveKillSwitchMode() != KillSwitchMode.Off;
+                }
+                if (stillNeedsArm)
+                {
+                    await ArmEgressGuardUnderGateAsync(armRevision: null, GuardHoldMode.ActiveTunnel);
+                    result = platform.IsArmed
+                        ? new RetResult(true, _status ?? "armed", null)
+                        : new RetResult(false, _status ?? "не удалось включить защиту туннеля", null);
+                }
+            }
+            finally
+            {
+                _gate.Release();
+            }
         }
         await saveConfig();
         return result;
+    }
+
+    public async Task<RetResult> SetKillSwitchAsync(bool enabled)
+    {
+        if (enabled)
+        {
+            return await SetKillSwitchModeAsync(KillSwitchMode.Strict);
+        }
+        var result = await RequestDisarmAsync(turnOff: true, disableAntiBypass: false);
+        await saveConfig();
+        return result;
+    }
+
+    public Task<RetResult> SetAntiBypassAsync(bool enabled)
+        => SetKillSwitchModeAsync(enabled
+            ? (Mode == KillSwitchMode.Strict ? KillSwitchMode.Strict : KillSwitchMode.TunnelOnly)
+            : KillSwitchMode.Off);
+
+    public async Task<RetResult> RefreshIfArmedAsync()
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            GuardHoldMode currentMode;
+            long? armRevision;
+            lock (_stateLock)
+            {
+                if (!platform.IsArmed || _shuttingDown || _holdMode == GuardHoldMode.None)
+                {
+                    return new RetResult(true, null, null);
+                }
+                currentMode = _holdMode;
+                armRevision = currentMode == GuardHoldMode.KillSwitchBlock ? _armRevision : null;
+            }
+            await ArmEgressGuardUnderGateAsync(armRevision, currentMode);
+            return platform.IsArmed
+                ? new RetResult(true, _status ?? "armed", null)
+                : new RetResult(false, _status ?? "не удалось обновить правила защиты", null);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 }

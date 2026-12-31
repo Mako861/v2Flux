@@ -112,16 +112,20 @@ public sealed class MacOsPfGuard : IEgressGuard
                 "add `anchor \"com.apple/*\"` to /etc/pf.conf or update macOS pf configuration");
         }
 
-        // Flush existing PF states so pre-existing outbound connections cannot bypass the new rules.
-        var flushV4 = await RunPfAsync("-k 0.0.0.0/0");
-        if (!flushV4.Ok)
+        // Flush existing PF states only when enforcing a Kill Switch block so
+        // ActiveTunnel (TunnelOnly) mode does not tear down the active Xray/user sockets.
+        if (options.IsKillSwitchBlock)
         {
-            ServiceLib.Common.Logging.SaveLog($"v2Flux MacOsPfGuard IPv4 state flush failed: {flushV4.Message}");
-        }
-        var flushV6 = await RunPfAsync("-k ::/0");
-        if (!flushV6.Ok)
-        {
-            ServiceLib.Common.Logging.SaveLog($"v2Flux MacOsPfGuard IPv6 state flush failed: {flushV6.Message}");
+            var flushV4 = await RunPfAsync("-k 0.0.0.0/0");
+            if (!flushV4.Ok)
+            {
+                ServiceLib.Common.Logging.SaveLog($"v2Flux MacOsPfGuard IPv4 state flush failed: {flushV4.Message}");
+            }
+            var flushV6 = await RunPfAsync("-k ::/0");
+            if (!flushV6.Ok)
+            {
+                ServiceLib.Common.Logging.SaveLog($"v2Flux MacOsPfGuard IPv6 state flush failed: {flushV6.Message}");
+            }
         }
 
         if (!string.IsNullOrEmpty(acquiredToken))
