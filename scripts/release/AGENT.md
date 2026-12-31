@@ -2,68 +2,57 @@
 
 Краткая инструкция для пользователя (коммит, тег, push и публикация) – в [README.md](README.md).
 
-**Весь Git – на Windows:** коммит, тег и push. **Контейнер только тестирует и собирает.** Результат появляется в общей папке; на Windows остаётся проверить и опубликовать те же ZIP. GitHub Actions для этого не нужен.
+**Локальные коммиты и тег – агент, `push` и публикация – пользователь.**
+Контейнер тестирует, группирует изменения в локальные коммиты, ставит локальный тег и собирает чистый комплект Windows/Linux из тега. Пользователь проверяет `git log`, отправляет ветку и тег (`git push`) и публикует релиз. macOS `.dmg` и `.zip` автоматически собирает и прикрепляет GitHub Actions (`release-macos.yml`).
 
 ## Сценарий «давай сделаем релиз»
 
-Когда пользователь говорит «давай сделаем релиз», агент готовит выпуск
-**до коммита**: пишет release note, собирает релизную версию и описывает
-изменения. Пользователь читает материалы, делает коммит, после чего релиз
-выпускается на основе подготовленной сборки. По умолчанию коммиты, теги и push
-делает пользователь. Если пользователь явно попросил агента сделать чистый
-релиз, агент может сделать локальный коммит и тег; push и публикация остаются
-за пользователем, если он не разрешил их отдельно.
+Когда пользователь говорит «давай сделаем релиз», работа идёт в два этапа:
+сначала агент проверяет код, разбивает правки на логические локальные коммиты и
+ставит локальный тег; после того как пользователь отправит ветку и тег на GitHub,
+агент собирает чистый релизный комплект (`--require-tag`) и готовит
+`RELEASE_NOTES.md`.
 
-### Агент
+### Этап 1 – Агент (до `push`)
 
-1. **Смотрит прошлый релиз.** Сверяет GitHub Releases и [PROGRESS](../../../PROGRESS.md).
-   Версия приложения, интерфейса и updater задаётся в `Version` файла
-   `Directory.Build.props`. Порядок перехода с 8.x описан в [README](README.md).
-2. **Пишет release note.** Основной источник – фактический diff между прошлым
-   релизом и текущим кодом в репозитории `v2Flux`, включая незакоммиченные
-   правки и новые файлы: `git diff <прошлый тег>`,
-   `git log --oneline <прошлый тег>..HEAD`,
-   `git status --short --untracked-files=all` (из корня рабочей папки – с
-   `-C v2Flux`). Память,
-   [docs/releases.md](../../../docs/releases.md) («Что нового»), `PROGRESS.md`,
-   отчёты `docs/audit/` и ручные результаты – вспомогательные источники; при
-   расхождении ориентироваться на diff и код. В патч-нотах: база v2RayN 8.0.5,
-   версия, изменения для пользователя, исправления,
-   известные ограничения и особые шаги обновления (REL-5 в [ТЗ](../../../TZ.md)).
+1. **Смотрит прошлый релиз и diff.** Сверяет GitHub Releases, теги,
+   [PROGRESS](../../../PROGRESS.md) и фактический diff от прошлого тега
+   (`git log --oneline <прошлый тег>..HEAD`,
+   `git status --short --untracked-files=all`, `git diff`).
+2. **Поднимает версию и проверяет код.** Обновляет `Version` в
+   `v2rayN/Directory.Build.props` (и fallback-подписи версии в XAML) и прогоняет
+   сборку и все тесты:
+   - `dotnet build v2rayN/v2Flux.slnx -c Release`
+   - `python3 -m unittest discover -s scripts/release -p 'test_*.py'`
+   - `dotnet test --project v2rayN/ServiceLib.Tests -c Release`
+   - `dotnet test --project v2rayN/V2Flux.Tests -c Release`
+   - `dotnet test --project v2rayN/V2Flux.UiTests -c Release`
+3. **Делит изменения на логические локальные коммиты и ставит тег.** Проверяет,
+   что в индекс не попадают защищённые файлы (`secrets`, `.env`, `private`,
+   `ssh-keys`, `credentials.json`), раскладывает правки по смысловым группам
+   (например: `build`, `feat(security)`, `feat(core,runtime)`, `feat(ui)`,
+   `test`, `feat(release,macos)` / `docs`), делает финальный коммит
+   `release: v2Flux X.Y.Z` (с поднятой версией), убеждается, что
+   `git status --porcelain` пуст, и ставит локальный аннотированный тег `vX.Y.Z`.
+   `git push` не выполняется.
+4. **Передаёт пользователю на `push`.** Показывает список созданных коммитов,
+   результаты сборки и тестов и короткую команду PowerShell 7 для проверки `HEAD`
+   / тега и отправки `master` + `vX.Y.Z`.
 
-   **Обязательный порядок:** первым блоком note, без заголовка и вступления,
-   идёт одна таблица скачивания (`Платформа / Platform` | `Скачать / Download`)
-   с английскими ссылками («Download v2Flux for Windows x64» и т. д.), и
-   только после неё – патч-ноты.
-   Точный шаблон и правила – в разделе [«Формат release note»](#формат-release-note).
-   Не выдавать непроверенное за проверенное. Готовый текст после сборки кладётся
-   в `RELEASE_NOTES.md` папки выпуска вместо заготовки `build.py`; `publish.py`
-   берёт этот файл телом GitHub-релиза. ZIP, `SHA256SUMS.txt` и
-   `release-manifest.json` при правке note не меняются.
-3. **Собирает релизную версию.** Прогоняет тесты и собирает все четыре ZIP из
-   текущего рабочего дерева до коммита; версия и константы должны быть уже
-   подняты. Команды – в разделе [«Сборка до коммита»](#сборка-до-коммита).
-   Результат – `v2Flux/artifacts/release/<тег>/` с четырьмя ZIP, суммами,
-   манифестом, `RELEASE_NOTES.md` и `publish.py`.
-4. **Передаёт пользователю.** В ответе: прошлый релиз и новая версия/тег; что
-   изменилось (пользовательские изменения, исправления, ограничения);
-   результаты тестов и проверок; путь к комплекту и release note; что именно
-   проверить. Обязательно напомнить, где лежит инструкция по созданию релиза:
-   **`v2Flux/scripts/release/README.md`** (этот файл; из корня рабочей
-   папки – тот же путь), и назвать следующий шаг после коммита. Пользователь
-   читает note, diff и описание.
+### Этап 2 – Пользователь (`push`) и Агент (чистая сборка)
 
-### Пользователь
-
-5. **Читает и делает коммит.** После проверки – коммит, тег и push по разделу 1;
-   при необходимости попросить агента поправить note или пересобрать. До
-   коммита не менять файлы, из которых собрана версия: иначе сборка перестаёт
-   соответствовать коммиту и её нужно пересобрать вместе с release note.
-6. **Выпускает релиз на основе сборки.** Тег на GitHub должен указывать на
-   коммит, соответствующий снимку, из которого собраны ZIP; затем – публикация
-   подготовленного комплекта и обязательный `--verify-release` (раздел 3). Если
-   между сборкой и коммитом файлы менялись, сборка недействительна: нужна новая
-   сборка из нового коммита.
+5. **Пользователь проверяет и делает `push`.** Просматривает `git log`,
+   отправляет ветку `master` и тег `vX.Y.Z` в GitHub (`git push`).
+6. **Агент собирает чистый комплект из тега и пишет `RELEASE_NOTES.md`.**
+   Запускает `build.py --require-tag --expect-tag vX.Y.Z --dist artifacts/release/vX.Y.Z`,
+   заменяет заготовку `RELEASE_NOTES.md` по разделу
+   [«Формат release note»](#формат-release-note) (основываясь на фактическом
+   diff от прошлого тега; не выдавать непроверенное за проверенное) и проверяет
+   комплект через `publish.py --dist ... --expect-tag vX.Y.Z --dry-run`.
+7. **Пользователь публикует и проверяет.** Запускает `publish.py --publish` и
+   обязательный `--verify-release` (раздел 3). После публикации workflow
+   `.github/workflows/release-macos.yml` автоматически собирает на `macos-latest`
+   и прикрепляет к релизу macOS `.dmg`, `.zip` и `SHA256SUMS-macos.txt`.
 
 ### Формат release note
 
@@ -103,7 +92,11 @@
 | Windows arm64 | [Download v2Flux for Windows arm64](https://github.com/Mako861/v2Flux/releases/download/<tag>/<windows-arm64.zip>) |
 | Linux x64 | [Download v2Flux for Linux x64](https://github.com/Mako861/v2Flux/releases/download/<tag>/<linux-x64.zip>) |
 | Linux arm64 | [Download v2Flux for Linux arm64](https://github.com/Mako861/v2Flux/releases/download/<tag>/<linux-arm64.zip>) |
-| Контрольные суммы / Checksums | [SHA256SUMS.txt](https://github.com/Mako861/v2Flux/releases/download/<tag>/SHA256SUMS.txt) |
+| macOS Apple Silicon (DMG) | [Download v2Flux for macOS arm64 (DMG)](https://github.com/Mako861/v2Flux/releases/download/<tag>/v2Flux-macos-arm64.dmg) |
+| macOS Intel (DMG) | [Download v2Flux for macOS x64 (DMG)](https://github.com/Mako861/v2Flux/releases/download/<tag>/v2Flux-macos-64.dmg) |
+| macOS Apple Silicon (ZIP) | [Download v2Flux for macOS arm64 (ZIP)](https://github.com/Mako861/v2Flux/releases/download/<tag>/v2Flux-macos-arm64.zip) |
+| macOS Intel (ZIP) | [Download v2Flux for macOS x64 (ZIP)](https://github.com/Mako861/v2Flux/releases/download/<tag>/v2Flux-macos-64.zip) |
+| Контрольные суммы / Checksums | [SHA256SUMS.txt](https://github.com/Mako861/v2Flux/releases/download/<tag>/SHA256SUMS.txt) · [SHA256SUMS-macos.txt](https://github.com/Mako861/v2Flux/releases/download/<tag>/SHA256SUMS-macos.txt) |
 
 ## Патч-ноты
 
@@ -119,7 +112,7 @@
 - ...
 
 ### Обновление
-- ...
+- **macOS:** инструкция по установке, снятию карантина (`xattr -cr`) и разрешениям macOS 15+ – в [docs/MACOS.md](https://github.com/Mako861/v2Flux/blob/<tag>/docs/MACOS.md). Ассеты macOS собирает и прикрепляет к релизу workflow `.github/workflows/release-macos.yml` (автоматически на `release: published`, либо вручную через `workflow_dispatch`).
 
 ### Подпись
 - Если релиз не подписан, укажите это явно (REL-4).

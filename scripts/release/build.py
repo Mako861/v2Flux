@@ -22,6 +22,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCE = ROOT / "v2rayN"
 CHANNEL = "Mako861/v2Flux"
+KEEP_RELEASES = 3
+RELEASE_DIR_RE = re.compile(r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 PROTECTED = ("secrets", ".env", "private", "ssh-keys", "credentials.json", "site-and-bedolaga")
 
 
@@ -238,6 +240,32 @@ def install_test_result(result, dist):
     shutil.rmtree(backup)
 
 
+def prune_old_releases(release_root: Path, *, keep: int = KEEP_RELEASES, preserve: Path | None = None) -> list[Path]:
+    """Keep the newest `keep` semver release dirs (`vX.Y.Z`) plus `preserve`."""
+    if keep < 1 or not release_root.is_dir():
+        return []
+    candidates = []
+    for entry in release_root.iterdir():
+        if entry.is_symlink() or not entry.is_dir():
+            continue
+        match = RELEASE_DIR_RE.fullmatch(entry.name)
+        if match:
+            version_key = tuple(int(part) for part in match.groups())
+            candidates.append((version_key, entry))
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    preserved = preserve.resolve() if preserve is not None else None
+    keep_paths = {entry.resolve() for _, entry in candidates[:keep]}
+    if preserved is not None:
+        keep_paths.add(preserved)
+    removed = []
+    for _, entry in candidates:
+        if entry.resolve() in keep_paths:
+            continue
+        shutil.rmtree(entry)
+        removed.append(entry)
+    return removed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--targets", nargs="+", choices=TARGETS)
@@ -306,6 +334,10 @@ def main():
                 install_test_result(result, dist)
             else:
                 result.rename(dist)
+                if args.dist is None:
+                    pruned = prune_old_releases(dist.parent, preserve=dist)
+                    if pruned:
+                        print(f"Pruned old releases: {', '.join(p.name for p in pruned)}")
         print(f"Release files: {dist}")
     except (OSError, ValueError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
         parser.exit(1, f"release build: {error}\n")

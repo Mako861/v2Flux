@@ -29,16 +29,22 @@
 
 ## Сценарий «давай сделаем релиз»
 
-1. Агент готовит release note, версию и комплект. Вы читаете release note и
-   diff. До коммита не меняйте файлы, из которых собрана версия.
-2. Сделайте коммит, поставьте тег и отправьте изменения в GitHub (ниже). Если
-   агент уже сделал локальный коммит и тег по вашей просьбе, проверьте их и
-   отправьте.
-3. После push агент или контейнер собирает из тега чистый комплект
-   `artifacts/release/<тег>/`: четыре ZIP, `SHA256SUMS.txt`,
-   `release-manifest.json`, `publish.py` и `RELEASE_NOTES.md`. Команды сборки
-   и проверки – в [AGENT.md](AGENT.md).
-4. Опубликуйте комплект и обязательно выполните `--verify-release` (ниже).
+1. Агент сравнивает прошлый релиз с текущим деревом, прогоняет сборку и
+   тесты (`v2Flux.slnx`, `scripts/release`, `ServiceLib.Tests`, `V2Flux.Tests`,
+   `V2Flux.UiTests`), разбивает изменения на логические локальные коммиты по
+   группам (инфраструктура/сборка, безопасность, ядро/рантайм, дизайн/UI, тесты,
+   документация), поднимает версию в `Directory.Build.props`, делает финальный
+   коммит `release: v2Flux X.Y.Z` и ставит локальный аннотированный тег `vX.Y.Z`.
+2. Вы проверяете `git log`, `HEAD` и тег и отправляете ветку `master` и тег
+   `vX.Y.Z` в GitHub (`git push`).
+3. После `push` агент собирает чистый комплект из тега
+   (`artifacts/release/<тег>/`: четыре ZIP для Windows/Linux, `SHA256SUMS.txt`,
+   `release-manifest.json`, `publish.py` и `RELEASE_NOTES.md`) и проверяет его
+   через `publish.py --dry-run`. Команды – в [AGENT.md](AGENT.md).
+4. Вы публикуете релиз (`publish.py --publish` и обязательно
+   `--verify-release`, ниже). GitHub Actions (`release-macos.yml`) после
+   публикации автоматически собирает и прикрепляет macOS `.dmg`, `.zip` и
+   `SHA256SUMS-macos.txt`.
 
 ### Формат release note
 

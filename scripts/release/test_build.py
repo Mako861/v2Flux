@@ -93,5 +93,51 @@ class ReleaseNotesTests(unittest.TestCase):
             self.assertIn("-m:1", run.call_args.args[0])
 
 
+class PruneOldReleasesTests(unittest.TestCase):
+    def _make_dirs(self, root, names):
+        for name in names:
+            (root / name).mkdir()
+
+    def test_keeps_three_newest_by_numeric_semver_and_leaves_other_dirs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            self._make_dirs(root, [
+                "v0.1.2",
+                "v0.1.7",
+                "v0.1.8",
+                "v0.1.9",
+                "v0.1.10",
+                "test-win-x64",
+                "review-v0.1.5",
+                "notes",
+            ])
+            (root / "README.txt").write_text("keep")
+
+            removed = build.prune_old_releases(root, keep=3)
+
+            self.assertEqual({"v0.1.2", "v0.1.7"}, {p.name for p in removed})
+            remaining = {p.name for p in root.iterdir()}
+            self.assertEqual({
+                "v0.1.10",
+                "v0.1.9",
+                "v0.1.8",
+                "test-win-x64",
+                "review-v0.1.5",
+                "notes",
+                "README.txt",
+            }, remaining)
+
+    def test_preserves_explicit_release_even_if_older_than_top_three(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            self._make_dirs(root, ["v0.1.5", "v0.1.6", "v0.1.7", "v0.1.8", "v0.1.9"])
+
+            removed = build.prune_old_releases(root, keep=3, preserve=root / "v0.1.5")
+
+            self.assertEqual({"v0.1.6"}, {p.name for p in removed})
+            self.assertTrue((root / "v0.1.5").is_dir())
+            self.assertEqual({"v0.1.5", "v0.1.7", "v0.1.8", "v0.1.9"}, {p.name for p in root.iterdir()})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,8 @@ import zipfile
 
 LOCK = Path(__file__).with_name("inputs.json")
 TARGETS = ("win-x64", "win-arm64", "linux-x64", "linux-arm64")
+MACOS_TARGETS = ("osx-x64", "osx-arm64")
+ALL_TARGETS = (*TARGETS, *MACOS_TARGETS)
 
 
 def digest(path):
@@ -60,7 +62,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("targets", nargs="+", choices=TARGETS)
+    parser.add_argument("targets", nargs="+", choices=ALL_TARGETS)
     args = parser.parse_args()
     args.cache.mkdir(parents=True, exist_ok=True)
     lock = json.loads(LOCK.read_text(encoding="utf-8"))
