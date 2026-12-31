@@ -50,10 +50,10 @@
 
 | Capability | v2Flux | Upstream v2RayN |
 | --- | --- | --- |
-| Interface | Flux Orbit (Avalonia Desktop, RU/EN, light/dark themes, compact mode, tray popup) | Classic Avalonia / WPF |
+| Interface | Flux Orbit (Avalonia Desktop, RU/EN, 6 themes + system, compact mode, tray popup) | Classic Avalonia / WPF |
 | Core pipeline (managed) | `Mihomo` (TUN + rules + stats) → `Xray` (direct egress or `SOCKS5` fallback) | Single active core |
 | Storage & secrets | `SQLCipher` for `guiNDB.db`, `AES-256-GCM` for custom profiles, OS-bound key, Xray configs via `stdin:` | Plaintext SQLite and config files |
-| Kill Switch & Anti-Bypass | Binary (`ON` / `OFF`) OS-level guard (`WFP` / `nftables` / `pf`), mandatory rules, and process signature checks | Not included |
+| Kill Switch & Anti-Bypass | Three-mode (`Off` / `TunnelOnly` / `Strict`) OS-level guard (`WFP` / `nftables` / `pf`), Anti-Bypass on by default, mandatory rules, and process signature checks | Not included |
 | Updates | Built-in GitHub updater (`AmazTool`), local ZIP, and macOS `.dmg`/`.zip` (with `BundleBinSync` core sync) | Built-in GitHub updater |
 | Release channel | Windows, Linux, and macOS (`x64` / `arm64`), Avalonia Desktop only | Windows, Linux, macOS, WPF, WebAPI |
 
@@ -62,24 +62,24 @@
 ## Key Features
 
 ### Interface & Usability
-- **Flux Orbit theme:** light and dark modes, full RU/EN localization, and a unified `WindowChrome`.
-- **Compact mode & tray popup:** minimal window layout and quick tray popup (TUN toggle, `Rules`/`Global`, subscription/server picker, Kill Switch disarm).
+- **Themes:** 6 built-in themes (`V2Flux`, `V2FluxLight`, `SimpleGrayDark`, `SimpleGrayLight`, `Midnight`, `Graphite`) plus `FollowSystem`, full RU/EN localization, and a unified `WindowChrome`.
+- **Compact mode, tray popup & accidental-disable protection:** minimal window layout, quick tray popup (TUN toggle, `Rules`/`Global`, subscription/server picker, Kill Switch disarm), and TUN disable confirmation.
 - **Single-click switching:** change servers without tearing down TUN (double-click-only option available in settings).
-- **Server checks & monitoring:** batched ping, managed speedtest, and active rules inspection right in the rules editor and monitoring view.
+- **Server checks & monitoring:** batched ping, managed speedtest, active rules inspection, and the «Monitoring → App Isolation» view.
 - **macOS support:** native window chrome (`WindowDecorations.Full`), menu-bar integration, and dynamic `utun` handling.
 
 ### Routing & Rules
 - **TUN-only mode:** `system` stack by default (plus `mixed` and `gvisor`), `find-process-mode: strict`.
 - **Direct Xray egress:** bypasses Mihomo with automatic `Wi-Fi ↔ LAN` interface switching (authenticated local `SOCKS5` with UDP fallback).
 - **`Xray → Mihomo` converter:** conservative conversion without guessing (all 23 Mihomo rule types, `sourcePort`, `sourceIP`, built-in `ext` geo).
-- **User rules:** running process picker with app icons, rule drafts, and `USER_UP_RULES` / `USER_DOWN_RULES` insertion markers.
+- **User rules & pre-`Global` rules:** running process picker with app icons, rule drafts, `USER_UP_RULES` / `USER_DOWN_RULES` insertion markers, and separate rules evaluated before `Global` (with an option to keep subscription `REJECT` rules).
 
 ### Security & Privacy
 - **Encrypted database:** `guiNDB.db` is fully encrypted via `SQLCipher` (automatic in-place migration on first launch).
 - **Encrypted profiles & keys:** custom profile files use `AES-256-GCM` (`V2FXENC2`), and `guiConfigs/v2flux.key` is protected by OS facilities.
 - **Minimal secrets on disk:** runtime Xray configs are piped in memory via `stdin:`; temporary Mihomo config is deleted right after startup.
-- **Masking & Kill Switch:** secret redaction (including `IPv4:port`, `[IPv6]:port`, and YAML keys) in config preview/export and diagnostic logs; binary Kill Switch (`WFP` / `nftables` / `pf`) preserving DHCP.
-- **Anti-bypass & mandatory guard:** built-in rules and signed manifest, process digital signature verification, Windows `WFP` net-event monitor, hit log, service settings window, and hardened file/key ACLs.
+- **Three-mode Kill Switch & Anti-Bypass (`Off` / `TunnelOnly` / `Strict`):** in `TunnelOnly` mode (default), the OS filter (`WFP` / `nftables` / `pf`) blocks apps from bypassing the active TUN; `Strict` additionally blocks all outbound traffic on core failure or TUN loss (optional LAN access while keeping DNS/DoT ports `53`/`853` blocked; DHCP preserved).
+- **Masking & anti-bypass guard:** secret redaction (including `IPv4:port`, `[IPv6]:port`, and YAML keys) in logs and config preview; built-in mandatory guard rules and signed manifest, process digital signature verification (enabled by default), Windows `WFP` net-event monitor, hit log in «Monitoring → App Isolation», service settings window, and hardened file/key ACLs.
 
 ### Updates & Subscriptions
 - **Flexible updates:** built-in updates from GitHub Releases and installation from a local ZIP archive.
@@ -165,10 +165,11 @@ Subscription specification: [Xray subscription format guide (RU)](docs/xray-subs
 > **Database compatibility**
 > On first launch, an existing plaintext `guiNDB.db` is migrated to **`SQLCipher`** in place. After migration, the database can **no longer be opened** by upstream `v2RayN` or older releases. Back up your data directory before migrating.
 
-**Kill Switch limitations (binary `ON` / `OFF`, disabled by default):**
-- On Windows, the dynamic `WFP` session is destroyed if the app crashes (`fail-open`).
-- On Linux, core exemptions require `UID 0` and mark `0x563246`; on macOS, Kill Switch operates via `pf` (`sudo` / `pfctl`).
-- Kill Switch covers **managed** profiles only; when `OFF` and a core/TUN is lost, the UI explicitly warns that traffic falls back to `DIRECT`.
+**Kill Switch modes & limitations (`Off` / `TunnelOnly` / `Strict`):**
+- **`TunnelOnly` (default, Anti-Bypass):** while TUN is active, the OS filter (`WFP` / `nftables` / `pf`) blocks apps from bypassing the tunnel and logs events in «Monitoring → App Isolation» (on Windows, stale sockets are silently dropped during the first ~15 s).
+- **`Strict`:** includes Anti-Bypass and additionally blocks all outbound traffic (`fail-closed`) if a core crashes or TUN is lost (optional LAN access while DNS/DoT ports `53` and `853` remain blocked).
+- **`Off`:** OS-level filtering is disabled; on failure, the UI explicitly warns that traffic falls back to `DIRECT`.
+- **Limitations:** on Windows, the dynamic `WFP` session is destroyed if the app crashes (`fail-open`); on Linux, core exemptions require `UID 0` and mark `0x563246`; on macOS, Kill Switch operates via `pf` (`sudo` / `pfctl`); protection covers **managed** profiles only.
 
 ---
 
