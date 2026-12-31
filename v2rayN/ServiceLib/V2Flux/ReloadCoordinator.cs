@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux;
 
 /// <summary>Runs one reload at a time and coalesces requests without a gap in busy state.</summary>
@@ -23,16 +24,35 @@ public sealed class ReloadCoordinator
         System.Runtime.ExceptionServices.ExceptionDispatchInfo? failure = null;
         try
         {
-            // Invoke external callbacks outside _gate to avoid lock inversion
-            // and never leave _running stuck true if setBusy(true) throws.
-            setBusy(true);
-            busySet = true;
-
             while (true)
             {
-                try { await reload(startup); }
-                catch (Exception ex) { failure ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex); }
-                startup = false;
+                // Invoke external callbacks outside _gate to avoid lock inversion
+                // and never leave _running stuck true if setBusy(true) throws.
+                setBusy(true);
+                busySet = true;
+
+                while (true)
+                {
+                    failure = null;
+                    try { await reload(startup); }
+                    catch (Exception ex) { failure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex); }
+                    startup = false;
+                    lock (_gate)
+                    {
+                        if (_pending)
+                        {
+                            _pending = false;
+                            continue;
+                        }
+                        break;
+                    }
+                }
+
+                // Clear busy while still holding _running so a concurrent caller cannot
+                // overlap setBusy(true) with this setBusy(false).
+                busySet = false;
+                setBusy(false);
+
                 lock (_gate)
                 {
                     if (_pending)
@@ -47,6 +67,11 @@ public sealed class ReloadCoordinator
         }
         finally
         {
+            if (busySet)
+            {
+                try { setBusy(false); }
+                catch (Exception ex) { failure ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex); }
+            }
             lock (_gate)
             {
                 if (_running)
@@ -54,10 +79,6 @@ public sealed class ReloadCoordinator
                     _pending = false;
                     _running = false;
                 }
-            }
-            if (busySet)
-            {
-                setBusy(false);
             }
         }
         failure?.Throw();

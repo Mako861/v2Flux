@@ -156,6 +156,10 @@ public class ProcessService : IDisposable
             var effectiveTimeout = stdinTimeout ?? DefaultStdinWriteTimeout;
             using var ioCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             ioCts.CancelAfter(effectiveTimeout);
+            // Process.StandardInput is a synchronous OS pipe; kill the child on
+            // timeout/cancellation so the read end closes and unblocks WriteAsync.
+            using var killRegistration = ioCts.Token.Register(() =>
+                KillProcessTree(_pid >= 0 ? _pid : SafeId(), SafeProcessName()));
             try
             {
                 if (closeStdinAfterWrite)
@@ -175,12 +179,12 @@ public class ProcessService : IDisposable
                     await _process.StandardInput.WriteLineAsync((pwd ?? string.Empty).AsMemory(), ioCts.Token).ConfigureAwait(false);
                 }
             }
-            catch (OperationCanceledException)
+            catch (Exception ex) when (ex is OperationCanceledException || (ex is IOException && ioCts.IsCancellationRequested))
             {
                 KillProcessTree(_pid >= 0 ? _pid : SafeId(), SafeProcessName());
                 if (cancellationToken.IsCancellationRequested)
                 {
-                    throw;
+                    throw ex is OperationCanceledException ? ex : new OperationCanceledException(cancellationToken);
                 }
                 throw new TimeoutException($"Process stdin write timed out after {effectiveTimeout.TotalSeconds:F1} s.");
             }

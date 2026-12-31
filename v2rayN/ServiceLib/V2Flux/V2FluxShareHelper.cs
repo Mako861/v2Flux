@@ -1,3 +1,4 @@
+#nullable enable
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -33,7 +34,7 @@ public static class V2FluxShareHelper
             {
                 try
                 {
-                    var json = File.ReadAllText(path);
+                    var json = ServiceLib.V2Flux.Security.V2FluxSecretFiles.ReadAllText(path);
                     var built = TryBuildShareUriFromJson(json, item.Remarks);
                     if (!string.IsNullOrWhiteSpace(built))
                     {

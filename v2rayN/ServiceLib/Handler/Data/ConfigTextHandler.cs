@@ -68,18 +68,25 @@ public static partial class ConfigTextHandler
         }
     }
 
-    private static Config? LoadConfig()
+    private static Config? LoadConfig() => LoadConfig(Utils.GetConfigPath(_configRes));
+
+    internal static Config? LoadConfig(string path)
     {
         Config? config = null;
-        var result = EmbedUtils.LoadResource(Utils.GetConfigPath(_configRes));
+        var result = EmbedUtils.LoadResource(path);
         if (result.IsNotEmpty())
         {
             result = MigrateLegacyConfigKeys(result);
             config = JsonUtils.Deserialize<Config>(result);
+            if (config is null)
+            {
+                Logging.SaveLog("Refusing to replace unreadable existing settings with defaults.");
+                return null;
+            }
         }
         else
         {
-            if (File.Exists(Utils.GetConfigPath(_configRes)))
+            if (File.Exists(path))
             {
                 Logging.SaveLog("LoadConfig Exception");
                 return null;

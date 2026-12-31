@@ -444,6 +444,7 @@ public partial class CheckUpdateViewModel : MyReactiveObject
             {
                 throw new InvalidOperationException("Не удалось запустить AmazTool.");
             }
+            LocalGuiArchiveUpdate.RecordLaunchedArchive(Utils.GetTempPath(), fileName);
             await AppManager.Instance.AppExitAsync(true);
         }
         catch (Exception ex)

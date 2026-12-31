@@ -289,10 +289,14 @@ public static class AutoStartupHandler
     {
         try
         {
-            // Do not "launchctl unload" the agent: launchd then terminates the job's processes, which is
-            // v2rayN itself when it was started at login. The agent only runs at load, so removing the
-            // plist is enough to stop the next start.
-            File.Delete(GetLaunchAgentPathMacOS());
+            // Do not call "launchctl unload" or "launchctl bootout": launchd terminates
+            // the job's processes, which kills v2Flux itself when started at login.
+            // Removing the plist stops the next login launch safely.
+            var launchAgentPath = GetLaunchAgentPathMacOS();
+            if (File.Exists(launchAgentPath))
+            {
+                File.Delete(launchAgentPath);
+            }
         }
         catch (Exception ex)
         {
@@ -310,13 +314,30 @@ public static class AutoStartupHandler
             var launchAgentPath = GetLaunchAgentPathMacOS();
             await File.WriteAllTextAsync(launchAgentPath, plistContent);
 
-            var args = new[] { "-c", $"launchctl load -w \"{launchAgentPath}\"" };
-            await Utils.GetCliWrapOutput(Global.LinuxBash, args);
+            var uid = await GetCurrentMacUidAsync();
+            var bootstrapped = false;
+            if (!string.IsNullOrEmpty(uid))
+            {
+                var output = await Utils.GetCliWrapOutput("launchctl", ["bootstrap", $"gui/{uid}", launchAgentPath]);
+                bootstrapped = output is not null;
+            }
+            if (!bootstrapped)
+            {
+                await Utils.GetCliWrapOutput("launchctl", ["load", "-w", launchAgentPath]);
+            }
         }
         catch (Exception ex)
         {
             Logging.SaveLog(_tag, ex);
         }
+    }
+
+    [SupportedOSPlatform("macos")]
+    private static async Task<string?> GetCurrentMacUidAsync()
+    {
+        var output = await Utils.GetCliWrapOutput("id", ["-u"]);
+        var trimmed = output?.Trim();
+        return !string.IsNullOrEmpty(trimmed) && trimmed.All(char.IsAsciiDigit) ? trimmed : null;
     }
 
     [SupportedOSPlatform("macos")]
@@ -330,27 +351,49 @@ public static class AutoStartupHandler
 
     [SupportedOSPlatform("macos")]
     private static string GenerateLaunchAgentPlist()
+        => GenerateLaunchAgentPlist(Utils.GetExePath());
+
+    internal static string GenerateLaunchAgentPlist(string exePath)
     {
-        var exePath = Utils.GetExePath();
-        var appName = Path.GetFileNameWithoutExtension(exePath);
-        return $@"<?xml version=""1.0"" encoding=""UTF-8""?>
-<!DOCTYPE plist PUBLIC ""-//Apple//DTD PLIST 1.0//EN"" ""http://www.apple.com/DTDs/PropertyList-1.0.dtd"">
-<plist version=""1.0"">
+        var normalized = (exePath ?? string.Empty).Replace('\\', '/');
+        var label = System.Security.SecurityElement.Escape($"{Global.AppName}-LaunchAgent") ?? string.Empty;
+        string programArgumentsXml;
+        var appMarkerIdx = normalized.IndexOf(".app/Contents/MacOS/", StringComparison.OrdinalIgnoreCase);
+        if (appMarkerIdx > 0)
+        {
+            var appBundlePath = normalized[..(appMarkerIdx + 4)];
+            var escapedBundle = System.Security.SecurityElement.Escape(appBundlePath) ?? string.Empty;
+            programArgumentsXml = $"""
+        <string>/usr/bin/open</string>
+        <string>-a</string>
+        <string>{escapedBundle}</string>
+""";
+        }
+        else
+        {
+            var escapedExe = System.Security.SecurityElement.Escape(exePath ?? string.Empty) ?? string.Empty;
+            programArgumentsXml = $"""
+        <string>{escapedExe}</string>
+""";
+        }
+
+        return $"""
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>{Global.AppName}-LaunchAgent</string>
+    <string>{label}</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/bin/sh</string>
-        <string>-c</string>
-        <string>if ! pgrep -x ""{appName}"" > /dev/null; then ""{exePath}""; fi</string>
-    </array>
+{programArgumentsXml}    </array>
     <key>RunAtLoad</key>
     <true/>
     <key>KeepAlive</key>
     <false/>
 </dict>
-</plist>";
+</plist>
+""";
     }
 
     #endregion macOS

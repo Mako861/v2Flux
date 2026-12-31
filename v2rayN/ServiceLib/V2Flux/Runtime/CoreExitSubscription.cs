@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux.Runtime;
 
 // A retained Mihomo can belong to successive pairs. A queued notification

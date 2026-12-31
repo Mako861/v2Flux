@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux.Application;
 
 internal enum TunActivationResult

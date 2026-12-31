@@ -2,6 +2,13 @@ using System.Text.Json.Nodes;
 
 namespace V2Flux.Core;
 
+// Shared by the two privileged TUN cores and the Linux output filter.
+// A stable value keeps the previous guard usable across core restarts.
+internal static class LinuxEgress
+{
+    internal const int SocketMark = 0x563246;
+}
+
 public sealed record UserRulesMarker(int StartIndex, int EndIndex, string? StartTag, string? EndTag)
 {
     public bool IsRange => EndIndex > StartIndex;

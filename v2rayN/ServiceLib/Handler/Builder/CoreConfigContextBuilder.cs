@@ -359,11 +359,11 @@ public class CoreConfigContextBuilder
     ///     Validates a single (non-group) node and, on success, adds it to the proxy map
     ///     and records any domain addresses that should bypass the proxy.
     /// </summary>
-    private static async Task<NodeValidatorResult> RegisterSingleNodeAsync(CoreConfigContext context, ProfileItem node)
+    private static Task<NodeValidatorResult> RegisterSingleNodeAsync(CoreConfigContext context, ProfileItem node)
     {
         if (node.ConfigType.IsGroupType())
         {
-            return NodeValidatorResult.Empty();
+            return Task.FromResult(NodeValidatorResult.Empty());
         }
 
         var nodeValidatorResult = NodeValidator.Validate(node, context.RunCoreType);
@@ -381,7 +381,8 @@ public class CoreConfigContextBuilder
             }
             try
             {
-                var fileContent = await File.ReadAllTextAsync(addressFileName);
+                // v2Flux: read encrypted custom outbound profiles.
+                var fileContent = ServiceLib.V2Flux.Security.V2FluxSecretFiles.ReadAllText(addressFileName);
                 context.CustomOutboundContent[node.IndexId] = fileContent;
             }
             catch
@@ -397,7 +398,7 @@ public class CoreConfigContextBuilder
         }
         if (!nodeValidatorResult.Success)
         {
-            return nodeValidatorResult;
+            return Task.FromResult(nodeValidatorResult);
         }
 
         context.AllProxiesMap[node.IndexId] = node;
@@ -440,7 +441,7 @@ public class CoreConfigContextBuilder
             context.ProtectDomainList.Add(dAddr);
         }
 
-        return nodeValidatorResult;
+        return Task.FromResult(nodeValidatorResult);
     }
 
     /// <summary>

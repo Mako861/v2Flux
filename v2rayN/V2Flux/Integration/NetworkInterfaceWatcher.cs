@@ -21,6 +21,8 @@ internal sealed class NetworkInterfaceWatcher : IDisposable
     private readonly Func<long> _getGeneration;
     private readonly Func<string, Task<ProfileItem?>> _getProfile;
     private readonly Func<ProfileItem, long, Task> _buildAndLoad;
+    private readonly Func<bool> _isTransitioning;
+    private readonly Func<string?> _getSelectedProfileId;
     private readonly TimeSpan _debounceDelay;
     private readonly object _gate = new();
     private Timer? _debounceTimer;
@@ -54,7 +56,9 @@ internal sealed class NetworkInterfaceWatcher : IDisposable
         Func<long> getGeneration,
         Func<string, Task<ProfileItem?>> getProfile,
         Func<ProfileItem, long, Task> buildAndLoad,
-        TimeSpan debounceDelay)
+        TimeSpan debounceDelay,
+        Func<bool>? isTransitioning = null,
+        Func<string?>? getSelectedProfileId = null)
     {
         _planStore = planStore;
         _detectInterface = detectInterface;
@@ -62,6 +66,8 @@ internal sealed class NetworkInterfaceWatcher : IDisposable
         _getProfile = getProfile;
         _buildAndLoad = buildAndLoad;
         _debounceDelay = debounceDelay;
+        _isTransitioning = isTransitioning ?? new Func<bool>(() => CoreManager.Instance.IsTransitioning);
+        _getSelectedProfileId = getSelectedProfileId ?? new Func<string?>(() => ConfigTextHandler.Config.IndexId);
     }
 
     public void UpdateActiveState()
@@ -151,24 +157,46 @@ internal sealed class NetworkInterfaceWatcher : IDisposable
 
     internal async Task CheckAndSwitchAsync()
     {
+        if (_isTransitioning())
+        {
+            return;
+        }
         // Capture a consistent (generation, running state, profileId) tuple before any await.
-        var expectedGeneration = _getGeneration();
         PlanState running;
         string currentInterface;
         string profileId;
+        long publishedGeneration;
+        bool hasRunning;
         lock (_planStore.SyncRoot)
         {
-            if (!_planStore.TryGetRunning(out running))
+            hasRunning = _planStore.TryGetRunning(out running);
+            if (hasRunning)
             {
-                UpdateActiveState();
-                return;
+                currentInterface = running.Plan.DirectInterface ?? string.Empty;
+                profileId = running.ProfileId ?? string.Empty;
+                publishedGeneration = running.PublishedGeneration;
             }
-            currentInterface = running.Plan.DirectInterface ?? string.Empty;
-            profileId = running.ProfileId ?? string.Empty;
+            else
+            {
+                currentInterface = string.Empty;
+                profileId = string.Empty;
+                publishedGeneration = 0;
+            }
         }
-        if (string.IsNullOrWhiteSpace(currentInterface))
+        if (!hasRunning || string.IsNullOrWhiteSpace(currentInterface))
         {
             UpdateActiveState();
+            return;
+        }
+
+        var expectedGeneration = publishedGeneration > 0 ? publishedGeneration : _getGeneration();
+        if (_getGeneration() != expectedGeneration)
+        {
+            return;
+        }
+        if (_getSelectedProfileId() is { Length: > 0 } selectedId
+            && !string.Equals(selectedId, profileId, StringComparison.Ordinal))
+        {
             return;
         }
 
@@ -196,7 +224,12 @@ internal sealed class NetworkInterfaceWatcher : IDisposable
         }
 
         // Discard stale background detection if the user switched/stopped profiles during await.
-        if (_getGeneration() != expectedGeneration)
+        if (_isTransitioning() || _getGeneration() != expectedGeneration)
+        {
+            return;
+        }
+        if (_getSelectedProfileId() is { Length: > 0 } selectedAfterAwait
+            && !string.Equals(selectedAfterAwait, profileId, StringComparison.Ordinal))
         {
             return;
         }
@@ -232,13 +265,17 @@ internal sealed class NetworkInterfaceWatcher : IDisposable
             }
             return;
         }
-        await CoreManager.Instance.LoadCore(
+        var loaded = await CoreManager.Instance.LoadCore(
             allResult.MainResult.Context,
             allResult.PreSocksResult?.Context,
             allowHotSwitch: true,
             showHotSwitchError: false,
             expectedGeneration: expectedGeneration,
             requestedProfileId: profile.IndexId);
+        if (!loaded && allResult.PreSocksResult?.Context.Node is { } unusedPre)
+        {
+            planStore.DiscardCandidate(unusedPre.IndexId, unusedPre.Port);
+        }
     }
 
     public void Dispose()

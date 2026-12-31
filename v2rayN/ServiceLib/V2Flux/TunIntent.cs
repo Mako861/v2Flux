@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux;
 
 public readonly record struct TunIntentSnapshot(long Revision, bool Desired);

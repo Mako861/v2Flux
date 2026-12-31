@@ -26,11 +26,8 @@ public static class UserRuleSyntax
 {
     public static IReadOnlyList<UserRuleSpan> Tokenize(string? line)
     {
-        var spans = new List<UserRuleSpan>();
-        if (string.IsNullOrWhiteSpace(line))
-        {
-            return spans;
-        }
+        if (string.IsNullOrWhiteSpace(line)) return Array.Empty<UserRuleSpan>();
+        var spans = new List<UserRuleSpan>(4);
 
         var start = 0;
         while (start < line.Length && char.IsWhiteSpace(line[start])) start++;
@@ -49,7 +46,7 @@ public static class UserRuleSyntax
             var bodyStart = start + markerLen;
             while (bodyStart < line.Length && char.IsWhiteSpace(line[bodyStart])) bodyStart++;
             if (bodyStart + 4 <= line.Length
-                && string.Equals(line.AsSpan(bodyStart, 4).ToString(), "off:", StringComparison.OrdinalIgnoreCase))
+                && line.AsSpan(bodyStart, 4).Equals("off:", StringComparison.OrdinalIgnoreCase))
             {
                 var prefixEnd = bodyStart + 4;
                 spans.Add(new UserRuleSpan(start, prefixEnd - start, UserRuleTokenKind.DisabledPrefix));
@@ -67,12 +64,13 @@ public static class UserRuleSyntax
         // itself may contain commas (^a{1,2}$, literal ",no-resolve") and has no
         // flags. Handle them before the generic CSV split.
         var firstComma = line.IndexOf(',', start, trimmedEnd - start);
+        string ruleType = string.Empty;
         if (firstComma >= 0)
         {
             var typeEnd = firstComma;
             while (typeEnd > start && char.IsWhiteSpace(line[typeEnd - 1])) typeEnd--;
-            var typeText = line[start..typeEnd];
-            if (UserRuleTextParser.SupportedTypes.Contains(typeText) && RuleValueUtil.IsRegexType(typeText))
+            ruleType = line[start..typeEnd];
+            if (UserRuleTextParser.SupportedTypes.Contains(ruleType) && RuleValueUtil.IsRegexType(ruleType))
             {
                 var lastComma = line.LastIndexOf(',', trimmedEnd - 1, trimmedEnd - start);
                 if (lastComma > firstComma)
@@ -109,32 +107,22 @@ public static class UserRuleSyntax
             }
         }
 
-        // Split on commas while keeping each field's span (leading/trailing spaces untouched).
-        var fields = new List<(int Start, int End)>();
+        var trimmed = new List<(int Start, int End)>(4);
         var fieldStart = 0;
         for (var i = 0; i <= line.Length; i++)
         {
-            if (i == line.Length || line[i] == ',')
-            {
-                fields.Add((fieldStart, i));
-                fieldStart = i + 1;
-            }
-        }
-
-        var trimmed = new List<(int Start, int End)>(fields.Count);
-        foreach (var (fs, fe) in fields)
-        {
-            var s = fs;
-            var e = fe;
-            while (s < e && char.IsWhiteSpace(line[s])) s++;
-            while (e > s && char.IsWhiteSpace(line[e - 1])) e--;
-            trimmed.Add((s, e));
+            if (i < line.Length && line[i] != ',') continue;
+            var end = i;
+            while (fieldStart < end && char.IsWhiteSpace(line[fieldStart])) fieldStart++;
+            while (end > fieldStart && char.IsWhiteSpace(line[end - 1])) end--;
+            trimmed.Add((fieldStart, end));
+            fieldStart = i + 1;
         }
 
         static bool IsBlank((int Start, int End) span) => span.Start >= span.End;
 
         if (trimmed.Count < 3 || IsBlank(trimmed[0]) || IsBlank(trimmed[1]) || IsBlank(trimmed[2])
-            || !UserRuleTextParser.SupportedTypes.Contains(line[trimmed[0].Start..trimmed[0].End]))
+            || !UserRuleTextParser.SupportedTypes.Contains(ruleType))
         {
             spans.Add(new UserRuleSpan(start, trimmedEnd - start, UserRuleTokenKind.Invalid));
             return spans;
@@ -156,7 +144,6 @@ public static class UserRuleSyntax
             return spans;
         }
 
-        var ruleType = line[trimmed[0].Start..trimmed[0].End];
         spans.Add(new UserRuleSpan(trimmed[0].Start, trimmed[0].End - trimmed[0].Start, UserRuleTokenKind.RuleType));
         spans.Add(new UserRuleSpan(trimmed[1].Start, trimmed[1].End - trimmed[1].Start, UserRuleTokenKind.Value));
         spans.Add(new UserRuleSpan(trimmed[2].Start, trimmed[2].End - trimmed[2].Start, policyKind));
@@ -166,8 +153,8 @@ public static class UserRuleSyntax
             {
                 continue;
             }
-            var flag = line[trimmed[i].Start..trimmed[i].End];
-            var kind = string.Equals(flag, "no-resolve", StringComparison.OrdinalIgnoreCase)
+            var flag = line.AsSpan(trimmed[i].Start, trimmed[i].End - trimmed[i].Start);
+            var kind = flag.Equals("no-resolve", StringComparison.OrdinalIgnoreCase)
                 && RuleValueUtil.SupportsNoResolve(ruleType)
                 ? UserRuleTokenKind.Flag
                 : UserRuleTokenKind.Invalid;

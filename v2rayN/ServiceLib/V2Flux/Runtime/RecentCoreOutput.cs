@@ -1,3 +1,4 @@
+#nullable enable
 using System.Collections.Concurrent;
 
 namespace ServiceLib.V2Flux.Runtime;

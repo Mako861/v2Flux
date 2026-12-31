@@ -1,3 +1,4 @@
+#nullable enable
 using ServiceLib.Enums;
 
 namespace ServiceLib.V2Flux;

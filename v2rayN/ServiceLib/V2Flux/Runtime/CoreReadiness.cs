@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux.Runtime;
 
 internal static class CoreReadiness
@@ -5,15 +6,6 @@ internal static class CoreReadiness
     private const string _tag = "CoreHandler";
     private static readonly TimeSpan TunReadyTimeout = TimeSpan.FromSeconds(30);
     private const int TunReadyPollMs = 75;
-    private static readonly HttpClient SharedControllerClient = new(new SocketsHttpHandler
-    {
-        UseProxy = false,
-        AllowAutoRedirect = false,
-        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-    })
-    {
-        Timeout = Timeout.InfiniteTimeSpan,
-    };
 
     /// <summary>
     /// Waits until the managed TUN adapter really exists. A successful core
@@ -22,8 +14,13 @@ internal static class CoreReadiness
     /// The probe bypasses the short cache so a just-created adapter is seen
     /// immediately and the happy path does not wait for the full timeout.
     /// </summary>
-    internal static async Task<bool> WaitForManagedTunAsync(CancellationToken token, Func<bool> pairAlive)
+    internal static async Task<bool> WaitForManagedTunAsync(
+        CancellationToken token,
+        Func<bool> pairAlive,
+        IReadOnlySet<string>? preExistingUtuns = null)
     {
+        // Hot switch and rollback keep the same core and must keep its adapter.
+        var activeDevice = TunInterfaceProbe.GetActiveTunDeviceName();
         var watch = System.Diagnostics.Stopwatch.StartNew();
         while (watch.Elapsed < TunReadyTimeout)
         {
@@ -36,7 +33,22 @@ internal static class CoreReadiness
             {
                 return false;
             }
-            if (TunInterfaceProbe.IsReady(V2FluxConstants.TunDeviceName))
+            if (OperatingSystem.IsMacOS())
+            {
+                if (preExistingUtuns is null)
+                {
+                    if (TunInterfaceProbe.IsUtunName(activeDevice) && TunInterfaceProbe.IsReady(activeDevice))
+                    {
+                        return true;
+                    }
+                }
+                else if (TunInterfaceProbe.TryDetectMacOsTunInterface(preExistingUtuns, out var detected))
+                {
+                    TunInterfaceProbe.SetActiveTunDeviceName(detected);
+                    return true;
+                }
+            }
+            else if (TunInterfaceProbe.IsReady(V2FluxConstants.TunDeviceName))
             {
                 return true;
             }
@@ -194,38 +206,6 @@ internal static class CoreReadiness
         catch (OperationCanceledException)
         {
             callerToken.ThrowIfCancellationRequested();
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Verifies that the local Mihomo controller actually responds to HTTP (not
-    /// merely accepts a TCP handshake on a hung socket).
-    /// </summary>
-    internal static async Task<bool> ProbeControllerHttpAsync(int port, string? secret, TimeSpan timeout, CancellationToken token)
-    {
-        if (port <= 0)
-        {
-            return false;
-        }
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeoutCts.CancelAfter(timeout);
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{port}/version");
-        if (!string.IsNullOrEmpty(secret))
-        {
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", secret);
-        }
-        try
-        {
-            using var response = await SharedControllerClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
-            return response.IsSuccessStatusCode;
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch
-        {
             return false;
         }
     }

@@ -1,3 +1,5 @@
+using ServiceLib.V2Flux.Application;
+
 namespace ServiceLib.Services;
 
 public partial class UpdateService(DownloadService downloadService, Config config, Func<bool, string, Task> updateFunc)
@@ -12,9 +14,12 @@ public partial class UpdateService(DownloadService downloadService, Config confi
     internal sealed record GuiUpdateTarget(string Rid, string Name);
     private sealed record GuiReleaseDownload(GitHubRelease Release, GitHubReleaseAsset Asset, string Page);
 
-    public Task<string?> CheckUpdateGuiN(bool preRelease, CancellationToken cancellationToken = default) =>
-        CheckUpdateGuiN(preRelease, GetInstalledGuiVersion(), GetGuiUpdateTarget(),
-            () => Utils.GetTempPath(Utils.GetGuid() + ".zip"), cancellationToken);
+    public Task<string?> CheckUpdateGuiN(bool preRelease, CancellationToken cancellationToken = default)
+    {
+        LocalGuiArchiveUpdate.CleanupUpdateArchives(Utils.GetTempPath(), minAge: TimeSpan.Zero);
+        return CheckUpdateGuiN(preRelease, GetInstalledGuiVersion(), GetGuiUpdateTarget(),
+            () => Utils.GetTempPath($"{LocalGuiArchiveUpdate.GitHubArchivePrefix}{Utils.GetGuid()}.zip"), cancellationToken);
+    }
 
     internal async Task<string?> CheckUpdateGuiN(bool preRelease, SemanticVersion installedVersion, GuiUpdateTarget? target,
         Func<string> getTemporaryPath, CancellationToken cancellationToken = default)
@@ -163,19 +168,22 @@ public partial class UpdateService(DownloadService downloadService, Config confi
     private static async Task<string> GetExpectedGuiSha256(HttpClient client, GuiReleaseDownload download,
         GuiUpdateTarget target, CancellationToken cancellationToken)
     {
-        var manifest = download.Release.Assets?.Find(asset => asset.Name == "release-manifest.json");
+        var manifest = target.Rid.StartsWith("osx-", StringComparison.Ordinal)
+            ? download.Release.Assets?.Find(asset => asset.Name == "release-manifest-macos.json")
+              ?? download.Release.Assets?.Find(asset => asset.Name == "release-manifest.json")
+            : download.Release.Assets?.Find(asset => asset.Name == "release-manifest.json");
+        var manifestName = manifest?.Name ?? "release-manifest.json";
         if (manifest is null)
         {
-            var digest = download.Asset.Digest;
-            if (digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) && IsSha256(digest[7..]))
+            if (TryGetAssetDigestSha256(download.Asset) is { } digestSha)
             {
-                return digest[7..];
+                return digestSha;
             }
             throw new InvalidDataException("Целостность ZIP не подтверждена: в релизе нет release-manifest.json и GitHub не указал SHA-256 файла.");
         }
         if (manifest.State is not (null or "uploaded") || !IsHttpsUrl(manifest.BrowserDownloadUrl))
         {
-            throw new InvalidDataException("Не удалось получить release-manifest.json этого релиза.");
+            throw new InvalidDataException($"Не удалось получить {manifestName} этого релиза.");
         }
 
         using var json = JsonDocument.Parse(await client.GetStringAsync(manifest.BrowserDownloadUrl, cancellationToken));
@@ -183,27 +191,42 @@ public partial class UpdateService(DownloadService downloadService, Config confi
             || GetJsonString(json.RootElement, "tag") != download.Release.TagName
             || !json.RootElement.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
         {
-            throw new InvalidDataException("Некорректный release-manifest.json или манифест другого релиза.");
+            throw new InvalidDataException($"Некорректный {manifestName} или манифест другого релиза.");
         }
 
         var matches = assets.EnumerateArray().Where(a => a.ValueKind == JsonValueKind.Object
             && GetJsonString(a, "rid") == target.Rid && GetJsonString(a, "name") == target.Name).ToList();
+        if (matches.Count == 0
+            && manifestName == "release-manifest.json"
+            && target.Rid.StartsWith("osx-", StringComparison.Ordinal)
+            && TryGetAssetDigestSha256(download.Asset) is { } fallbackSha)
+        {
+            return fallbackSha;
+        }
         if (matches.Count != 1)
         {
-            throw new InvalidDataException($"В release-manifest.json нет однозначной записи для {target.Name} ({target.Rid}).");
+            throw new InvalidDataException($"В {manifestName} нет однозначной записи для {target.Name} ({target.Rid}).");
         }
         var entry = matches[0];
         if (!entry.TryGetProperty("size", out var size) || size.ValueKind != JsonValueKind.Number
             || !size.TryGetInt64(out var expectedSize) || expectedSize != download.Asset.Size)
         {
-            throw new InvalidDataException($"Размер {target.Name} в release-manifest.json не совпадает с данными GitHub.");
+            throw new InvalidDataException($"Размер {target.Name} в {manifestName} не совпадает с данными GitHub.");
         }
         var sha256 = GetJsonString(entry, "sha256");
         if (!IsSha256(sha256))
         {
-            throw new InvalidDataException($"В release-manifest.json нет корректного SHA-256 для {target.Name}.");
+            throw new InvalidDataException($"В {manifestName} нет корректного SHA-256 для {target.Name}.");
         }
         return sha256!;
+    }
+
+    private static string? TryGetAssetDigestSha256(GitHubReleaseAsset asset)
+    {
+        var digest = asset.Digest;
+        return digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) && IsSha256(digest[7..])
+            ? digest[7..]
+            : null;
     }
 
     private static string? GetJsonString(JsonElement element, string property) =>

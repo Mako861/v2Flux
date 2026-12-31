@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using System.Text;
+using System.Buffers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -9,24 +9,39 @@ internal static class JsonSupport
 {
     public static string Hash(JsonNode node)
     {
-        var canonical = Canonicalize(node);
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            WriteCanonical(writer, node);
+        }
+        return Convert.ToHexStringLower(SHA256.HashData(buffer.WrittenSpan));
     }
 
-    private static string Canonicalize(JsonNode? node)
+    private static void WriteCanonical(Utf8JsonWriter writer, JsonNode? node)
     {
-        if (node is JsonObject obj)
+        switch (node)
         {
-            return "{" + string.Join(',', obj.OrderBy(x => x.Key, StringComparer.Ordinal)
-                .Select(x => $"\"{JsonEncodedText.Encode(x.Key)}\"" + ":" + Canonicalize(x.Value))) + "}";
+            case JsonObject obj:
+                writer.WriteStartObject();
+                foreach (var (name, value) in obj.OrderBy(x => x.Key, StringComparer.Ordinal))
+                {
+                    writer.WritePropertyName(name);
+                    WriteCanonical(writer, value);
+                }
+                writer.WriteEndObject();
+                break;
+            case JsonArray array:
+                writer.WriteStartArray();
+                foreach (var item in array) WriteCanonical(writer, item);
+                writer.WriteEndArray();
+                break;
+            case null:
+                writer.WriteNullValue();
+                break;
+            default:
+                node.WriteTo(writer);
+                break;
         }
-
-        if (node is JsonArray array)
-        {
-            return "[" + string.Join(',', array.Select(Canonicalize)) + "]";
-        }
-
-        return node?.ToJsonString() ?? "null";
     }
 
     public static string? String(JsonNode? node) => node is null ? null : node.GetValueKind() == JsonValueKind.String ? node.GetValue<string>() : node.ToString();

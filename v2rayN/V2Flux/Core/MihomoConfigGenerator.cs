@@ -60,6 +60,8 @@ public static class MihomoConfigGenerator
         var report = input.ConvertedRules.Report;
         builder.AppendLine($"# v2Flux routing conversion: skipped={report.Skipped.Count}, incomplete={Bool(report.Incomplete)}");
         builder.AppendLine("mode: rule");
+        if (OperatingSystem.IsLinux())
+            builder.AppendLine($"routing-mark: {LinuxEgress.SocketMark}");
         builder.AppendLine($"ipv6: {Bool(tun.IPv6)}");
         builder.AppendLine("log-level: info");
         builder.AppendLine("enable-process: true");

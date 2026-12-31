@@ -46,7 +46,7 @@ public partial class CoreManager
             var toPath = Utils.GetBinPath("");
             if (fromPath != toPath)
             {
-                FileUtils.CopyDirectory(fromPath, toPath, true, false);
+                BundleBinSync.SyncBundleBin(fromPath, toPath);
             }
         }
 
@@ -76,11 +76,13 @@ public partial class CoreManager
         }
     }
 
-    public bool IsManagedCoreRunning { get; private set; }
-    internal bool IsTransitioning => _lifecycle.IsTransitioning || _applyingRules;
+    private volatile bool _isManagedCoreRunning;
+    public bool IsManagedCoreRunning { get => _isManagedCoreRunning; private set => _isManagedCoreRunning = value; }
+    public bool IsTransitioning => _lifecycle.IsTransitioning || _applyingRules;
     internal bool IsStopping => _lifecycle.IsStopping;
     private volatile bool _applyingRules;
-    internal string? LastError { get; private set; }
+    private volatile string? _lastError;
+    internal string? LastError { get => _lastError; private set => _lastError = value; }
     internal EventChannel<RxVoid> RuntimeChanged { get; } = new();
 
     internal void ReportPreparationFailure(long generation, string error)
@@ -114,7 +116,7 @@ public partial class CoreManager
 
     /// <summary>True only when a managed pair is running and its TUN adapter is actually up.</summary>
     public bool IsTunInterfacePresent
-        => _runningPairUsesTun && ServiceLib.Common.TunInterfaceProbe.IsUp(ServiceLib.V2Flux.V2FluxConstants.TunDeviceName);
+        => _runningPairUsesTun && ServiceLib.Common.TunInterfaceProbe.IsUp(ServiceLib.Common.TunInterfaceProbe.GetActiveTunDeviceName());
 
     /// <summary>Invalidates queued and in-flight loads without stopping the current pair.</summary>
     public void CancelPendingLoad() => _lifecycle.CancelPendingLoad();
@@ -215,7 +217,7 @@ public partial class CoreManager
     {
         StopTunWatchdog();
         var watchdog = new TunWatchdog();
-        _tunWatchdog = watchdog;
+        Volatile.Write(ref _tunWatchdog, watchdog);
         _ = watchdog.RunAsync(_startedAtUtc, () => CanMonitorTun(watchdog), NotifyRuntimeChanged, () => HandleTunLostAsync(watchdog));
     }
 
@@ -238,7 +240,7 @@ public partial class CoreManager
             {
                 return;
             }
-            if (TunInterfaceProbe.IsUp(V2FluxConstants.TunDeviceName, fresh: true))
+            if (TunInterfaceProbe.IsUp(TunInterfaceProbe.GetActiveTunDeviceName(), fresh: true))
             {
                 return;
             }
@@ -418,6 +420,8 @@ public partial class CoreManager
         IsManagedCoreRunning = false;
         _runningPairUsesTun = false;
         _runningMainConfigContent = null;
+        _transitionGuardPending = false;
+        TunInterfaceProbe.ResetActiveTunDeviceName();
         AppManager.Instance.RunningCoreType = default;
         CoreConfigCandidate.DeleteRuntimeFile(Utils.GetBinConfigPath(Global.CoreConfigFileName));
         CoreConfigCandidate.DeleteRuntimeFile(Utils.GetBinConfigPath(Global.CorePreConfigFileName));
@@ -694,13 +698,11 @@ public partial class CoreManager
             {
                 _linuxSudo = true;
                 await CoreAdminManager.Instance.Init(_config, _updateFunc);
-                Task<ProcessService?> launch;
                 lock (_lifecycle.RequestLock)
                 {
                     token.ThrowIfCancellationRequested();
-                    launch = CoreAdminManager.Instance.RunProcessAsLinuxSudo(fileName, coreInfo, configPath);
                 }
-                return await launch;
+                return await CoreAdminManager.Instance.RunProcessAsLinuxSudo(fileName, coreInfo, configPath);
             }
 
             return await RunProcessNormal(fileName, coreInfo, configPath, displayLog, token, stdinConfigContent);

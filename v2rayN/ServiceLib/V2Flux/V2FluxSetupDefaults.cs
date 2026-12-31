@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux;
 
 public static class V2FluxSetupDefaults

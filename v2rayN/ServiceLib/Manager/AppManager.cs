@@ -82,12 +82,10 @@ public sealed class AppManager
             Environment.SetEnvironmentVariable("DOTNET_EnableWriteXorExecute", "0", EnvironmentVariableTarget.User);
         }
 
-        SQLiteHelper.Instance.CreateTable<SubItem>();
+        SQLiteHelper.Instance.EnsureSubscriptionSchema();
         SQLiteHelper.Instance.CreateTable<ProfileItem>();
         SQLiteHelper.Instance.MigrateV2FluxManagedFlag();
-        var migratedFiles = ServiceLib.V2Flux.Security.V2FluxSecretFiles.MigrateLegacyProfileFiles(
-            SQLiteHelper.Instance.GetCustomProfileAddresses(),
-            Utils.GetConfigPath());
+        var migratedFiles = SQLiteHelper.Instance.MigrateProfilesOnce(Utils.GetConfigPath());
         if (migratedFiles > 0)
         {
             Logging.SaveLog($"v2Flux security: migrated {migratedFiles} legacy custom profile file(s) to encrypted storage");

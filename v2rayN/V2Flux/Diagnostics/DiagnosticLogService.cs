@@ -191,7 +191,8 @@ public static partial class DiagnosticSanitizer
     private static bool IsKnownDiagnosticName(string token) => token is
         nameof(InvalidOperationException) or nameof(ArgumentNullException) or nameof(ArgumentOutOfRangeException)
         or nameof(OperationCanceledException) or nameof(ObjectDisposedException) or nameof(UnauthorizedAccessException)
-        or nameof(TaskCanceledException) or nameof(DirectoryNotFoundException) or nameof(NotSupportedException)
+        or nameof(TaskCanceledException) or nameof(DirectoryNotFoundException) or nameof(FileNotFoundException)
+        or nameof(System.Net.Http.HttpRequestException) or nameof(NotSupportedException)
         or nameof(NullReferenceException) or "NetworkInterfaceWatcher";
 
     private static bool IsEncodedKey(string token)

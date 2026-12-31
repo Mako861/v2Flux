@@ -1,3 +1,4 @@
+#nullable enable
 using System.Net;
 using System.Net.NetworkInformation;
 
@@ -104,7 +105,7 @@ internal sealed class TunWatchdog : IDisposable
                     _misses = 0;
                     continue;
                 }
-                var present = TunInterfaceProbe.IsUp(V2FluxConstants.TunDeviceName, fresh: true);
+                var present = TunInterfaceProbe.IsUp(TunInterfaceProbe.GetActiveTunDeviceName(), fresh: true);
                 var tunChanged = present != _tunPresent;
                 _tunPresent = present;
                 var portsChanged = PortCheckDue(tunChanged) && RefreshPorts();

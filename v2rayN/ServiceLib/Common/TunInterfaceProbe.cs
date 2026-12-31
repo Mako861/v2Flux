@@ -30,6 +30,120 @@ public static class TunInterfaceProbe
     private static string? _fallbackDevice;
     private static DateTime _fallbackAtUtc = DateTime.MinValue;
     private static bool _fallbackValue;
+    private static string? _activeTunDeviceName;
+
+    public static string GetActiveTunDeviceName()
+        => Volatile.Read(ref _activeTunDeviceName) ?? ServiceLib.V2Flux.V2FluxConstants.TunDeviceName;
+
+    public static void SetActiveTunDeviceName(string? deviceName)
+    {
+        var normalized = string.IsNullOrWhiteSpace(deviceName) ? null : deviceName.Trim();
+        Volatile.Write(ref _activeTunDeviceName, normalized);
+    }
+
+    public static void ResetActiveTunDeviceName()
+        => Volatile.Write(ref _activeTunDeviceName, null);
+
+    public static HashSet<string> SnapshotUtunInterfaces()
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (IsUtunName(nic.Name))
+                {
+                    result.Add(nic.Name);
+                }
+            }
+        }
+        catch
+        {
+            // Return an empty snapshot on restricted systems.
+        }
+        return result;
+    }
+
+    public static bool TryDetectMacOsTunInterface(IReadOnlySet<string>? existingUtuns, out string? detectedDevice)
+    {
+        detectedDevice = null;
+        try
+        {
+            var candidates = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback && IsUtunName(nic.Name))
+                .Select(nic => (nic.Name, (IReadOnlyList<IPAddress>)nic.GetIPProperties().UnicastAddresses.Select(a => a.Address).ToArray()))
+                .ToArray();
+            detectedDevice = SelectMacOsTunInterface(candidates, existingUtuns);
+            return detectedDevice is not null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    internal static string? SelectMacOsTunInterface(
+        IEnumerable<(string Name, IReadOnlyList<IPAddress> Addresses)> candidates,
+        IReadOnlySet<string>? existingUtuns)
+    {
+        string? newAnyUsable = null;
+        string? reusedMihomoRange = null;
+        foreach (var (name, addresses) in candidates)
+        {
+            if (!IsUtunName(name) || !HasUsableIp(addresses))
+            {
+                continue;
+            }
+            var isNew = existingUtuns is null || !existingUtuns.Contains(name);
+            var hasMihomoRange = HasMihomoTunIpv4(addresses);
+            if (isNew && hasMihomoRange)
+            {
+                return name;
+            }
+            if (isNew && newAnyUsable is null)
+            {
+                newAnyUsable = name;
+            }
+            else if (!isNew && hasMihomoRange && reusedMihomoRange is null)
+            {
+                reusedMihomoRange = name;
+            }
+        }
+        return newAnyUsable ?? reusedMihomoRange;
+    }
+
+    public static bool IsUtunName(string? name)
+    {
+        if (string.IsNullOrEmpty(name) || !name.StartsWith("utun", StringComparison.OrdinalIgnoreCase) || name.Length <= 4)
+        {
+            return false;
+        }
+        for (var i = 4; i < name.Length; i++)
+        {
+            if (!char.IsAsciiDigit(name[i]))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool HasMihomoTunIpv4(IEnumerable<IPAddress> addresses)
+    {
+        foreach (var address in addresses)
+        {
+            if (address.AddressFamily == AddressFamily.InterNetwork)
+            {
+                var bytes = address.GetAddressBytes();
+                // Mihomo / sing-tun default fake-ip / TUN subnet: 198.18.0.0/15.
+                if (bytes[0] == 198 && (bytes[1] & 0xFE) == 18)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 
     public static bool IsUp(string? deviceName, bool fresh = false)
     {
@@ -162,6 +276,10 @@ public static class TunInterfaceProbe
     /// </summary>
     internal static bool MatchesAdapter(string? name, string? description, string deviceName)
     {
+        if (IsUtunName(deviceName))
+        {
+            return string.Equals(name, deviceName, StringComparison.OrdinalIgnoreCase);
+        }
         return (name?.Contains(deviceName, StringComparison.OrdinalIgnoreCase) ?? false)
             || (description?.Contains(deviceName, StringComparison.OrdinalIgnoreCase) ?? false);
     }

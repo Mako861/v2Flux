@@ -1410,38 +1410,44 @@ public class Utils
     {
         try
         {
-            if (IsWindows() || IsMacOS())
-            {
-                return false;
-            }
-
             var exePath = GetExePath();
             var baseDir = string.IsNullOrEmpty(exePath) ? StartupPath() : Path.GetDirectoryName(exePath) ?? "";
-            var p = baseDir.Replace('\\', '/');
-
-            if (string.IsNullOrEmpty(p))
-            {
-                return false;
-            }
-
-            if (p.StartsWith("/opt/v2rayN", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (p.StartsWith("/usr/lib/v2rayN", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (p.StartsWith("/usr/share/v2rayN", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
+            return IsPackagedInstallPath(baseDir, IsWindows(), IsMacOS());
         }
         catch
         {
         }
+        return false;
+    }
+
+    internal static bool IsPackagedInstallPath(string? baseDir, bool isWindows, bool isMacOs)
+    {
+        if (isWindows || string.IsNullOrEmpty(baseDir))
+        {
+            return false;
+        }
+
+        var p = baseDir.Replace('\\', '/');
+        if (isMacOs)
+        {
+            return p.Contains(".app/Contents/MacOS", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (p.StartsWith("/opt/v2rayN", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (p.StartsWith("/usr/lib/v2rayN", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (p.StartsWith("/usr/share/v2rayN", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         return false;
     }
 

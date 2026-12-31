@@ -55,7 +55,7 @@ internal sealed class ConfigViewService(PlanStore planStore)
                 protectPort,
                 RandomNumberGenerator.GetBytes(16),
                 item.SourceHash,
-                Config.V2FluxItem?.DirectXrayEgress != false
+                ManagedConfigInputs.ShouldUseDirectXrayEgress(Config)
                     ? PhysicalInterfaceDetector.DetectDefaultInterface(V2FluxConstants.TunDeviceName)
                     : null));
             var (converted, serverDomains) = ManagedConfigInputs.ConvertRouting(item.Source, adapted.Plan, adapted.OutboundProtocols);
@@ -183,10 +183,16 @@ internal sealed class ConfigViewService(PlanStore planStore)
     {
         if (planStore.RunningSnapshot() is { } state)
         {
-            return BuildRulesSnapshot(
+            var effective = !string.IsNullOrWhiteSpace(state.GeneratedMihomoYaml)
+                ? ParseEffectiveMihomoYaml(state.GeneratedMihomoYaml)
+                : ParseConvertedLines(state.Converted.Lines);
+            return new ActiveProfileRulesSnapshot(
                 string.IsNullOrWhiteSpace(state.ProfileName) ? "v2Flux" : state.ProfileName,
-                fromRunningPlan: true,
-                state.Converted);
+                FromRunningPlan: true,
+                state.Converted.Report.Incomplete,
+                effective,
+                state.Converted.Report.Skipped.Select(CommentLine).ToList(),
+                state.Converted.Report.Warnings.Select(CommentLine).ToList());
         }
 
         if (fallbackProfile is null
@@ -208,7 +214,7 @@ internal sealed class ConfigViewService(PlanStore planStore)
             {
                 return null;
             }
-            var (bridgePort, protectPort, _) = ResolvePreviewPorts();
+            var (bridgePort, protectPort, controllerPort) = ResolvePreviewPorts();
             var adapted = XrayConfigAdapter.Adapt(item.Source, new AdapterOptions(
                 bridgePort,
                 "rules-view-" + Guid.NewGuid().ToString("N"),
@@ -216,15 +222,35 @@ internal sealed class ConfigViewService(PlanStore planStore)
                 protectPort,
                 RandomNumberGenerator.GetBytes(16),
                 item.SourceHash,
-                Config.V2FluxItem?.DirectXrayEgress != false
+                ManagedConfigInputs.ShouldUseDirectXrayEgress(Config)
                     ? PhysicalInterfaceDetector.DetectDefaultInterface(V2FluxConstants.TunDeviceName)
                     : null));
-            var (converted, _) = ManagedConfigInputs.ConvertRouting(item.Source, adapted.Plan, adapted.OutboundProtocols);
+            var (converted, serverDomains) = ManagedConfigInputs.ConvertRouting(item.Source, adapted.Plan, adapted.OutboundProtocols);
+            var tun = ManagedConfigInputs.BuildTunSettings(Config.TunModeItem, Config.V2FluxItem);
+            var xrayProcessPath = ManagedConfigInputs.ResolveXrayProcessPath();
+            var mode = ResolvePreviewMode(Config, globalRulesText: null);
+            var userRules = UserRuleTextParser.Parse(Config.V2FluxItem?.UserRulesText, MihomoConfigGenerator.ProxyName);
+            var globalRules = UserRuleTextParser.Parse(Config.V2FluxItem?.GlobalRulesText, MihomoConfigGenerator.ProxyName);
+            var yaml = MihomoConfigGenerator.Generate(new MihomoGenerationInput(
+                adapted.Plan,
+                converted,
+                userRules,
+                mode,
+                tun,
+                serverDomains,
+                controllerPort,
+                xrayProcessPath,
+                ManagedConfigInputs.NewControllerSecret(),
+                GlobalUserRules: globalRules,
+                IncludeSubscriptionRejectInGlobal: Config.V2FluxItem?.GlobalIncludeSubscriptionReject != false));
             var profileName = string.IsNullOrWhiteSpace(fallbackProfile.Remarks) ? item.Remarks : fallbackProfile.Remarks;
-            return BuildRulesSnapshot(
+            return new ActiveProfileRulesSnapshot(
                 string.IsNullOrWhiteSpace(profileName) ? "v2Flux" : profileName,
-                fromRunningPlan: false,
-                converted);
+                FromRunningPlan: false,
+                converted.Report.Incomplete,
+                ParseEffectiveMihomoYaml(yaml),
+                converted.Report.Skipped.Select(CommentLine).ToList(),
+                converted.Report.Warnings.Select(CommentLine).ToList());
         }
         catch (Exception ex)
         {
@@ -233,17 +259,107 @@ internal sealed class ConfigViewService(PlanStore planStore)
         }
     }
 
-    private static ActiveProfileRulesSnapshot BuildRulesSnapshot(
-        string profileName,
-        bool fromRunningPlan,
-        ConvertedRules converted)
-        => new(
-            profileName,
-            fromRunningPlan,
-            converted.Report.Incomplete,
-            ParseConvertedLines(converted.Lines),
-            converted.Report.Skipped.Select(CommentLine).ToList(),
-            converted.Report.Warnings.Select(CommentLine).ToList());
+    internal static IReadOnlyList<SubscriptionRuleEntry> ParseEffectiveMihomoYaml(string yaml)
+    {
+        if (string.IsNullOrWhiteSpace(yaml))
+        {
+            return [];
+        }
+
+        var result = new List<SubscriptionRuleEntry>();
+        var regions = new Stack<string>();
+        var inRules = false;
+        var order = 0;
+
+        foreach (var raw in yaml.Split('\n'))
+        {
+            var trimmed = raw.Trim();
+            if (!inRules)
+            {
+                if (trimmed == "rules:")
+                {
+                    inRules = true;
+                }
+                continue;
+            }
+
+            if (trimmed.Length == 0)
+            {
+                continue;
+            }
+            if (!raw.StartsWith(' ') && !raw.StartsWith('\t') && !trimmed.StartsWith('#') && !trimmed.StartsWith('-'))
+            {
+                break;
+            }
+
+            if (trimmed.StartsWith("#region", StringComparison.OrdinalIgnoreCase))
+            {
+                var title = trimmed.Length > 7 ? trimmed[7..].Trim() : string.Empty;
+                regions.Push(CommentLine(title));
+                continue;
+            }
+            if (trimmed.StartsWith("#endregion", StringComparison.OrdinalIgnoreCase))
+            {
+                if (regions.Count > 0)
+                {
+                    regions.Pop();
+                }
+                continue;
+            }
+            if (trimmed.StartsWith('#') || !trimmed.StartsWith('-'))
+            {
+                continue;
+            }
+
+            var line = trimmed[1..].Trim();
+            if (line.Length >= 2 && line[0] == '\'' && line[^1] == '\'')
+            {
+                line = line[1..^1].Replace("''", "'");
+            }
+            else if (line.Length >= 2 && line[0] == '"' && line[^1] == '"')
+            {
+                line = line[1..^1];
+            }
+
+            var flags = string.Empty;
+            if (line.EndsWith(",no-resolve", StringComparison.OrdinalIgnoreCase))
+            {
+                flags = "no-resolve";
+                line = line[..^11];
+            }
+
+            var firstComma = line.IndexOf(',');
+            if (firstComma <= 0)
+            {
+                continue;
+            }
+            var lastComma = line.LastIndexOf(',');
+            string type;
+            string value;
+            string rawPolicy;
+            if (lastComma == firstComma)
+            {
+                type = line[..firstComma].Trim();
+                value = string.Empty;
+                rawPolicy = line[(firstComma + 1)..].Trim();
+            }
+            else
+            {
+                type = line[..firstComma].Trim();
+                value = line[(firstComma + 1)..lastComma].Trim();
+                rawPolicy = line[(lastComma + 1)..].Trim();
+            }
+
+            var policy = string.Equals(rawPolicy, MihomoConfigGenerator.ProxyName, StringComparison.OrdinalIgnoreCase)
+                ? "PROXY"
+                : rawPolicy;
+
+            order++;
+            result.Add(new(order, regions.Count > 0 ? regions.Peek() : string.Empty, type, value, policy, flags, IsMarker: false));
+        }
+
+        return result;
+    }
 
     internal static IReadOnlyList<SubscriptionRuleEntry> ParseConvertedLines(IReadOnlyList<string> lines)
     {
@@ -337,19 +453,19 @@ internal sealed class ConfigViewService(PlanStore planStore)
                 return null;
             }
             var fallbackPath = Utils.GetBinConfigPath(Global.CorePreConfigFileName);
-            if (!File.Exists(fallbackPath))
+            if (!TryReadDiskSnapshot(fallbackPath, out var fallbackYaml, out var fallbackCapturedAt))
             {
                 fallbackPath = Path.Combine(Utils.GetBinConfigPath(), "v2flux-archive", "latest-configPre.yaml");
-            }
-            if (!File.Exists(fallbackPath))
-            {
-                return null;
+                if (!TryReadDiskSnapshot(fallbackPath, out fallbackYaml, out fallbackCapturedAt))
+                {
+                    return null;
+                }
             }
             return new LoadedCoreConfig(
                 "Mihomo",
-                MaskSecrets(File.ReadAllText(fallbackPath)),
+                MaskSecrets(fallbackYaml),
                 "файл конфигурации (снимок в памяти недоступен)",
-                new DateTimeOffset(File.GetLastWriteTimeUtc(fallbackPath), TimeSpan.Zero),
+                fallbackCapturedAt,
                 null,
                 [
                     "Снимок конфигурации в памяти недоступен; показан файл configPre.json с диска. После hot-reload он может быть устаревшим.",
@@ -365,12 +481,10 @@ internal sealed class ConfigViewService(PlanStore planStore)
         if (string.IsNullOrWhiteSpace(yaml))
         {
             var path = Utils.GetBinConfigPath(Global.CorePreConfigFileName);
-            if (!File.Exists(path))
+            if (!TryReadDiskSnapshot(path, out yaml, out capturedAt))
             {
                 return null;
             }
-            yaml = File.ReadAllText(path);
-            capturedAt = new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
         }
         var notes = new List<string>();
         if (state.RulesConfirmationPending)
@@ -395,6 +509,22 @@ internal sealed class ConfigViewService(PlanStore planStore)
             state.MihomoHotReloaded);
     }
 
+    internal static bool TryReadDiskSnapshot(string path, out string content, out DateTimeOffset lastWriteUtc)
+    {
+        content = string.Empty;
+        lastWriteUtc = default;
+        try
+        {
+            content = File.ReadAllText(path);
+            lastWriteUtc = new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public LoadedCoreConfig? GetLoadedXrayConfig()
     {
         if (planStore.RunningSnapshot() is not { } state)
@@ -404,15 +534,15 @@ internal sealed class ConfigViewService(PlanStore planStore)
                 return null;
             }
             var fallbackPath = Utils.GetBinConfigPath(Global.CoreConfigFileName);
-            if (!File.Exists(fallbackPath))
+            if (!TryReadDiskSnapshot(fallbackPath, out var rawFallbackJson, out var fallbackCapturedAt))
             {
                 fallbackPath = Path.Combine(Utils.GetBinConfigPath(), "v2flux-archive", "latest-config.json");
+                if (!TryReadDiskSnapshot(fallbackPath, out rawFallbackJson, out fallbackCapturedAt))
+                {
+                    return null;
+                }
             }
-            if (!File.Exists(fallbackPath))
-            {
-                return null;
-            }
-            var fallbackJson = FormatMaskedJson(File.ReadAllText(fallbackPath));
+            var fallbackJson = FormatMaskedJson(rawFallbackJson);
             if (fallbackJson is null)
             {
                 return null;
@@ -421,7 +551,7 @@ internal sealed class ConfigViewService(PlanStore planStore)
                 "Xray",
                 fallbackJson,
                 "файл конфигурации (снимок в памяти недоступен)",
-                new DateTimeOffset(File.GetLastWriteTimeUtc(fallbackPath), TimeSpan.Zero),
+                fallbackCapturedAt,
                 null,
                 [
                     "Снимок конфигурации в памяти недоступен; показан файл config.json с диска.",
@@ -438,12 +568,10 @@ internal sealed class ConfigViewService(PlanStore planStore)
         if (string.IsNullOrWhiteSpace(json))
         {
             var path = Utils.GetBinConfigPath(Global.CoreConfigFileName);
-            if (!File.Exists(path))
+            if (!TryReadDiskSnapshot(path, out json, out capturedAt))
             {
                 return null;
             }
-            json = File.ReadAllText(path);
-            capturedAt = new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
         }
         var formatted = FormatMaskedJson(json);
         if (formatted is null)

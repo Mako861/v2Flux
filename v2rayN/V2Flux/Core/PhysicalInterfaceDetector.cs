@@ -24,7 +24,9 @@ public static class PhysicalInterfaceDetector
         "wintun", "utun", "tun", "tap", "wireguard", "tailscale", "zerotier",
         "vethernet", "hyper-v", "vmware", "virtualbox", "vbox", "docker",
         "br-", "veth", "wsl", "nordlynx", "proton", "cloudflare", "warp",
-        "radmin", "hamachi", "npcap"
+        "radmin", "hamachi", "npcap",
+        // macOS virtual / peer-to-peer / tunnel interfaces.
+        "bridge", "vmnet", "awdl", "llw", "anpi", "feth", "gif", "stf", "ipsec"
     ];
 
     public static string? DetectDefaultInterface(string? tunDeviceName = null)
@@ -181,6 +183,15 @@ public static class PhysicalInterfaceDetector
                 return candidates.Select(c => metrics.TryGetValue(c.Name, out var metric)
                     ? c with { DefaultMetric = metric } : c).ToList();
             }
+            if (OperatingSystem.IsMacOS())
+            {
+                var defaultIf = TryGetMacOsDefaultInterface();
+                if (!string.IsNullOrWhiteSpace(defaultIf))
+                {
+                    return candidates.Select(c => string.Equals(c.Name, defaultIf, StringComparison.OrdinalIgnoreCase)
+                        ? c with { DefaultMetric = 0 } : c).ToList();
+                }
+            }
             if (OperatingSystem.IsWindows())
             {
                 // IPv4 only. MIB_IPFORWARDROW.dwForwardMetric1 includes the interface cost.
@@ -202,6 +213,63 @@ public static class PhysicalInterfaceDetector
             // Keep the gateway and link heuristics when route information is unavailable.
         }
         return candidates;
+    }
+
+    internal static string? ParseMacOsDefaultRouteInterface(string output)
+    {
+        if (string.IsNullOrWhiteSpace(output))
+        {
+            return null;
+        }
+        foreach (var raw in output.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("interface:", StringComparison.OrdinalIgnoreCase))
+            {
+                var name = line["interface:".Length..].Trim();
+                return name.Length > 0 ? name : null;
+            }
+        }
+        return null;
+    }
+
+    private static string? TryGetMacOsDefaultInterface()
+    {
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "/sbin/route",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            psi.ArgumentList.Add("-n");
+            psi.ArgumentList.Add("get");
+            psi.ArgumentList.Add("default");
+            using var proc = System.Diagnostics.Process.Start(psi);
+            if (proc is null)
+            {
+                return null;
+            }
+            var outputTask = proc.StandardOutput.ReadToEndAsync();
+            var errorTask = proc.StandardError.ReadToEndAsync();
+            if (!proc.WaitForExit(1500))
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { /* Best-effort cleanup on timeout. */ }
+                return null;
+            }
+            if (!Task.WaitAll([outputTask, errorTask], 500) || proc.ExitCode != 0)
+            {
+                return null;
+            }
+            return ParseMacOsDefaultRouteInterface(outputTask.Result);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     internal static Dictionary<string, uint> LinuxMetrics(IEnumerable<string> lines)

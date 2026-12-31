@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux.Runtime;
 
 internal static class CoreConfigValidator
@@ -12,8 +13,9 @@ internal static class CoreConfigValidator
             var configHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(configContent)));
             return BuildValidationKeyCore(coreType, configHash, exe);
         }
-        catch
+        catch (Exception ex)
         {
+            ServiceLib.Common.Logging.SaveLog($"v2Flux config validation cache unavailable: {ex.GetType().Name}");
             return string.Empty;
         }
     }
@@ -25,8 +27,9 @@ internal static class CoreConfigValidator
             var configHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(configFile)));
             return BuildValidationKeyCore(coreType, configHash, exe);
         }
-        catch
+        catch (Exception ex)
         {
+            ServiceLib.Common.Logging.SaveLog($"v2Flux config validation cache unavailable: {ex.GetType().Name}");
             return string.Empty;
         }
     }
@@ -50,8 +53,9 @@ internal static class CoreConfigValidator
                         var info = new FileInfo(path);
                         return $"{info.Length}:{info.LastWriteTimeUtc.Ticks};";
                     }
-                    catch
+                    catch (Exception ex)
                     {
+                        ServiceLib.Common.Logging.SaveLog($"v2Flux asset fingerprint unavailable: {ex.GetType().Name}");
                         return string.Empty;
                     }
                 }));
@@ -81,7 +85,7 @@ internal static class CoreConfigValidator
         }
 
         var cacheKey = !string.IsNullOrWhiteSpace(semanticKey)
-            ? BuildValidationKeyCore(coreType, $"semantic:{semanticKey}", exe!)
+            ? TryBuildSemanticValidationKey(coreType, semanticKey, exe!)
             : BuildValidationKeyForContent(coreType, configContent, exe!);
         var env = info?.Environment ?? new Dictionary<string, string?>();
         return await RunValidationProcessAsync(
@@ -117,13 +121,26 @@ internal static class CoreConfigValidator
         }
 
         var cacheKey = !string.IsNullOrWhiteSpace(semanticKey)
-            ? BuildValidationKeyCore(coreType, $"semantic:{semanticKey}", exe!)
+            ? TryBuildSemanticValidationKey(coreType, semanticKey, exe!)
             : BuildValidationKey(coreType, configFile, exe!);
         var args = coreType == ECoreType.mihomo
             ? new[] { "-t", "-f", configFile, "-d", Utils.GetBinPath("") }
             : new[] { "run", "-test", "-c", configFile };
         var env = info?.Environment ?? new Dictionary<string, string?>();
         return await RunValidationProcessAsync(coreType, exe!, args, env, cacheKey, stdinContent: null, token);
+    }
+
+    internal static string TryBuildSemanticValidationKey(ECoreType coreType, string semanticKey, string exe)
+    {
+        try
+        {
+            return BuildValidationKeyCore(coreType, $"semantic:{semanticKey}", exe);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Logging.SaveLog($"{_tag}: semantic validation key fallback (no cache): {ex.GetType().Name}");
+            return string.Empty;
+        }
     }
 
     private static async Task<(bool Success, string? Message)> RunValidationProcessAsync(
@@ -162,6 +179,12 @@ internal static class CoreConfigValidator
             token.ThrowIfCancellationRequested();
 
             using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("Validator did not start.");
+            // Process.StandardInput is a synchronous OS pipe; kill the child on
+            // timeout/cancellation so the read end closes and unblocks WriteAsync.
+            using var killRegistration = timeout.Token.Register(() =>
+            {
+                try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { /* Best-effort kill on validation timeout/cancel. */ }
+            });
             // Start reading stdout/stderr before writing stdin to avoid pipe deadlocks.
             var stdoutTask = ReadBoundedLinesAsync(process.StandardOutput, 25, 4096, timeout.Token);
             var stderrTask = ReadBoundedLinesAsync(process.StandardError, 25, 4096, timeout.Token);
@@ -177,6 +200,10 @@ internal static class CoreConfigValidator
                     }
                     catch (IOException)
                     {
+                        if (timeout.IsCancellationRequested)
+                        {
+                            throw new OperationCanceledException(timeout.Token);
+                        }
                         // Child exited early (Broken pipe / pipe ended) while rejecting the config;
                         // continue to WaitForExitAsync so stderr/stdout diagnostics are collected.
                     }
@@ -286,6 +313,7 @@ internal static class CoreConfigValidator
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+            // Return the output collected before the drain deadline.
         }
         return lines;
     }

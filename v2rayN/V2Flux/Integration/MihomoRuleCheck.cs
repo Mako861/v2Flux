@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
 using V2Flux.Core;
 
@@ -186,7 +187,8 @@ internal sealed record MihomoRuleCheck(int Count, int Start, IReadOnlyList<UserR
             case "AND":
             case "OR":
             case "NOT":
-                return live.Length > 0 && string.Equals(expected, live, StringComparison.OrdinalIgnoreCase);
+                return live.Length > 0
+                    && string.Equals(NormalizeCompositePayload(expected), NormalizeCompositePayload(live), StringComparison.OrdinalIgnoreCase);
             default:
                 return string.Equals(expected, live, StringComparison.OrdinalIgnoreCase);
         }
@@ -205,6 +207,75 @@ internal sealed record MihomoRuleCheck(int Count, int Start, IReadOnlyList<UserR
             }
         }
         return value;
+    }
+
+    private static string NormalizeCompositePayload(string payload)
+    {
+        var sb = new StringBuilder(payload.Length);
+        var i = 0;
+        while (i < payload.Length)
+        {
+            if (payload[i] == '(')
+            {
+                var depth = 0;
+                var end = -1;
+                var hasNestedParen = false;
+                for (var j = i; j < payload.Length; j++)
+                {
+                    if (payload[j] == '(')
+                    {
+                        depth++;
+                        if (j > i) hasNestedParen = true;
+                    }
+                    else if (payload[j] == ')')
+                    {
+                        depth--;
+                        if (depth == 0)
+                        {
+                            end = j;
+                            break;
+                        }
+                    }
+                }
+                if (end > i + 1 && !hasNestedParen)
+                {
+                    var clause = payload[(i + 1)..end];
+                    sb.Append('(');
+                    sb.Append(NormalizeLeafClause(clause));
+                    sb.Append(')');
+                    i = end + 1;
+                    continue;
+                }
+            }
+            sb.Append(payload[i]);
+            i++;
+        }
+        return sb.ToString();
+    }
+
+    private static string NormalizeLeafClause(string clause)
+    {
+        var comma = clause.IndexOf(',');
+        if (comma <= 0)
+        {
+            return clause.Trim();
+        }
+        var rawType = clause[..comma].Trim().ToUpperInvariant();
+        var rawValue = clause[(comma + 1)..].Trim();
+        var normalizedType = rawType switch
+        {
+            "IP-CIDR6" => "IP-CIDR",
+            "SRC-IP-CIDR6" => "SRC-IP-CIDR",
+            _ => rawType,
+        };
+        var normalizedValue = normalizedType switch
+        {
+            "DST-PORT" or "SRC-PORT" or "IN-PORT" => NormalizePort(rawValue),
+            "IP-CIDR" or "SRC-IP-CIDR" when TryParseCanonicalCidr(rawValue, out _, out var net, out var prefix)
+                => $"{new IPAddress(net)}/{prefix}",
+            _ => rawValue,
+        };
+        return $"{normalizedType},{normalizedValue}";
     }
 
     private static bool TryParseCanonicalCidr(string value, out AddressFamily family, out byte[] maskedBytes, out int prefixLength)
@@ -231,7 +302,7 @@ internal sealed record MihomoRuleCheck(int Count, int Start, IReadOnlyList<UserR
                 return false;
             }
             ipText = value[..slash].Trim();
-            if (!int.TryParse(value[(slash + 1)..].Trim(), out prefixLength))
+            if (!int.TryParse(value[(slash + 1)..].Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out prefixLength))
             {
                 return false;
             }

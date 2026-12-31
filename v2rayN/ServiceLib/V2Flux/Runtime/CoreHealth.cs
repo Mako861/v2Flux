@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux.Runtime;
 
 internal static class CoreHealth
@@ -6,7 +7,7 @@ internal static class CoreHealth
 
     internal static Status Evaluate(ConnectionSnapshot snapshot)
     {
-        if (snapshot.HardGuardArmed)
+        if (snapshot.HardGuardArmed && snapshot.GuardProblem)
         {
             return new(ClientHealthState.Error, "⛔ Сеть заблокирована (Kill Switch)",
                 "Нажмите «Снять KS» или выключите Kill Switch, чтобы вернуть сеть.");
@@ -18,8 +19,16 @@ internal static class CoreHealth
         }
         if (snapshot.Stage is ConnectionStage.Connecting or ConnectionStage.Switching or ConnectionStage.Disconnecting)
         {
-            return new(ClientHealthState.Info, "ℹ️ Применяем…",
-                "Обновляем состояние туннеля и ядер.");
+            return snapshot.HardGuardArmed
+                ? new(ClientHealthState.Info, "ℹ️ Перезапуск TUN (Kill Switch)…",
+                    "Kill Switch временно защищает сеть, пока перезапускается туннель.")
+                : new(ClientHealthState.Info, "ℹ️ Применяем…",
+                    "Обновляем состояние туннеля и ядер.");
+        }
+        if (snapshot.HardGuardArmed)
+        {
+            return new(ClientHealthState.Error, "⛔ Сеть заблокирована (Kill Switch)",
+                "Нажмите «Снять KS» или выключите Kill Switch, чтобы вернуть сеть.");
         }
         if (!snapshot.DesiredTun && snapshot.LastError != "stop-failed")
         {

@@ -14,6 +14,7 @@ namespace V2Flux.Integration;
 /// </summary>
 internal static class ConfigSecretMasker
 {
+    private static readonly JsonSerializerOptions ViewJsonOptions = new() { WriteIndented = true };
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(150);
 
     private static readonly HashSet<string> JsonSecretKeys = new(StringComparer.OrdinalIgnoreCase)
@@ -58,7 +59,7 @@ internal static class ConfigSecretMasker
     };
 
     private static readonly Regex YamlSecretLine = new(
-        """^(?<prefix>[ \t]*(?:-[ \t]+)*(?<quote>["']?)(?:password|secret|private-key|public-key|username|uuid|auth|psk|short-id|short-ids|shortids)\k<quote>[ \t]*:)(?=[ \t]|\r?$)""" +
+        """^(?<prefix>[ \t]*(?:-[ \t]+)*(?<quote>["']?)(?:password|secret|secretkey|private-key|privatekey|public-key|publickey|pre-shared-key|presharedkey|username|user|pass|uuid|auth|auth-str|obfs-password|psk|short-id|short-ids|shortids|shortid|token)\k<quote>[ \t]*:)(?=[ \t]|\r?$)""" +
         """(?<spacing>[ \t]*)(?<value>"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:''|[^'\r\n])*'|[^\r\n]*?)""" +
         """(?<suffix>[ \t]*(?:[ \t]#[^\r\n]*)?)(?=\r?$)""",
         RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
@@ -72,7 +73,7 @@ internal static class ConfigSecretMasker
         RegexTimeout);
 
     private static readonly Regex IpTokenRegex = new(
-        @"(?<![\w.:%-])(?:\[[0-9a-f:.]+(?:%[0-9a-z_.~-]+)?\]|[0-9]{1,3}(?:\.[0-9]{1,3}){3}|[0-9a-f:]*:[0-9a-f:]+)(?![\w.:%-])",
+        @"(?<![\w.:%-])(?:\[[0-9a-f:.]+(?:%[0-9a-z_.~-]+)?\](?::[0-9]{1,5})?|[0-9]{1,3}(?:\.[0-9]{1,3}){3}(?::[0-9]{1,5})?|[0-9a-f:]*:[0-9a-f:]+)(?![\w.:%-])",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         RegexTimeout);
 
@@ -125,7 +126,7 @@ internal static class ConfigSecretMasker
                 return null;
             }
             MaskJsonNode(node, keyContext: false, idContext: false, headersContext: false, maskNetworkIdentifiers: false);
-            return node.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+            return node.ToJsonString(ViewJsonOptions);
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException)
         {
@@ -398,7 +399,20 @@ internal static class ConfigSecretMasker
         var bare = token;
         if (bare.StartsWith('[') && bare.IndexOf(']') is > 0 and var close)
         {
+            var suffix = bare[(close + 1)..];
+            if (suffix.Length > 0 && !IsValidPortSuffix(suffix))
+            {
+                return false;
+            }
             bare = bare[1..close];
+        }
+        else
+        {
+            var colon = bare.LastIndexOf(':');
+            if (colon > 0 && bare.IndexOf(':') == colon && IsValidPortSuffix(bare[colon..]))
+            {
+                bare = bare[..colon];
+            }
         }
         var zone = bare.IndexOf('%');
         if (zone > 0)
@@ -413,4 +427,10 @@ internal static class ConfigSecretMasker
             && IPAddress.TryParse(bare, out var ipv4)
             && ipv4.AddressFamily == AddressFamily.InterNetwork;
     }
+
+    private static bool IsValidPortSuffix(string suffix)
+        => suffix.Length is >= 2 and <= 6
+            && suffix[0] == ':'
+            && int.TryParse(suffix.AsSpan(1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var port)
+            && port is >= 0 and <= 65535;
 }

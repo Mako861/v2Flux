@@ -331,7 +331,20 @@ public partial class StatusBarViewModel : MyReactiveObject
 
         #endregion AppEvents
 
-        _ = Init();
+        // v2Flux: observe asynchronous startup failures.
+        _ = InitializeSafelyAsync();
+    }
+
+    private async Task InitializeSafelyAsync()
+    {
+        try
+        {
+            await Init();
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("Status bar initialization failed", ex);
+        }
     }
 
     private async Task Init()

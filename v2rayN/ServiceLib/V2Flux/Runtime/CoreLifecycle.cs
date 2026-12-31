@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux.Runtime;
 
 /// <summary>One queue per CoreManager. Register intent before waiting for the running operation.</summary>

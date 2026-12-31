@@ -26,13 +26,16 @@ internal static class ConfigArchiveService
         }
     }
 
-    // One pending sanitized snapshot per kind. The first caller drains both
-    // slots inline so uncontended writes are visible when generation returns.
+    internal static Task WaitForArchiveIdleAsync() => Writer.WaitForIdleAsync();
+
+    // One pending sanitized snapshot per kind. Draining runs on a background
+    // thread so callers (including core startup) never block on archive disk I/O.
     internal sealed class ArchiveQueue(Action<string, string, string> write)
     {
         private readonly Queue<string> _order = new();
         private readonly Dictionary<string, (string Text, string Hash)> _pending = new();
         private bool _writing;
+        private Task _drainTask = Task.CompletedTask;
 
         internal void Submit(string kind, string sanitized, string hash)
         {
@@ -43,10 +46,25 @@ internal static class ConfigArchiveService
                 _pending[kind] = (sanitized, hash);
                 if (_writing) return;
                 _writing = true;
+                _drainTask = Task.Run(DrainLoop);
             }
+        }
 
+        internal Task WaitForIdleAsync()
+        {
+            lock (_order)
+            {
+                return _drainTask;
+            }
+        }
+
+        private void DrainLoop()
+        {
             while (true)
             {
+                string kind;
+                string sanitized;
+                string hash;
                 lock (_order)
                 {
                     if (_order.Count == 0)
@@ -154,7 +172,7 @@ internal static class ConfigArchiveService
         }
         catch
         {
-            try { File.Delete(tmp); } catch { }
+            try { File.Delete(tmp); } catch (Exception cleanup) { Logging.SaveLog($"v2Flux archive cleanup failed: {cleanup.GetType().Name}"); }
             throw;
         }
     }

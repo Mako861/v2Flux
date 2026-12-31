@@ -67,7 +67,8 @@ public static class XrayConfigAdapter
             var protocol = JsonSupport.StrictString(outbound["protocol"]);
             if (string.Equals(tag, "v2fl-protect", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(protocol, "blackhole", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(protocol, "dns", StringComparison.OrdinalIgnoreCase))
+                || string.Equals(protocol, "dns", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(protocol, "loopback", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -183,22 +184,36 @@ public static class XrayConfigAdapter
         var sockopt = stream["sockopt"] as JsonObject ?? new JsonObject();
         stream["sockopt"] = sockopt;
         RequireCanonicalKeys(sockopt, "dialerProxy", "domainStrategy", "interface");
-        if (sockopt["dialerProxy"] is not null)
+        if (sockopt["dialerProxy"] is { } dialerNode)
         {
-            if (isMain)
+            if (JsonSupport.StrictString(dialerNode) is { } dialerStr && string.IsNullOrWhiteSpace(dialerStr))
             {
-                report.Skipped.Add("Main outbound already has streamSettings.sockopt.dialerProxy; adaptation refused.");
-                throw new InvalidOperationException(report.Skipped[0]);
+                RemoveKeyVariants(sockopt, "dialerProxy");
             }
-            return;
+            else
+            {
+                if (isMain)
+                {
+                    report.Skipped.Add("Main outbound already has streamSettings.sockopt.dialerProxy; adaptation refused.");
+                    throw new InvalidOperationException(report.Skipped[0]);
+                }
+                return;
+            }
         }
         if (directInterface is not null)
         {
+            if (OperatingSystem.IsLinux())
+            {
+                RemoveKeyVariants(sockopt, "mark");
+                sockopt["mark"] = LinuxEgress.SocketMark;
+            }
             sockopt["interface"] = directInterface;
             sockopt["domainStrategy"] = "AsIs";
         }
         else
         {
+            RemoveKeyVariants(sockopt, "interface");
+            RemoveKeyVariants(sockopt, "mark");
             sockopt["dialerProxy"] = "v2fl-protect";
             sockopt["domainStrategy"] = "AsIs";
         }

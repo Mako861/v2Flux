@@ -1,3 +1,4 @@
+#nullable enable
 using System.Text.Json.Nodes;
 using ServiceLib.Common;
 using ServiceLib.Enums;
@@ -106,10 +107,18 @@ public static class V2FluxManagedSpeedtest
         return false;
     }
 
-    public static async Task AppendManagedItemsAsync(
+    public static Task AppendManagedItemsAsync(
         ESpeedActionType actionType,
         List<ProfileItem> selecteds,
         List<ServerTestItem> lstSelected)
+        => AppendManagedItemsAsync(actionType, selecteds, lstSelected,
+            ServiceLib.Handler.Data.ConfigDbQuery.GetProfileItemsByIndexIdsAsMap);
+
+    internal static async Task AppendManagedItemsAsync(
+        ESpeedActionType actionType,
+        List<ProfileItem> selecteds,
+        List<ServerTestItem> lstSelected,
+        Func<IEnumerable<string>, Task<Dictionary<string, ProfileItem>>> loadProfiles)
     {
         var existingIds = lstSelected.Select(x => x.IndexId).ToHashSet(StringComparer.Ordinal);
         var ids = selecteds
@@ -122,7 +131,7 @@ public static class V2FluxManagedSpeedtest
             return;
         }
 
-        var profileMap = await ServiceLib.Handler.Data.ConfigDbQuery.GetProfileItemsByIndexIdsAsMap(ids);
+        var profileMap = await loadProfiles(ids);
         for (var i = 0; i < selecteds.Count; i++)
         {
             var it = selecteds[i];
@@ -200,7 +209,11 @@ public static class V2FluxManagedSpeedtest
         return false;
     }
 
-    public static RetResult GenerateBatchedXrayConfig(List<ServerTestItem> managedItems, string? outputPath)
+    public static RetResult GenerateBatchedXrayConfig(
+        List<ServerTestItem> managedItems,
+        string? outputPath,
+        string? directInterfaceOverride = null,
+        int? linuxMarkOverride = null)
     {
         var ret = new RetResult(false);
         if (managedItems.Count == 0)
@@ -208,6 +221,9 @@ public static class V2FluxManagedSpeedtest
             ret.Msg = "No managed profiles selected.";
             return ret;
         }
+
+        var directInterface = ResolveDirectInterface(directInterfaceOverride);
+        var linuxMark = ResolveLinuxMark(linuxMarkOverride, directInterface);
 
         var (lstIpEndPoints, lstTcpConns) = Utils.GetActiveNetworkInfo();
         var usedPorts = new HashSet<int>();
@@ -302,12 +318,19 @@ public static class V2FluxManagedSpeedtest
                     proxySettings["tag"] = prefix + psTag;
                 }
 
+                var hasChainedDialer = false;
                 if (clone["streamSettings"] is JsonObject streamSettings
                     && streamSettings["sockopt"] is JsonObject sockopt
                     && TryReadString(sockopt["dialerProxy"]) is { Length: > 0 } dpTag
                     && localTags.Contains(dpTag))
                 {
                     sockopt["dialerProxy"] = prefix + dpTag;
+                    hasChainedDialer = true;
+                }
+
+                if (directInterface is not null && !hasChainedDialer && !NonProxyProtocols.Contains(protocol))
+                {
+                    ApplyDirectEgressSockopt(clone, directInterface, linuxMark);
                 }
 
                 FlattenLegacyOutbound(clone);
@@ -398,8 +421,9 @@ public static class V2FluxManagedSpeedtest
             var text = ServiceLib.V2Flux.Security.V2FluxSecretFiles.ReadAllText(path);
             return JsonNode.Parse(text) as JsonObject;
         }
-        catch
+        catch (Exception ex)
         {
+            ServiceLib.Common.Logging.SaveLog($"v2Flux speed test profile read failed: {ex.GetType().Name}");
             return null;
         }
     }
@@ -510,5 +534,51 @@ public static class V2FluxManagedSpeedtest
             }
         }
         return 0;
+    }
+
+    private static string? ResolveDirectInterface(string? directInterfaceOverride)
+    {
+        if (directInterfaceOverride is not null)
+        {
+            return string.IsNullOrWhiteSpace(directInterfaceOverride) ? null : directInterfaceOverride.Trim();
+        }
+        var config = ConfigTextHandler.Config;
+        if (config?.TunModeItem?.EnableTun != true || !(config.V2FluxItem?.DirectXrayEgress ?? true))
+        {
+            return null;
+        }
+        var running = V2FluxHost.Plan.RunningDirectInterface;
+        return string.IsNullOrWhiteSpace(running) ? null : running.Trim();
+    }
+
+    private static int? ResolveLinuxMark(int? linuxMarkOverride, string? directInterface)
+    {
+        if (directInterface is null)
+        {
+            return null;
+        }
+        if (linuxMarkOverride is > 0)
+        {
+            return linuxMarkOverride;
+        }
+        return V2FluxHost.Plan.LinuxEgressSocketMark is > 0 and var mark ? mark : null;
+    }
+
+    private static void ApplyDirectEgressSockopt(JsonObject outbound, string directInterface, int? linuxMark)
+    {
+        var stream = outbound["streamSettings"] as JsonObject ?? new JsonObject();
+        outbound["streamSettings"] = stream;
+        var sockopt = stream["sockopt"] as JsonObject ?? new JsonObject();
+        stream["sockopt"] = sockopt;
+        if (TryReadString(sockopt["dialerProxy"]) is { } dp && string.IsNullOrWhiteSpace(dp))
+        {
+            sockopt.Remove("dialerProxy");
+        }
+        sockopt["interface"] = directInterface;
+        sockopt["domainStrategy"] = "AsIs";
+        if (linuxMark is > 0)
+        {
+            sockopt["mark"] = linuxMark.Value;
+        }
     }
 }

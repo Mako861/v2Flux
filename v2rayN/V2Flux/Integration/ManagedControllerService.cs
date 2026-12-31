@@ -144,6 +144,7 @@ internal sealed class ManagedControllerService
                 if (planStore.TryGetRunning(out var running) && ReferenceEquals(running, state)
                     && ReferenceEquals(running.PendingRuleCheck, pendingCheck))
                 {
+                    running.ConfigSemanticHash ??= running.PendingPreviousSemanticHash;
                     running.ClearPendingReload();
                 }
             }
@@ -239,6 +240,7 @@ internal sealed class ManagedControllerService
                 running.PendingMihomoYaml = yaml;
                 running.PendingMode = appliedMode.ToString();
                 running.PendingConfigSemanticHash = semanticHash;
+                running.PendingPreviousSemanticHash ??= running.ConfigSemanticHash;
                 running.PendingAttemptAtUtc = DateTimeOffset.UtcNow;
                 running.ConfigSemanticHash = null;
             }
@@ -276,6 +278,7 @@ internal sealed class ManagedControllerService
                 if (planStore.TryGetRunning(out var running) && ReferenceEquals(running, state)
                     && ReferenceEquals(running.PendingRuleCheck, check))
                 {
+                    running.ConfigSemanticHash ??= running.PendingPreviousSemanticHash;
                     running.ClearPendingReload();
                 }
             }
@@ -298,8 +301,10 @@ internal sealed class ManagedControllerService
         MihomoRuleCheck newCheck,
         MihomoRuleCheck? oldCheck)
     {
+        var sawOld = false;
         for (var attempt = 0; attempt < 2; attempt++)
         {
+            sawOld = false;
             if (attempt > 0 && _verifyRetryDelay > TimeSpan.Zero)
             {
                 await Task.Delay(_verifyRetryDelay);
@@ -317,7 +322,8 @@ internal sealed class ManagedControllerService
                 }
                 if (oldCheck?.Matches(rules) == true)
                 {
-                    return ReloadVerifyStatus.ConfirmedOld;
+                    sawOld = true;
+                    continue;
                 }
             }
             catch (Exception ex)
@@ -325,7 +331,7 @@ internal sealed class ManagedControllerService
                 LogFailure(nameof(MihomoRuleCheck), ex);
             }
         }
-        return ReloadVerifyStatus.Unconfirmed;
+        return sawOld ? ReloadVerifyStatus.ConfirmedOld : ReloadVerifyStatus.Unconfirmed;
     }
 
     public async Task<bool> SetFindProcessModeAsync(string mode)

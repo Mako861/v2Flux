@@ -54,7 +54,8 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
             var tagYamlStr1 = "!<str>";
             var tagYamlStr2 = "__strn__";
             var tagYamlStr3 = "!!str";
-            var txtFile = await File.ReadAllTextAsync(addressFileName);
+            // v2Flux: read encrypted custom Clash/Mihomo profiles.
+            var txtFile = ServiceLib.V2Flux.Security.V2FluxSecretFiles.ReadAllText(addressFileName);
             txtFile = txtFile.Replace(tagYamlStr1, tagYamlStr2);
 
             //YAML anchors

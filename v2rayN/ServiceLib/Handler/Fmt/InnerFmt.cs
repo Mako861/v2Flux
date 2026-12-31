@@ -238,7 +238,8 @@ public class InnerFmt : BaseFmt
             }
             if (!customOutboundFilePath.IsNullOrEmpty()
                 && File.Exists(customOutboundFilePath)
-                && File.ReadAllText(customOutboundFilePath) is { Length: > 0 } customOutboundContent
+                // v2Flux: read encrypted custom outbound profiles.
+                && ServiceLib.V2Flux.Security.V2FluxSecretFiles.ReadAllText(customOutboundFilePath) is { Length: > 0 } customOutboundContent
                 && JsonUtils.ParseJson(customOutboundContent) is (JsonObject or JsonArray) and { } customOutboundNode)
             {
                 jsonObj["CustomOutboundObj"] = customOutboundNode;

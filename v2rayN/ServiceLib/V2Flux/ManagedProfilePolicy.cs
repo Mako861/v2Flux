@@ -1,3 +1,4 @@
+#nullable enable
 using ServiceLib.Models.Entities;
 
 namespace ServiceLib.V2Flux;

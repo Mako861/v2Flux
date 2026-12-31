@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux.Runtime;
 
 /// <summary>Tracks the controller change independently of the on-disk files.</summary>

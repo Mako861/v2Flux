@@ -66,10 +66,13 @@ public sealed class PlanState
     /// </summary>
     public bool RulesConfirmationPending { get; set; }
 
+    public long PublishedGeneration { get; set; }
+
     internal MihomoRuleCheck? PendingRuleCheck { get; set; }
     public string? PendingMihomoYaml { get; set; }
     public string? PendingMode { get; set; }
     public string? PendingConfigSemanticHash { get; set; }
+    public string? PendingPreviousSemanticHash { get; set; }
     public DateTimeOffset? PendingAttemptAtUtc { get; set; }
 
     // Published routing data is immutable. Reload replaces the snapshot fields
@@ -83,6 +86,7 @@ public sealed class PlanState
         PendingMihomoYaml = null;
         PendingMode = null;
         PendingConfigSemanticHash = null;
+        PendingPreviousSemanticHash = null;
         PendingAttemptAtUtc = null;
     }
 }

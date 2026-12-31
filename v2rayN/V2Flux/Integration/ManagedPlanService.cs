@@ -49,7 +49,7 @@ internal sealed class ManagedPlanService(PlanStore planStore, Action<string, str
             excluded.Add(bridgePort);
             var protectPort = PortUtils.GetFreeLoopbackPort(ManagedConfigInputs.DefaultProtectPort, excluded);
 
-            var directInterface = (config.V2FluxItem?.DirectXrayEgress ?? true)
+            var directInterface = ManagedConfigInputs.ShouldUseDirectXrayEgress(config)
                 ? PhysicalInterfaceDetector.DetectDefaultInterface(V2FluxConstants.TunDeviceName)
                 : null;
             Logging.SaveLog($"v2Flux Xray egress: {(directInterface is not null ? $"direct via '{directInterface}'" : "fallback SOCKS5 v2fl-protect")}");
@@ -92,31 +92,35 @@ internal sealed class ManagedPlanService(PlanStore planStore, Action<string, str
 
     public RetResult GenerateAdaptedXrayConfig(ProfileItem node, string fileName)
     {
-        lock (planStore.GenerationGate) return Adapt(node);
+        RetResult result;
+        (string Kind, string Content, string Hash)? pendingArchive;
+        lock (planStore.GenerationGate) (result, pendingArchive) = Adapt(node);
+        if (pendingArchive is { } item) _archive(item.Kind, item.Content, item.Hash);
+        return result;
     }
 
-    private RetResult Adapt(ProfileItem node)
+    private (RetResult Result, (string Kind, string Content, string Hash)? Archive) Adapt(ProfileItem node)
     {
         try
         {
             if (!ManagedProfilePolicy.IsManagedProfile(node))
             {
-                return Failure("Profile is not managed by v2Flux.");
+                return (Failure("Profile is not managed by v2Flux."), null);
             }
             if (!planStore.TryGet(node.IndexId, out var state))
             {
-                return Failure("v2Flux runtime plan was not initialized.");
+                return (Failure("v2Flux runtime plan was not initialized."), null);
             }
 
             lock (planStore.SyncRoot)
             {
-                if (!planStore.IsCandidate(state)) return Failure("Xray candidate changed.");
+                if (!planStore.IsCandidate(state)) return (Failure("Xray candidate changed."), null);
                 state.IsAdapted = false;
             }
             var sourcePath = ManagedConfigInputs.ResolveSourcePath(node.Address);
             if (!File.Exists(sourcePath))
             {
-                return Failure("v2Flux source configuration was not found.");
+                return (Failure("v2Flux source configuration was not found."), null);
             }
 
             var item = XrayPayloadParser.Parse(ServiceLib.V2Flux.Security.V2FluxSecretFiles.ReadAllText(sourcePath)).FirstOrDefault()
@@ -140,28 +144,31 @@ internal sealed class ManagedPlanService(PlanStore planStore, Action<string, str
             var json = adapted.Config.ToJsonString();
             lock (planStore.SyncRoot)
             {
-                if (!planStore.IsCandidate(state)) return Failure("Xray candidate changed.");
+                if (!planStore.IsCandidate(state)) return (Failure("Xray candidate changed."), null);
                 state.Plan = adapted.Plan;
                 state.Converted = converted;
                 state.ServerDomainsOrIps = serverDomains;
                 state.AdaptedXrayJson = json;
                 state.IsAdapted = true;
             }
-            _archive("config", json, adapted.Plan.SourceHash);
-            if (!planStore.IsCandidate(state)) return Failure("Xray candidate changed.");
 
-            return new RetResult(true, "v2Flux Xray configuration generated.", json);
+            return (new RetResult(true, "v2Flux Xray configuration generated.", json), ("config", json, adapted.Plan.SourceHash));
         }
         catch (Exception ex)
         {
             LogFailure(nameof(GenerateAdaptedXrayConfig), ex);
-            return Failure("Failed to generate v2Flux Xray configuration.");
+            return (Failure("Failed to generate v2Flux Xray configuration."), null);
         }
     }
 
     public RetResult GenerateMihomoConfig(CoreConfigContext preContext, string fileName)
     {
-        lock (planStore.GenerationGate) return GeneratePre(preContext);
+        RetResult result;
+        (string Kind, string Content, string Hash)? pendingArchive;
+        Func<RetResult>? commitPrepared;
+        lock (planStore.GenerationGate) (result, pendingArchive, commitPrepared) = GeneratePre(preContext);
+        if (pendingArchive is { } item) _archive(item.Kind, item.Content, item.Hash);
+        return commitPrepared is not null ? commitPrepared() : result;
     }
 
     public bool IsCandidateRedundant(ProfileItem preNode)
@@ -218,7 +225,7 @@ internal sealed class ManagedPlanService(PlanStore planStore, Action<string, str
         }
     }
 
-    private RetResult GeneratePre(CoreConfigContext preContext)
+    private (RetResult Result, (string Kind, string Content, string Hash)? Archive, Func<RetResult>? CommitPrepared) GeneratePre(CoreConfigContext preContext)
     {
         try
         {
@@ -226,7 +233,7 @@ internal sealed class ManagedPlanService(PlanStore planStore, Action<string, str
             var found = string.IsNullOrEmpty(node.IndexId) ? planStore.TryGet(node.Port, out var state) : planStore.TryGet(node.IndexId, out state);
             if (!found || !state.IsAdapted || node.Port != state.Plan.BridgePort)
             {
-                return Failure("v2Flux runtime plan was not found for the Mihomo pre-core.");
+                return (Failure("v2Flux runtime plan was not found for the Mihomo pre-core."), null, null);
             }
 
             // v2RayN UI exposes Default/disabled/native/hijack; Mihomo only
@@ -271,25 +278,30 @@ internal sealed class ManagedPlanService(PlanStore planStore, Action<string, str
             yaml = header + yaml;
             MihomoConfigGenerator.ValidateYaml(yaml);
             var hash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules, includeRejectInGlobal);
-            _archive("configPre", yaml, state.Plan.SourceHash);
-            lock (planStore.SyncRoot)
-            {
-                if (!planStore.IsCandidate(state)) return Failure("Mihomo candidate changed.");
-                state.GeneratedMihomoYaml = yaml;
-                state.RuleCheck = check;
-                state.MihomoHotReloaded = false;
-                state.ControllerPort = controllerPort;
-                state.TunFingerprint = ManagedConfigInputs.TunFingerprint(tun);
-                state.Mode = mode.ToString();
-                state.ConfigSemanticHash = hash;
-                planStore.MarkPrepared(state);
-            }
-            return new RetResult(true, "v2Flux Mihomo configuration generated.", yaml);
+            return (
+                new RetResult(true, "v2Flux Mihomo configuration generated.", yaml),
+                ("configPre", yaml, state.Plan.SourceHash),
+                () =>
+                {
+                    lock (planStore.SyncRoot)
+                    {
+                        if (!planStore.IsCandidate(state)) return Failure("Mihomo candidate changed.");
+                        state.GeneratedMihomoYaml = yaml;
+                        state.RuleCheck = check;
+                        state.MihomoHotReloaded = false;
+                        state.ControllerPort = controllerPort;
+                        state.TunFingerprint = ManagedConfigInputs.TunFingerprint(tun);
+                        state.Mode = mode.ToString();
+                        state.ConfigSemanticHash = hash;
+                        planStore.MarkPrepared(state);
+                    }
+                    return new RetResult(true, "v2Flux Mihomo configuration generated.", yaml);
+                });
         }
         catch (Exception ex)
         {
             LogFailure(nameof(GenerateMihomoConfig), ex);
-            return Failure("Failed to generate v2Flux Mihomo configuration.");
+            return (Failure("Failed to generate v2Flux Mihomo configuration."), null, null);
         }
     }
 
@@ -374,6 +386,7 @@ internal sealed class ManagedPlanService(PlanStore planStore, Action<string, str
             }
 
             state.LoadedAtUtc = DateTimeOffset.UtcNow;
+            state.PublishedGeneration = ServiceLib.Manager.CoreManager.Instance.LoadGeneration;
             state.MihomoReloadedAtUtc = null;
             state.MihomoHotReloaded = false;
             state.ClearPendingReload();
@@ -413,6 +426,7 @@ internal sealed class ManagedPlanService(PlanStore planStore, Action<string, str
             // The old pair was just restored/reloaded; both configs are current
             // again and the old "hot-reloaded" marker must not linger.
             state.LoadedAtUtc = DateTimeOffset.UtcNow;
+            state.PublishedGeneration = ServiceLib.Manager.CoreManager.Instance.LoadGeneration;
             state.MihomoReloadedAtUtc = null;
             state.MihomoHotReloaded = false;
             state.ClearPendingReload();

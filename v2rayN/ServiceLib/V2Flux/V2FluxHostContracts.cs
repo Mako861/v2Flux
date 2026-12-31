@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux;
 
 /// <summary>
@@ -55,6 +56,12 @@ public interface IV2FluxPlanHost
 
     /// <summary>Protect-listener port of the currently running managed plan.</summary>
     int? RunningProtectPort { get; }
+
+    /// <summary>Physical direct egress interface of the running managed plan, if active.</summary>
+    string? RunningDirectInterface => null;
+
+    /// <summary>Linux fwmark used for direct egress exemptions, or null on non-Linux platforms.</summary>
+    int? LinuxEgressSocketMark => null;
 
     // Only the published managed pair can serve application downloads.
     WebProxy? CreateRunningProxy() => null;

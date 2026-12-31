@@ -18,6 +18,17 @@ internal static class ManagedConfigInputs
     internal const int PreviewControllerPort = 9090;
 
     /// <summary>
+    /// On Linux managed Xray runs unprivileged (no sudo / CAP_NET_ADMIN), so SO_MARK and
+    /// SO_BINDTODEVICE fail and nftables meta skuid 0 drops direct Xray packets. Route via
+    /// the local v2fl-protect listener on root Mihomo unless the caller is privileged.
+    /// </summary>
+    internal static bool ShouldUseDirectXrayEgress(Config config)
+        => ShouldUseDirectXrayEgress(config, OperatingSystem.IsLinux(), Environment.IsPrivilegedProcess);
+
+    internal static bool ShouldUseDirectXrayEgress(Config config, bool isLinux, bool isPrivileged)
+        => (config.V2FluxItem?.DirectXrayEgress ?? true) && (!isLinux || isPrivileged);
+
+    /// <summary>
     /// Converts the source routing rules and server domains exactly like the
     /// running plan does, without reading or writing any plan state. Shared by
     /// adaptation and the pre-start preview so both stay semantically identical.

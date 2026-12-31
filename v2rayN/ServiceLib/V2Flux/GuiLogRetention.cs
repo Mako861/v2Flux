@@ -1,3 +1,4 @@
+#nullable enable
 using System.Globalization;
 
 namespace ServiceLib.V2Flux;

@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux.Runtime;
 
 // Parallel starts can both fail before their processes are attached to the pair.

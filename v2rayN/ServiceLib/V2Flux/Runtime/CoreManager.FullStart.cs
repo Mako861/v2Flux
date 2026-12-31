@@ -1,3 +1,4 @@
+#nullable enable
 using ServiceLib.V2Flux.Runtime;
 
 namespace ServiceLib.Manager;
@@ -49,7 +50,12 @@ public partial class CoreManager
             var removedStale = await V2FluxTunCleanup.RemoveTunDevicesAsync(token);
             if (removedStale)
             {
-                await Task.Delay(50, token);
+                var cleanupWait = System.Diagnostics.Stopwatch.StartNew();
+                while (cleanupWait.Elapsed < TimeSpan.FromSeconds(2)
+                    && TunInterfaceProbe.GetPresentAdaptersInManagedApi([V2FluxConstants.TunDeviceName]).Length > 0)
+                {
+                    await Task.Delay(50, token);
+                }
             }
         }
 
@@ -87,6 +93,12 @@ public partial class CoreManager
             await UpdateFunc(true, ResUI.FailedToRunCore);
             return false;
         }
+        HashSet<string>? preExistingUtuns = null;
+        if (OperatingSystem.IsMacOS() && managed)
+        {
+            TunInterfaceProbe.ResetActiveTunDeviceName();
+            preExistingUtuns = TunInterfaceProbe.SnapshotUtunInterfaces();
+        }
         if (!parallelStart && !await CoreStartPreService(preContext, token))
         {
             return false;
@@ -104,7 +116,7 @@ public partial class CoreManager
         {
             return true;
         }
-        var error = await CheckManagedPairAsync(launch);
+        var error = await CheckManagedPairAsync(launch, preExistingUtuns: preExistingUtuns);
         if (error is null)
         {
             return true;
@@ -117,18 +129,19 @@ public partial class CoreManager
         return false;
     }
 
-    private async Task<string?> CheckManagedPairAsync(Launch launch, bool restoring = false)
+    private async Task<string?> CheckManagedPairAsync(Launch launch, bool restoring = false, IReadOnlySet<string>? preExistingUtuns = null)
     {
         var token = launch.Token;
         var tunWatch = System.Diagnostics.Stopwatch.StartNew();
         var tunReady = await CoreReadiness.WaitForManagedTunAsync(token,
-            () => _processService is { HasExited: false } && _processPreService is { HasExited: false });
+            () => _processService is { HasExited: false } && _processPreService is { HasExited: false },
+            preExistingUtuns);
         launch.Check();
         if (!tunReady)
         {
             var preExited = _processPreService is { HasExited: true };
             var mainExited = _processService is { HasExited: true };
-            Logging.SaveLog($"{_tag}: managed TUN not confirmed (preExited={preExited}, mainExited={mainExited}, elapsed={tunWatch.ElapsedMilliseconds} ms); {TunInterfaceProbe.GetDiagnostics(V2FluxConstants.TunDeviceName)}");
+            Logging.SaveLog($"{_tag}: managed TUN not confirmed (preExited={preExited}, mainExited={mainExited}, elapsed={tunWatch.ElapsedMilliseconds} ms); {TunInterfaceProbe.GetDiagnostics(TunInterfaceProbe.GetActiveTunDeviceName())}");
             var exitedCore = preExited ? _processPreService : mainExited ? _processService : null;
             if (exitedCore is not null)
                 Logging.SaveLog($"{_tag}: core exited while waiting for TUN (pid={exitedCore.Id}, exitCode={exitedCore.ExitCode?.ToString() ?? "unknown"}); recent output:\n{exitedCore.GetRecentOutput()}");

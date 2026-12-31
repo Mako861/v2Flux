@@ -1,3 +1,4 @@
+#nullable enable
 using System.Diagnostics;
 
 namespace ServiceLib.V2Flux;
@@ -29,7 +30,14 @@ public static class V2FluxProcessKiller
         "explorer",
         "systemd",
         "init",
-        "launchd"
+        "launchd",
+        "windowserver",
+        "loginwindow",
+        "finder",
+        "mdnsresponder",
+        "configd",
+        "coreaudiod",
+        "kernel_task"
     };
 
     public static string NormalizeProcessName(string? processName)
@@ -108,14 +116,14 @@ public static class V2FluxProcessKiller
         }
     }
 
-    private static bool ProcessNameMatches(string actual, string expected)
+    internal static bool ProcessNameMatches(string actual, string expected)
     {
         if (string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
-        // Linux /proc/<pid>/comm truncates process names to 15 characters.
-        return OperatingSystem.IsLinux()
+        // Linux /proc/<pid>/comm and macOS Darwin p_comm truncate process names to 15 characters.
+        return (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
             && expected.Length > 15
             && string.Equals(actual, expected[..15], StringComparison.OrdinalIgnoreCase);
     }
@@ -136,7 +144,7 @@ public static class V2FluxProcessKiller
         try
         {
             processes = Process.GetProcessesByName(normalized);
-            if (processes.Length == 0 && OperatingSystem.IsLinux() && normalized.Length > 15)
+            if (processes.Length == 0 && (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()) && normalized.Length > 15)
             {
                 processes = Process.GetProcessesByName(normalized[..15]);
             }

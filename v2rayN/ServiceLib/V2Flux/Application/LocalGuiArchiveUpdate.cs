@@ -1,3 +1,4 @@
+#nullable enable
 using System.IO.Compression;
 
 namespace ServiceLib.V2Flux.Application;
@@ -8,6 +9,9 @@ namespace ServiceLib.V2Flux.Application;
 /// </summary>
 public static class LocalGuiArchiveUpdate
 {
+    public const string LocalArchivePrefix = "v2flux-local-update-";
+    public const string GitHubArchivePrefix = "v2flux-github-update-";
+    private const string LastArchiveMarkerName = ".last-update-archive";
     private const long MaxExpandedBytes = 8L * 1024 * 1024 * 1024;
     private const int MaxEntries = 100_000;
     public sealed record ValidationResult(bool IsValid, string? ErrorMessage);
@@ -86,10 +90,143 @@ public static class LocalGuiArchiveUpdate
         }
     }
 
+    public static void RecordLaunchedArchive(string tempDirectory, string archivePath)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(tempDirectory) || string.IsNullOrWhiteSpace(archivePath))
+            {
+                return;
+            }
+            var fileName = Path.GetFileName(archivePath);
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                return;
+            }
+            Directory.CreateDirectory(tempDirectory);
+            File.WriteAllText(Path.Combine(tempDirectory, LastArchiveMarkerName), fileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logging.SaveLog("LocalGuiArchiveUpdate.RecordLaunchedArchive", ex);
+        }
+    }
+
+    public static int CleanupUpdateArchives(string tempDirectory, string? keepArchivePath = null, TimeSpan? minAge = null)
+    {
+        if (string.IsNullOrWhiteSpace(tempDirectory) || !Directory.Exists(tempDirectory))
+        {
+            return 0;
+        }
+
+        var deleted = 0;
+        var keepFull = string.IsNullOrWhiteSpace(keepArchivePath) ? null : Path.GetFullPath(keepArchivePath);
+        var thresholdUtc = DateTime.UtcNow - (minAge ?? TimeSpan.FromMinutes(1));
+        var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        var markerPath = Path.Combine(tempDirectory, LastArchiveMarkerName);
+        if (File.Exists(markerPath))
+        {
+            try
+            {
+                var recorded = File.ReadAllText(markerPath).Trim();
+                if (!string.IsNullOrEmpty(recorded)
+                    && recorded.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(Path.GetFileName(recorded), recorded, StringComparison.Ordinal))
+                {
+                    var recordedPath = Path.GetFullPath(Path.Combine(tempDirectory, recorded));
+                    if (!string.Equals(recordedPath, keepFull, pathComparison))
+                    {
+                        if (TryDeleteFile(recordedPath))
+                        {
+                            deleted++;
+                        }
+                        TryDeleteFile(markerPath);
+                    }
+                }
+                else
+                {
+                    TryDeleteFile(markerPath);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logging.SaveLog("LocalGuiArchiveUpdate.CleanupMarker", ex);
+            }
+        }
+
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(tempDirectory, "*.zip", SearchOption.TopDirectoryOnly))
+            {
+                var full = Path.GetFullPath(file);
+                if (string.Equals(full, keepFull, pathComparison))
+                {
+                    continue;
+                }
+                var name = Path.GetFileName(file);
+                if (!IsUpdateArchiveFileName(name))
+                {
+                    continue;
+                }
+                try
+                {
+                    if (minAge != TimeSpan.Zero && File.GetLastWriteTimeUtc(file) > thresholdUtc)
+                    {
+                        continue;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    continue;
+                }
+                if (TryDeleteFile(file))
+                {
+                    deleted++;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logging.SaveLog("LocalGuiArchiveUpdate.CleanupUpdateArchives", ex);
+        }
+
+        return deleted;
+    }
+
+    private static bool IsUpdateArchiveFileName(string fileName)
+    {
+        if (fileName.StartsWith(LocalArchivePrefix, StringComparison.OrdinalIgnoreCase)
+            || fileName.StartsWith(GitHubArchivePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+        return Guid.TryParseExact(stem, "N", out _) || Guid.TryParseExact(stem, "D", out _);
+    }
+
+    private static bool TryDeleteFile(string path)
+    {
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+            File.Delete(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public static async Task<string> StageArchiveAsync(string sourceArchivePath, string tempDirectory, CancellationToken ct = default)
     {
         Directory.CreateDirectory(tempDirectory);
-        var stagedPath = Path.Combine(tempDirectory, $"v2flux-local-update-{Guid.NewGuid():N}.zip");
+        CleanupUpdateArchives(tempDirectory, keepArchivePath: sourceArchivePath, minAge: TimeSpan.Zero);
+        var stagedPath = Path.Combine(tempDirectory, $"{LocalArchivePrefix}{Guid.NewGuid():N}.zip");
         var created = false;
         try
         {
@@ -102,7 +239,10 @@ public static class LocalGuiArchiveUpdate
         catch
         {
             try { if (created) File.Delete(stagedPath); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logging.SaveLog($"Staged update cleanup failed: {ex.GetType().Name}");
+            }
             throw;
         }
     }

@@ -1,3 +1,4 @@
+#nullable enable
 using ServiceLib.V2Flux.Runtime;
 
 namespace ServiceLib.V2Flux.Application;

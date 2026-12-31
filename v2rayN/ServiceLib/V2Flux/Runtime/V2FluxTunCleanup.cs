@@ -1,3 +1,4 @@
+#nullable enable
 using CliWrap;
 using CliWrap.Exceptions;
 

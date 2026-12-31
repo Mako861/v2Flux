@@ -57,7 +57,7 @@ internal class Utils
         {
             StartInfo = new()
             {
-                UseShellExecute = true,
+                UseShellExecute = OperatingSystem.IsWindows(),
                 FileName = GetPath(target + ext),
                 WorkingDirectory = StartupPath()
             }

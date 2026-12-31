@@ -87,6 +87,10 @@ public sealed class V2FluxHostImpl : IV2FluxHost
         => _planStore.TryGetRunning(out var state) ? state.Plan.BridgePort : null;
     public int? RunningProtectPort
         => _planStore.TryGetRunning(out var state) ? state.Plan.ProtectPort : null;
+    public string? RunningDirectInterface
+        => _planStore.TryGetRunning(out var state) ? state.Plan.DirectInterface : null;
+    public int? LinuxEgressSocketMark
+        => OperatingSystem.IsLinux() ? V2Flux.Core.LinuxEgress.SocketMark : null;
     public bool IsHardKillSwitchArmed => _guard.IsArmed;
     public bool GuardCleanupPending => _guard.CleanupPending;
     public string? EgressGuardStatus => _guard.Status;
@@ -118,6 +122,7 @@ public sealed class V2FluxHostImpl : IV2FluxHost
     {
         // Both a restored tunnel and a deliberate switch to stock mode release the guard.
         await _guard.OnCoreStartedAsync();
+        CoreManager.Instance.NotifyGuardChanged();
         if (managedPreContext is null || !IsTunOnlyMode)
         {
             return;

@@ -672,6 +672,12 @@ public partial class MainWindowViewModel : MyReactiveObject
         return _reloadCoordinator.RunAsync(isStartup, ReloadOnceAsync, busy => SetReloadEnabled(!busy));
     }
 
+    internal static bool ShouldProbeAfterReload(ServiceLib.V2Flux.Runtime.ConnectionSnapshot before, string? startedProfileId)
+        => !string.IsNullOrEmpty(startedProfileId)
+            && (!before.PairAlive
+                || !before.UsesTun
+                || !string.Equals(before.RunningProfileId, startedProfileId, StringComparison.Ordinal));
+
     private async Task ReloadOnceAsync(bool isStartup)
     {
         RxSchedulers.MainThreadScheduler.Schedule(() =>
@@ -683,6 +689,7 @@ public partial class MainWindowViewModel : MyReactiveObject
         });
         var previousIndexId = _config.IndexId;
         var connections = ConnectionService.Instance;
+        var beforeSnapshot = connections.GetSnapshot();
         var command = await connections.ConnectOrSwitchAsync(previousIndexId, isStartup,
             StatusBarViewModel.Instance.EnsureStartupTunPrivilegesAsync,
             result => NoticeManager.Instance.NotifyValidatorResult(result));
@@ -695,29 +702,32 @@ public partial class MainWindowViewModel : MyReactiveObject
             || !connections.IsCurrent(profileId, startedGeneration)) return;
 
         await ConfigTextHandler.ResetDefaultServer();
-        // The availability probe runs in the background after the cores
-        // are already considered started; it must not hold Reload (and the
-        // "wait" banner) for a full second on every switch.
-        RxSchedulers.MainThreadScheduler.Schedule(async () =>
+        // Run the background availability probe only on cold start, TUN activation,
+        // or switching to another profile; skip same-profile background reloads so
+        // the displayed latency is not silently overwritten.
+        if (ShouldProbeAfterReload(beforeSnapshot, profileId))
         {
-            await Task.Delay(1000);
-            if (!connections.IsCurrent(profileId, startedGeneration))
+            RxSchedulers.MainThreadScheduler.Schedule(async () =>
             {
-                return;
-            }
-            var result = await StatusBarViewModel.TestServerAvailability(profileId, startedGeneration);
-            if (result == null || !connections.IsCurrent(profileId, startedGeneration) || profileId.IsNullOrEmpty())
-            {
-                return;
-            }
+                await Task.Delay(1000);
+                if (!connections.IsCurrent(profileId, startedGeneration))
+                {
+                    return;
+                }
+                var result = await StatusBarViewModel.TestServerAvailability(profileId, startedGeneration);
+                if (result == null || !connections.IsCurrent(profileId, startedGeneration) || profileId.IsNullOrEmpty())
+                {
+                    return;
+                }
 
-            await ProfilesViewModel.SetSpeedTestResult(new()
-            {
-                IndexId = profileId,
-                IpInfo = result.Ip,
-                Delay = result.Time > 0 ? result.Time.ToString() : null
+                await ProfilesViewModel.SetSpeedTestResult(new()
+                {
+                    IndexId = profileId,
+                    IpInfo = result.Ip,
+                    Delay = result.Time > 0 ? result.Time.ToString() : null
+                });
             });
-        });
+        }
 
         var showClashUI = AppManager.Instance.IsRunningCore(ECoreType.sing_box);
         if (showClashUI)

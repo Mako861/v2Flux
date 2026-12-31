@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.Handler.Data;
 
 public static partial class ConfigTextHandler

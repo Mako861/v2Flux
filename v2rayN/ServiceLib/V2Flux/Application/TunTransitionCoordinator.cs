@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux.Application;
 
 /// <summary>
@@ -127,10 +128,10 @@ internal sealed class TunTransitionCoordinator
             await active;
         }
 
-        _beginBusy(_intent.Current.Desired ? V2FluxText.TunBusyEnabling : V2FluxText.TunBusyDisabling);
         var reload = false;
         try
         {
+            _beginBusy(_intent.Current.Desired ? V2FluxText.TunBusyEnabling : V2FluxText.TunBusyDisabling);
             while (_config.TunModeItem.EnableTun != _intent.Current.Desired)
             {
                 var request = _intent.Current;
@@ -144,14 +145,26 @@ internal sealed class TunTransitionCoordinator
             lock (_stateLock)
             {
                 reload = _reloadPending && _intent.Current.Desired
-                    && _config.TunModeItem.EnableTun && _hasPrivileges();
+                    && _config.TunModeItem.EnableTun;
                 _reloadPending = false;
                 _toggleBusy = false;
                 _activeLoopTask = null;
             }
-            if (reload) _publishReload();
-            _endBusy();
-            tcs.TrySetResult();
+            try
+            {
+                try
+                {
+                    if (reload && _hasPrivileges()) _publishReload();
+                }
+                finally
+                {
+                    _endBusy();
+                }
+            }
+            finally
+            {
+                tcs.TrySetResult();
+            }
         }
     }
 
