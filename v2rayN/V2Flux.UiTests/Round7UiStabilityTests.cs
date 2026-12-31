@@ -1,10 +1,15 @@
 using System.Reflection;
+using Avalonia.Controls;
 using ReactiveUI;
 using ReactiveUI.Primitives;
+using ServiceLib.ViewModels;
 using v2rayN.Desktop.Common;
+using v2rayN.Desktop.Views.V2Flux;
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 
 namespace V2Flux.UiTests;
 
+[NotInParallel]
 public class Round7UiStabilityTests
 {
     [Test]
@@ -33,46 +38,93 @@ public class Round7UiStabilityTests
     [Test]
     public async Task LocalizationWatchIsIdempotentOnReusableWindows()
     {
-        var source = (await File.ReadAllTextAsync(
-            Path.Combine(FindDesktopRoot(), "Common", "V2FluxLocalization.cs"))).ReplaceLineEndings("\n");
-
-        await Assert.That(source).Contains("LanguageChanged -= refresh;\n                LanguageChanged += refresh;");
-        await Assert.That(source).Contains("LanguageChanged -= refresh;\n            LanguageChanged += refresh;");
+        await HeadlessUiSession.RunAsync(() =>
+        {
+            var originalLang = Loc.CurrentLanguage;
+            var window = new Window();
+            var calls = 0;
+            Action refresh = () => calls++;
+            try
+            {
+                Loc.Watch(window, refresh);
+                Loc.Watch(window, refresh);
+                window.Show();
+                calls = 0;
+                var nextLang = string.Equals(originalLang, "ru", StringComparison.OrdinalIgnoreCase) ? "en" : "ru";
+                Loc.Apply(nextLang);
+                if (calls != 1)
+                {
+                    throw new InvalidOperationException($"Expected single callback per language change, got {calls}.");
+                }
+            }
+            finally
+            {
+                Loc.Apply(originalLang);
+                window.Close();
+            }
+        });
     }
 
     [Test]
     public async Task MonitoringViewUnsubscribesOnDetachAndCoalescesUpdates()
     {
-        var source = await File.ReadAllTextAsync(
-            Path.Combine(FindDesktopRoot(), "Views", "V2Flux", "V2FluxMonitoringView.axaml.cs"));
-
-        await Assert.That(source).Contains("DetachedFromVisualTree");
-        await Assert.That(source).Contains("UnsubscribeConnections();");
-        await Assert.That(source).Contains("Interlocked.Exchange(ref _countUpdatePending, 1)");
+        await HeadlessUiSession.RunAsync(async () =>
+        {
+            var view = new V2FluxMonitoringView();
+            var vm = new ClashConnectionsViewModel();
+            var host = new Window { Content = view };
+            try
+            {
+                view.AttachViews(new Border(), new Border(), new Border(), vm);
+                host.Show();
+                var count = view.FindControl<TextBlock>("txtConnCount")!;
+                vm.ConnectionItems.Add(new());
+                vm.ConnectionItems.Add(new());
+                var beforeDrain = count.Text;
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var afterDrain = count.Text;
+                vm.ConnectionItems.Clear();
+                host.Content = null;
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                await Assert.That(beforeDrain).IsEqualTo("0");
+                await Assert.That(afterDrain).IsEqualTo("2");
+                await Assert.That(count.Text).IsEqualTo("2");
+                host.Content = view;
+                await Assert.That(count.Text).IsEqualTo("0");
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
     }
 
     [Test]
     public async Task SettingsViewPreservesPlatformRowHidingAcrossCategorySwitchAndSearch()
     {
-        var source = await File.ReadAllTextAsync(
-            Path.Combine(FindDesktopRoot(), "Views", "V2Flux", "V2FluxSettingsView.axaml.cs"));
-
-        await Assert.That(source).Contains("IsRowSupportedOnCurrentPlatform(row)");
-        await Assert.That(source).Contains("Dispatcher.UIThread.Post(RefreshSubRows)");
-    }
-
-    private static string FindDesktopRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
+        await HeadlessUiSession.RunAsync(async () =>
         {
-            var candidate = Path.Combine(dir.FullName, "v2rayN.Desktop");
-            if (Directory.Exists(candidate))
+            var view = new V2FluxSettingsView();
+            var host = new Window { Content = view };
+            try
             {
-                return candidate;
+                host.Show();
+                var row = view.FindControl<Border>("rowUwpLoopback")!;
+                var search = view.FindControl<TextBox>("txtSettingsSearch")!;
+                view.SelectCategory(2);
+                view.SelectCategory(3);
+                await Assert.That(row.IsVisible).IsEqualTo(OperatingSystem.IsWindows());
+                search.Text = "UWP";
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                await Assert.That(row.IsVisible).IsEqualTo(OperatingSystem.IsWindows());
+                search.Text = string.Empty;
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                await Assert.That(row.IsVisible).IsEqualTo(OperatingSystem.IsWindows());
             }
-            dir = dir.Parent;
-        }
-        throw new DirectoryNotFoundException("Could not locate v2rayN.Desktop directory.");
+            finally
+            {
+                host.Close();
+            }
+        });
     }
 }

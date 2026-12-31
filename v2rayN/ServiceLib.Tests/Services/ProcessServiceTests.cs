@@ -141,6 +141,11 @@ public class ProcessServiceTests
             await stopped.Should().BeTrue();
             await service.HasExited.Should().BeTrue();
             await IsProcessRunning(rootPid).Should().BeFalse();
+            // StopAsync waits for the parent handle. The kernel may still be
+            // delivering the tree termination signal to the child.
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            while (IsProcessRunning(childPid) && elapsed.Elapsed < TimeSpan.FromSeconds(2))
+                await Task.Delay(20);
             await IsProcessRunning(childPid).Should().BeFalse();
         }
         finally

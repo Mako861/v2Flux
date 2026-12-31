@@ -20,9 +20,9 @@ public class AutoStartupHandlerTests
             await InvokeMacOS("SetTaskOSX");
 
             var calls = await readCalls();
-            await calls.Any(call => call.StartsWith("unload")).Should().BeFalse();
+            await calls.Any(call => call.StartsWith("unload") || call.StartsWith("bootout")).Should().BeFalse();
             await calls.Should().HaveCount(2);
-            await calls[1].Should().BeEqualTo($"load -w {plistPath}");
+            await (calls[1].StartsWith("bootstrap gui/") && calls[1].EndsWith($" {plistPath}")).Should().BeTrue();
             await File.ReadAllText(plistPath).Contains(Utils.GetExePath()).Should().BeTrue();
         });
     }
@@ -38,7 +38,7 @@ public class AutoStartupHandlerTests
             await InvokeMacOS("ClearTaskOSX");
 
             var calls = await readCalls();
-            await calls.Any(call => call.StartsWith("unload")).Should().BeFalse();
+            await calls.Any(call => call.StartsWith("unload") || call.StartsWith("bootout")).Should().BeFalse();
             await File.Exists(plistPath).Should().BeFalse();
         });
     }

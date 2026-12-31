@@ -203,4 +203,63 @@ public class LocalGuiArchiveUpdateTests
             Directory.Delete(installDir, true);
         }
     }
+
+    [Test]
+    public async Task CleanupUpdateArchivesRemovesMarkerAndOldArchivesWhilePreservingKeepAndUnrelatedFiles()
+    {
+        var tempDir = CreateTempDir();
+        try
+        {
+            var markerZip = Path.Combine(tempDir, "custom-launched-update.zip");
+            var staleLocal = Path.Combine(tempDir, $"{LocalGuiArchiveUpdate.LocalArchivePrefix}{Guid.NewGuid():N}.zip");
+            var staleGithub = Path.Combine(tempDir, $"{LocalGuiArchiveUpdate.GitHubArchivePrefix}{Guid.NewGuid():N}.zip");
+            var legacyGuid = Path.Combine(tempDir, $"{Guid.NewGuid():N}.zip");
+            var keepZip = Path.Combine(tempDir, $"{LocalGuiArchiveUpdate.LocalArchivePrefix}{Guid.NewGuid():N}.zip");
+            var unrelatedZip = Path.Combine(tempDir, "backup-user.zip");
+
+            foreach (var p in new[] { markerZip, staleLocal, staleGithub, legacyGuid, keepZip, unrelatedZip })
+            {
+                await File.WriteAllTextAsync(p, "zip-stub");
+                File.SetLastWriteTimeUtc(p, DateTime.UtcNow.AddMinutes(-5));
+            }
+            LocalGuiArchiveUpdate.RecordLaunchedArchive(tempDir, markerZip);
+
+            var deleted = LocalGuiArchiveUpdate.CleanupUpdateArchives(tempDir, keepArchivePath: keepZip);
+
+            await Assert.That(deleted).IsEqualTo(4);
+            await Assert.That(File.Exists(markerZip)).IsFalse();
+            await Assert.That(File.Exists(staleLocal)).IsFalse();
+            await Assert.That(File.Exists(staleGithub)).IsFalse();
+            await Assert.That(File.Exists(legacyGuid)).IsFalse();
+            await Assert.That(File.Exists(keepZip)).IsTrue();
+            await Assert.That(File.Exists(unrelatedZip)).IsTrue();
+        }
+        finally
+        {
+            Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Test]
+    public async Task StageArchiveAsyncCleansPreviousUpdateArchivesBeforeCopying()
+    {
+        var dir = CreateTempDir();
+        var tempDir = CreateTempDir();
+        try
+        {
+            var previousStaged = Path.Combine(tempDir, $"{LocalGuiArchiveUpdate.LocalArchivePrefix}{Guid.NewGuid():N}.zip");
+            await File.WriteAllTextAsync(previousStaged, "old");
+
+            var sourceZip = CreateZip(dir, "source.zip", ("v2Flux.exe", "new-payload"));
+            var staged = await LocalGuiArchiveUpdate.StageArchiveAsync(sourceZip, tempDir);
+
+            await Assert.That(File.Exists(previousStaged)).IsFalse();
+            await Assert.That(File.Exists(staged)).IsTrue();
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+            Directory.Delete(tempDir, true);
+        }
+    }
 }

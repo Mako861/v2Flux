@@ -218,9 +218,11 @@ public class HomeViewTests
                 host.Content = home;
                 host.UpdateLayout();
                 Rebuild([a, b]);
+                // Reattachment also refreshes localized text on existing cards.
+                var beforeSpeedChange = notifications;
                 b.SpeedVal = "reopened";
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-                if (notifications != 2)
+                if (notifications != beforeSpeedChange + 1)
                 {
                     throw new InvalidOperationException("Reopening must create exactly one subscription.");
                 }

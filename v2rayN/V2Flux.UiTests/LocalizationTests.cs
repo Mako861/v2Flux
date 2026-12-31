@@ -11,6 +11,36 @@ namespace V2Flux.UiTests;
 public class LocalizationTests
 {
     [Test]
+    public async Task DetachedControlsStopReceivingLanguageChanges()
+    {
+        await HeadlessUiSession.RunAsync(() =>
+        {
+            var original = V2FluxLocalization.CurrentLanguage;
+            var control = new Button();
+            var host = new Window { Content = control };
+            int calls = 0;
+            V2FluxLocalization.Watch(control, () => calls++);
+            try
+            {
+                host.Show();
+                host.Content = null;
+                var detached = calls;
+                V2FluxLocalization.Apply(original == "ru" ? "en" : "ru");
+                if (calls != detached) throw new InvalidOperationException("Detached localization listener.");
+                host.Content = control;
+                var attached = calls;
+                V2FluxLocalization.Apply(original);
+                if (calls != attached + 1) throw new InvalidOperationException("Expected one listener after reattachment.");
+            }
+            finally
+            {
+                host.Close();
+                V2FluxLocalization.Apply(original);
+            }
+        });
+    }
+
+    [Test]
     public async Task LanguageSwitchKeepsDraftAndUpdatesOpenEditors()
     {
         await HeadlessUiSession.RunAsync(() =>
@@ -55,11 +85,11 @@ public class LocalizationTests
                     {
                         throw new InvalidOperationException($"Settings in {code}: writes={writes}, dirty={settings.HasPendingCoreChanges}, toggle={toggle.IsChecked}, expected={draft}, button={apply.Content}.");
                     }
-                    if (dialog.FindControl<Button>("btnSave")!.Content?.ToString() != (ru ? "Сохранить" : "Save") ||
+                    if (dialog.Editor.FindControl<Button>("btnSave")!.Content?.ToString() != (ru ? "Сохранить и применить" : "Save & apply") ||
                         folder.Title != (ru ? "Добавить правило для папки" : "Add folder rule") ||
                         rules.FindControl<Button>("btnToggleRaw")!.Content?.ToString() != (ru ? "Таблица" : "Table"))
                     {
-                        throw new InvalidOperationException($"Editor labels in {code}: save={dialog.FindControl<Button>("btnSave")!.Content}, folder={folder.Title}, raw={rules.FindControl<Button>("btnToggleRaw")!.Content}.");
+                        throw new InvalidOperationException($"Editor labels in {code}: save={dialog.Editor.FindControl<Button>("btnSave")!.Content}, folder={folder.Title}, raw={rules.FindControl<Button>("btnToggleRaw")!.Content}.");
                     }
                     rules.FindControl<Button>("btnSave")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     var error = rules.FindControl<TextBlock>("txtError")!.Text ?? "";

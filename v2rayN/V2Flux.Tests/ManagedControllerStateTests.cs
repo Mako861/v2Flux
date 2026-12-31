@@ -18,17 +18,25 @@ public class ManagedControllerStateTests
     public async Task ArchiveKeepsOnlyLatestPendingSnapshotOfEachKind()
     {
         List<string> writes = [];
+        var firstEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var releaseFirst = new ManualResetEventSlim();
         ConfigArchiveService.ArchiveQueue queue = null!;
         queue = new((kind, text, hash) =>
         {
             writes.Add(text);
             if (text != "first") return;
+            firstEntered.SetResult();
+            if (!releaseFirst.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
             queue.Submit("configPre", "yaml", "");
             for (int i = 0; i < 100; i++) queue.Submit("config", i.ToString(), "");
             throw new IOException("simulated failure");
         });
         queue.Submit("config", "first", "");
+        await firstEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        releaseFirst.Set();
+        await queue.WaitForIdleAsync();
         queue.Submit("config", "last", "");
+        await queue.WaitForIdleAsync();
         await Assert.That(string.Join(",", writes)).IsEqualTo("first,yaml,99,last");
     }
 

@@ -41,7 +41,7 @@ public class ManagedSubscriptionImportSecurityTests
             V2FluxSecretFiles.WriteEncryptedText(fullPath, payload.ToJsonString());
             await Assert.That(V2FluxSecretFiles.IsEncryptedFile(fullPath)).IsTrue();
             var raw = await File.ReadAllTextAsync(fullPath);
-            await Assert.That(raw).StartsWith("V2FXENC1");
+            await Assert.That(raw).StartsWith("V2FXENC2");
             await Assert.That(raw).DoesNotContain("node.example");
             await Assert.That(V2FluxSecretFiles.ReadAllText(fullPath)).Contains("node.example");
 

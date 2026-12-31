@@ -126,4 +126,30 @@ public class CoreHealthTests
         await Assert.That(status.State).IsEqualTo(expectedState);
         await Assert.That(status.Text).IsEqualTo(expectedTitle);
     }
+
+    [Test]
+    public async Task HealthyTransitionGuardShowsInfoDuringSwitchAndErrorAfter()
+    {
+        var baseSnapshot = new ConnectionSnapshot
+        {
+            HardGuardArmed = true,
+            GuardStatus = "windows/wfp: armed",
+            DesiredTun = true,
+            PairAlive = true,
+            UsesTun = true,
+            Managed = true,
+            ActualTun = true,
+            ControllerReady = true,
+            BridgeReady = true,
+            RequestedProfileId = "node",
+            RunningProfileId = "node"
+        };
+
+        var switching = CoreHealth.Evaluate(baseSnapshot.WithStage(true));
+        await Assert.That(switching.State).IsEqualTo(ClientHealthState.Info);
+        await Assert.That(switching.Text).Contains("Kill Switch");
+
+        var settled = CoreHealth.Evaluate(baseSnapshot.WithStage(false));
+        await Assert.That(settled.State).IsEqualTo(ClientHealthState.Error);
+    }
 }

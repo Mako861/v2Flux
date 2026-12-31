@@ -9,6 +9,31 @@ namespace V2Flux.UiTests;
 public class WindowChromeTests
 {
     [Test]
+    public async Task FirstRunCreatesManagedXraySubscriptionAndSelectsSavedId()
+    {
+        await HeadlessUiSession.RunAsync(() =>
+        {
+            var config = ServiceLib.Handler.Data.ConfigTextHandler.Config;
+            var old = config.SubIndexId;
+            var dialog = new FirstRunLanguageWindow();
+            try
+            {
+                var item = FirstRunLanguageWindow.CreateSubscription("https://example.invalid/list", "Sample");
+                if (!item.IsV2FluxManaged || !item.Enabled || item.CustomCoreType != ServiceLib.Enums.ECoreType.Xray
+                    || string.IsNullOrEmpty(item.Id)) throw new InvalidOperationException("Incorrect subscription defaults.");
+                dialog.SelectSubscription(item);
+                if (config.SubIndexId != item.Id || dialog.AddedSubscriptionId != item.Id)
+                    throw new InvalidOperationException("Saved subscription was not selected.");
+            }
+            finally
+            {
+                config.SubIndexId = old;
+                dialog.Close();
+            }
+        });
+    }
+
+    [Test]
     public async Task OperationalDialogsUseUnifiedFramelessChrome()
     {
         await HeadlessUiSession.RunAsync(() =>
@@ -24,16 +49,17 @@ public class WindowChromeTests
                 new V2FluxConfigPreviewWindow(),
                 new V2FluxDocWindow(),
                 new V2FluxUserRulesWindow(),
-                new FirstRunLanguageWindow(),
-                new HardKillSwitchIntroWindow()
+                new V2FluxConfirmWindow(),
+                new FirstRunLanguageWindow()
             ];
 
+            var expectedDecorations = OperatingSystem.IsMacOS() ? WindowDecorations.Full : WindowDecorations.BorderOnly;
             foreach (var window in windows)
             {
                 try
                 {
                     if (!window.ExtendClientAreaToDecorationsHint
-                        || window.WindowDecorations != WindowDecorations.BorderOnly
+                        || window.WindowDecorations != expectedDecorations
                         || window.Content is not Border { Name: V2FluxWindowChrome.RootName })
                     {
                         throw new InvalidOperationException($"Window {window.GetType().Name} is missing unified frameless chrome.");
@@ -68,12 +94,13 @@ public class WindowChromeTests
                 new V2FluxSubSettingWindow()
             ];
 
+            var expectedDecorations = OperatingSystem.IsMacOS() ? WindowDecorations.Full : WindowDecorations.BorderOnly;
             foreach (var window in windows)
             {
                 try
                 {
                     if (!window.ExtendClientAreaToDecorationsHint
-                        || window.WindowDecorations != WindowDecorations.BorderOnly
+                        || window.WindowDecorations != expectedDecorations
                         || window.Content is not Border { Name: V2FluxWindowChrome.RootName })
                     {
                         throw new InvalidOperationException($"Window {window.GetType().Name} is missing unified frameless chrome.");

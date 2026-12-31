@@ -56,6 +56,7 @@ public class PreviewBeforeStartTests
             };
             ConfigState.Instance.SetCurrent(config);
             var node = ManagedNode("preview-before-start", source);
+            await ConfigArchiveService.WaitForArchiveIdleAsync();
             var archiveDir = Utils.GetBinConfigPath("v2flux-archive");
             var archiveBefore = SnapshotFiles(archiveDir);
 
@@ -235,6 +236,7 @@ public class PreviewBeforeStartTests
             var adaptedBefore = runningBefore.AdaptedXrayJson;
             var convertedBefore = runningBefore.Converted.Lines.ToArray();
             var serversBefore = runningBefore.ServerDomainsOrIps.ToArray();
+            await ConfigArchiveService.WaitForArchiveIdleAsync();
             var archiveDir = Utils.GetBinConfigPath("v2flux-archive");
             var archiveBefore = SnapshotFiles(archiveDir);
             var other = ManagedNode("preview-other-profile", source, "other profile");
@@ -378,6 +380,41 @@ public class PreviewBeforeStartTests
         await Assert.That(parsed[4].Order).IsEqualTo(3);
         await Assert.That(parsed[4].Section).IsEqualTo(string.Empty);
         await Assert.That(parsed[4].Policy).IsEqualTo("REJECT");
+    }
+
+    [Test]
+    public async Task ParseEffectiveMihomoYamlReturnsExactOrderedRulesIncludingSystemUserAndMatch()
+    {
+        var yaml = string.Join('\n',
+        [
+            "mode: rule",
+            "rules:",
+            "  #region v2Flux system rules",
+            "  - 'PROCESS-NAME,xray.exe,DIRECT'",
+            "  - 'GEOIP,private,DIRECT,no-resolve'",
+            "  #endregion v2Flux system rules",
+            "  #region v2Flux user up rules",
+            $"  - 'PROCESS-PATH-WILDCARD,*Don''t Starve*,{V2Flux.Core.MihomoConfigGenerator.ProxyName}'",
+            "  #endregion v2Flux user up rules",
+            "  #region subscription rules",
+            "  - 'DOMAIN-SUFFIX,example.com,DIRECT'",
+            "  #endregion subscription rules",
+            $"  - 'MATCH,{V2Flux.Core.MihomoConfigGenerator.ProxyName}'",
+            "dns:",
+            "  enable: true"
+        ]);
+
+        var parsed = ConfigViewService.ParseEffectiveMihomoYaml(yaml);
+        await Assert.That(parsed.Count).IsEqualTo(5);
+        await Assert.That(parsed.Select(r => r.Order).SequenceEqual([1, 2, 3, 4, 5])).IsTrue();
+        await Assert.That(parsed[0].Section).IsEqualTo("v2Flux system rules");
+        await Assert.That(parsed[1].Flags).IsEqualTo("no-resolve");
+        await Assert.That(parsed[2].Value).IsEqualTo("*Don't Starve*");
+        await Assert.That(parsed[2].Policy).IsEqualTo("PROXY");
+        await Assert.That(parsed[3].Section).IsEqualTo("subscription rules");
+        await Assert.That(parsed[4].Type).IsEqualTo("MATCH");
+        await Assert.That(parsed[4].Value).IsEqualTo(string.Empty);
+        await Assert.That(parsed[4].Policy).IsEqualTo("PROXY");
     }
 
     private static ProfileItem ManagedNode(string indexId, string address, string remarks = "preview profile") => new()

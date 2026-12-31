@@ -206,6 +206,47 @@ public class GuiUpdateTests
         await Assert.That(fixture.Messages.Last()).Contains("отменено");
     }
 
+    [Test]
+    public async Task MacOsUpdateUsesMacOsReleaseManifestWhenPresent()
+    {
+        const string macName = "v2Flux-macos-arm64.zip";
+        const string macManifestUrl = "https://example.test/release-manifest-macos.json";
+        var macTarget = new UpdateService.GuiUpdateTarget("osx-arm64", macName);
+        using var fixture = await Fixture.Create();
+        fixture.MapRelease(
+            Asset(DesktopX64, "https://example.test/win"),
+            Asset(macName, ZipUrl),
+            ManifestAsset(),
+            Asset("release-manifest-macos.json", macManifestUrl));
+        fixture.MapManifest(Sha256.ToLowerInvariant(), Zip.Length, Target.Rid);
+        fixture.MapManifestAt(macManifestUrl, Sha256.ToLowerInvariant(), Zip.Length, macTarget.Rid, macName);
+        fixture.MapZip(Zip);
+
+        var path = await fixture.Run(targetOverride: macTarget);
+
+        await Assert.That(path).IsEqualTo(fixture.Path);
+        await Assert.That(fixture.Requests).Contains(macManifestUrl);
+        await Assert.That(fixture.Requests).DoesNotContain(ManifestUrl);
+    }
+
+    [Test]
+    public async Task MacOsUpdateFallsBackToAssetDigestWhenWindowsManifestOmitsMacRid()
+    {
+        const string macName = "v2Flux-macos-64.zip";
+        var macTarget = new UpdateService.GuiUpdateTarget("osx-x64", macName);
+        using var fixture = await Fixture.Create();
+        fixture.MapRelease(
+            Asset(DesktopX64, "https://example.test/win"),
+            Asset(macName, ZipUrl, "sha256:" + Sha256.ToLowerInvariant()),
+            ManifestAsset());
+        fixture.MapManifest(Sha256.ToLowerInvariant(), Zip.Length, Target.Rid);
+        fixture.MapZip(Zip);
+
+        var path = await fixture.Run(targetOverride: macTarget);
+
+        await Assert.That(path).IsEqualTo(fixture.Path);
+    }
+
     private static object Asset(string name, string url, string? digest = null) =>
         new { name, size = Zip.Length, browser_download_url = url, state = "uploaded", digest };
 
@@ -247,10 +288,13 @@ public class GuiUpdateTests
             new { tag_name = Tag + "-rc.1", html_url = Page, draft = false, prerelease = true, assets },
         });
 
-        public void MapManifest(string sha256, int size, string rid) => MapJson(ManifestUrl, new
+        public void MapManifest(string sha256, int size, string rid) =>
+            MapManifestAt(ManifestUrl, sha256, size, rid, DesktopX64);
+
+        public void MapManifestAt(string url, string sha256, int size, string rid, string name) => MapJson(url, new
         {
             tag = Tag,
-            assets = new[] { new { rid, name = DesktopX64, size, sha256 } },
+            assets = new[] { new { rid, name, size, sha256 } },
         });
 
         public void MapZip(byte[] data) => _routes[ZipUrl] = () => new ByteArrayContent(data);
@@ -260,7 +304,8 @@ public class GuiUpdateTests
 
         private void MapJson(string url, object value) => _routes[url] = () => new StringContent(JsonSerializer.Serialize(value));
 
-        public async Task<string?> Run(bool preRelease = false, CancellationToken cancellationToken = default)
+        public async Task<string?> Run(bool preRelease = false, CancellationToken cancellationToken = default,
+            UpdateService.GuiUpdateTarget? targetOverride = null)
         {
             using var downloadService = new DownloadService { Handler = this };
             var updater = new UpdateService(downloadService, new Config(), (_, message) =>
@@ -268,7 +313,7 @@ public class GuiUpdateTests
                 Messages.Add(message);
                 return Task.CompletedTask;
             });
-            return await updater.CheckUpdateGuiN(preRelease, new SemanticVersion("0.1.0"), Target, () => Path, cancellationToken);
+            return await updater.CheckUpdateGuiN(preRelease, new SemanticVersion("0.1.0"), targetOverride ?? Target, () => Path, cancellationToken);
         }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

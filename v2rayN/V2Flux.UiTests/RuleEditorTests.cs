@@ -106,14 +106,23 @@ public class RuleEditorTests
     {
         await HeadlessUiSession.RunAsync(() =>
         {
-            Control editor = dialog ? new V2FluxUserRulesWindow() : new V2FluxRulesView();
-            var host = editor as Window ?? new Window { Content = editor, Width = 1280, Height = 800 };
+            var window = dialog ? new V2FluxUserRulesWindow() : null;
+            var editor = window?.Editor ?? new V2FluxRulesView();
+            var host = window ?? new Window { Content = editor, Width = 1280, Height = 800 };
             try
             {
                 host.Show();
                 host.UpdateLayout();
-                var toggle = editor.FindControl<Button>(dialog ? "btnRaw" : "btnToggleRaw")!;
+                var toggle = editor.FindControl<Button>("btnToggleRaw")!;
+                if (toggle.Classes.Contains("v2f-btn-accent") || !toggle.Classes.Contains("v2f-btn-ghost"))
+                {
+                    throw new InvalidOperationException("btnToggleRaw must use ghost style in Table mode.");
+                }
                 toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (!toggle.Classes.Contains("v2f-btn-accent") || toggle.Classes.Contains("v2f-btn-ghost"))
+                {
+                    throw new InvalidOperationException("btnToggleRaw must use accent style in Raw mode.");
+                }
                 var raw = editor.FindControl<TextEditor>("txtRawEditor")!;
                 var save = editor.FindControl<Button>("btnSave")!;
                 var error = editor.FindControl<TextBlock>("txtError")!;

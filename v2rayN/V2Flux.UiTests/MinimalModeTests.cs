@@ -46,16 +46,16 @@ public class MinimalModeTests
     public async Task ComputeDissolveAlphaRampsMonotonically()
     {
         // Dissolve alpha ramps monotonically and symmetrically (EaseInOutSine) for fade-out and fade-in.
-        await Assert.That(MainWindow.ComputeDissolveAlpha(0.0, fadeIn: false)).IsEqualTo((byte)255);
-        await Assert.That(MainWindow.ComputeDissolveAlpha(1.0, fadeIn: false)).IsEqualTo((byte)0);
-        await Assert.That(MainWindow.ComputeDissolveAlpha(0.5, fadeIn: false)).IsGreaterThan((byte)0);
-        await Assert.That(MainWindow.ComputeDissolveAlpha(0.5, fadeIn: false)).IsLessThan((byte)255);
-        await Assert.That(MainWindow.ComputeDissolveAlpha(0.0, fadeIn: true)).IsEqualTo((byte)0);
-        await Assert.That(MainWindow.ComputeDissolveAlpha(1.0, fadeIn: true)).IsEqualTo((byte)255);
-        await Assert.That(MainWindow.ComputeDissolveAlpha(0.5, fadeIn: true)).IsGreaterThanOrEqualTo((byte)127);
-        await Assert.That(MainWindow.ComputeDissolveAlpha(0.5, fadeIn: true)).IsLessThanOrEqualTo((byte)128);
-        await Assert.That(MainWindow.ComputeDissolveAlpha(0.25, fadeIn: true)).IsLessThan(MainWindow.ComputeDissolveAlpha(0.5, fadeIn: true));
-        await Assert.That(MainWindow.ComputeDissolveAlpha(0.5, fadeIn: true)).IsLessThan(MainWindow.ComputeDissolveAlpha(0.75, fadeIn: true));
+        await Assert.That(V2FluxWindowTransitionController.ComputeDissolveAlpha(0.0, fadeIn: false)).IsEqualTo((byte)255);
+        await Assert.That(V2FluxWindowTransitionController.ComputeDissolveAlpha(1.0, fadeIn: false)).IsEqualTo((byte)0);
+        await Assert.That(V2FluxWindowTransitionController.ComputeDissolveAlpha(0.5, fadeIn: false)).IsGreaterThan((byte)0);
+        await Assert.That(V2FluxWindowTransitionController.ComputeDissolveAlpha(0.5, fadeIn: false)).IsLessThan((byte)255);
+        await Assert.That(V2FluxWindowTransitionController.ComputeDissolveAlpha(0.0, fadeIn: true)).IsEqualTo((byte)0);
+        await Assert.That(V2FluxWindowTransitionController.ComputeDissolveAlpha(1.0, fadeIn: true)).IsEqualTo((byte)255);
+        await Assert.That(V2FluxWindowTransitionController.ComputeDissolveAlpha(0.5, fadeIn: true)).IsGreaterThanOrEqualTo((byte)127);
+        await Assert.That(V2FluxWindowTransitionController.ComputeDissolveAlpha(0.5, fadeIn: true)).IsLessThanOrEqualTo((byte)128);
+        await Assert.That(V2FluxWindowTransitionController.ComputeDissolveAlpha(0.25, fadeIn: true)).IsLessThan(V2FluxWindowTransitionController.ComputeDissolveAlpha(0.5, fadeIn: true));
+        await Assert.That(V2FluxWindowTransitionController.ComputeDissolveAlpha(0.5, fadeIn: true)).IsLessThan(V2FluxWindowTransitionController.ComputeDissolveAlpha(0.75, fadeIn: true));
     }
 
     [Test]

@@ -11,7 +11,7 @@ public class KillSwitchTests
         => new(tun, "/opt/v2flux/bin/mihomo/mihomo", lan, dhcp);
 
     [Test]
-    public async Task NftablesScriptAllowsLoopbackTunRootLanAndDropsTheRest()
+    public async Task NftablesScriptRequiresMarkedRootSocketsOutsideTunAndLan()
     {
         var script = KillSwitchRuleBuilder.BuildNftablesScript(Options());
 
@@ -19,7 +19,8 @@ public class KillSwitchTests
         await Assert.That(script).Contains("policy drop;");
         await Assert.That(script).Contains("oifname \"lo\" accept");
         await Assert.That(script).Contains("oifname \"v2flux_tun\" accept");
-        await Assert.That(script).Contains("meta skuid 0 accept");
+        await Assert.That(script).DoesNotContain("meta skuid 0 accept");
+        await Assert.That(script).Contains($"meta skuid 0 meta mark {Core.LinuxEgress.SocketMark} accept");
         await Assert.That(script).Contains("10.0.0.0/8");
         await Assert.That(script).Contains("192.168.0.0/16");
         await Assert.That(script).Contains("ip daddr 255.255.255.255 udp dport { 67, 68 } accept");
@@ -183,6 +184,34 @@ public class KillSwitchTests
     }
 
     [Test]
+    public async Task LinuxNftablesGuardDoesNotResetSudoCacheOnNonAuthError()
+    {
+        var calls = new List<string>();
+        var guard = new LinuxNftablesGuard(
+            (_, args, _, _) =>
+            {
+                calls.Add(args);
+                return Task.FromResult(EgressGuardResult.Failure("sudo: nft: command not found"));
+            },
+            () => "pw",
+            isPrivileged: false);
+
+        var result = await guard.ArmAsync(Options());
+
+        await Assert.That(result.Ok).IsFalse();
+        await Assert.That(calls.All(a => a.StartsWith("-n nft ", StringComparison.Ordinal))).IsTrue();
+    }
+
+    [Test]
+    public async Task LogRedactorMasksFullRootPathAndPluralShortIds()
+    {
+        var redacted = ServiceLib.V2Flux.LogRedactor.Redact("/root/a/b/c shortids=deadbeef");
+        await Assert.That(redacted).DoesNotContain("/root/a/b/c");
+        await Assert.That(redacted).DoesNotContain("/b/c");
+        await Assert.That(redacted).DoesNotContain("deadbeef");
+    }
+
+    [Test]
     public async Task FirewallCommandSetsCLocale()
     {
         if (OperatingSystem.IsWindows()) return;
@@ -276,10 +305,10 @@ public class KillSwitchTests
     }
 
     [Test]
-    public async Task WfpDhcpPermitsRequireLanAndDhcpFlags()
+    public async Task WfpDhcpPermitsIgnoreAllowLanAndRequireDhcpFlag()
     {
         await Assert.That(WfpDhcpPermits(Options(dhcp: false)).Length).IsEqualTo(0);
-        await Assert.That(WfpDhcpPermits(Options(lan: false)).Length).IsEqualTo(0);
+        await Assert.That(WfpDhcpPermits(Options(lan: false, dhcp: true)).Length).IsEqualTo(4);
     }
 
     private static Array WfpDhcpPermits(EgressGuardOptions options)
@@ -363,5 +392,53 @@ public class KillSwitchTests
     {
         await Assert.That(KillSwitchRuleBuilder.IsPfAnchorReachable(KillSwitchRuleBuilder.PfAnchor, "")).IsFalse();
         await Assert.That(KillSwitchRuleBuilder.IsPfAnchorReachable(KillSwitchRuleBuilder.PfAnchor, "pass out all")).IsFalse();
+    }
+
+    [Test]
+    [NotInParallel]
+    public async Task GuardCoordinatorPassesKillSwitchAllowLanSetting()
+    {
+        var oldConfig = ServiceLib.Handler.Data.ConfigState.Instance.Current;
+        try
+        {
+            var config = new ServiceLib.Models.Configs.Config
+            {
+                V2FluxItem = new ServiceLib.Models.Configs.V2FluxItem { KillSwitchEnabled = true }
+            };
+            ServiceLib.Handler.Data.ConfigState.Instance.SetCurrent(config);
+            var guard = new CapturingGuard();
+            var coordinator = new GuardCoordinator(guard, () => { }, () => Task.CompletedTask);
+
+            await coordinator.ArmTransitionGuardAsync();
+            await Assert.That(guard.LastOptions?.AllowLan).IsTrue();
+
+            await coordinator.DisarmHardKillSwitchAsync();
+            config.V2FluxItem.KillSwitchAllowLan = false;
+            await coordinator.ArmTransitionGuardAsync();
+            await Assert.That(guard.LastOptions?.AllowLan).IsFalse();
+        }
+        finally
+        {
+            ServiceLib.Handler.Data.ConfigState.Instance.SetCurrent(oldConfig);
+        }
+    }
+
+    private sealed class CapturingGuard : IEgressGuard
+    {
+        public EgressGuardOptions? LastOptions { get; private set; }
+        public bool IsArmed { get; private set; }
+        public string PlatformName => "fake";
+        public Task<EgressGuardResult> ArmAsync(EgressGuardOptions options)
+        {
+            LastOptions = options;
+            IsArmed = true;
+            return Task.FromResult(EgressGuardResult.Success("armed"));
+        }
+        public Task<EgressGuardResult> DisarmAsync()
+        {
+            IsArmed = false;
+            return Task.FromResult(EgressGuardResult.Success("disarmed"));
+        }
+        public Task<EgressGuardResult> RecoverStaleAsync() => DisarmAsync();
     }
 }

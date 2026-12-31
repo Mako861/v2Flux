@@ -261,4 +261,19 @@ public class ConnectionStateTests
         await Assert.That(state.WithStage(false).Stage).IsEqualTo(ConnectionStage.Failed);
         await Assert.That(CoreHealth.Evaluate(state.WithStage(false)).State).IsEqualTo(ClientHealthState.Warning);
     }
+
+    [Test]
+    public async Task ShouldProbeAfterReloadOnlyOnStartOrProfileSwitch()
+    {
+        var cold = new ConnectionSnapshot { PairAlive = false, UsesTun = false, RunningProfileId = null };
+        var noTun = new ConnectionSnapshot { PairAlive = true, UsesTun = false, RunningProfileId = "p1" };
+        var runningP1 = new ConnectionSnapshot { PairAlive = true, UsesTun = true, RunningProfileId = "p1" };
+
+        await Assert.That(ServiceLib.ViewModels.MainWindowViewModel.ShouldProbeAfterReload(cold, "p1")).IsTrue();
+        await Assert.That(ServiceLib.ViewModels.MainWindowViewModel.ShouldProbeAfterReload(noTun, "p1")).IsTrue();
+        await Assert.That(ServiceLib.ViewModels.MainWindowViewModel.ShouldProbeAfterReload(runningP1, "p2")).IsTrue();
+        await Assert.That(ServiceLib.ViewModels.MainWindowViewModel.ShouldProbeAfterReload(runningP1, "p1")).IsFalse();
+        await Assert.That(ServiceLib.ViewModels.MainWindowViewModel.ShouldProbeAfterReload(cold, null)).IsFalse();
+        await Assert.That(ServiceLib.ViewModels.MainWindowViewModel.ShouldProbeAfterReload(cold, "")).IsFalse();
+    }
 }

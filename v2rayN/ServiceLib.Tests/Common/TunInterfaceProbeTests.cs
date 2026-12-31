@@ -7,6 +7,13 @@ namespace ServiceLib.Tests.Common;
 public class TunInterfaceProbeTests
 {
     [Test]
+    public async Task UtunRequiresExactInterfaceName()
+    {
+        await Assert.That(TunInterfaceProbe.MatchesAdapter("utun10", "utun1", "utun1")).IsFalse();
+        await Assert.That(TunInterfaceProbe.MatchesAdapter("UTUN1", null, "utun1")).IsTrue();
+    }
+
+    [Test]
     [Arguments("v2flux_tun", "Wintun Userspace Tunnel")]
     [Arguments("v2flux_tun 2", null)]
     [Arguments(null, "Wintun Userspace Tunnel (v2flux_tun)")]

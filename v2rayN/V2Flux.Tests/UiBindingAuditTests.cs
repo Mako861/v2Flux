@@ -2,12 +2,15 @@ using System.Xml.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using ServiceLib.V2Flux;
+using ServiceLib.Enums;
+using ServiceLib.Models.Entities;
+using ServiceLib.Models.Dto;
 
 namespace V2Flux.Tests;
 
 public class UiBindingAuditTests
 {
-    private static string DesktopRoot()
+    internal static string DesktopRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)
@@ -37,7 +40,9 @@ public class UiBindingAuditTests
         static string Args(string text) => string.Join(",", Regex.Matches(text, @"\{\d+[^}]*\}")
             .Select(match => match.Value).Order());
 
-        foreach (var (ru, en) in new[] { (Desktop("ru"), Desktop("en")), (Messages(".ru"), Messages("")) })
+        var russian = Desktop("ru");
+        await Assert.That(russian.Count).IsGreaterThan(0);
+        foreach (var (ru, en) in new[] { (russian, Desktop("en")), (Messages(".ru"), Messages("")) })
         {
             await Assert.That(ru.Keys.Order().SequenceEqual(en.Keys.Order())).IsTrue();
             foreach (var (key, value) in ru)
@@ -48,6 +53,24 @@ public class UiBindingAuditTests
                 }
             }
         }
+
+        var root = DesktopRoot();
+        var views = Path.Combine(root, "Views");
+        var missing = new List<string>();
+        var resource = new Regex(@"\{DynamicResource\s+(V2F_\w+)\}");
+        var call = new Regex(@"\b(?:Loc|V2FluxLocalization)\.(?:Get|Format)\s*\(\s*""(V2F_\w+)""");
+        foreach (var file in Directory.EnumerateFiles(views, "*.axaml")
+            .Concat(Directory.EnumerateFiles(Path.Combine(views, "V2Flux"), "*.axaml"))
+            .Concat(UiArchitectureGuardTests.CodeFiles(root)))
+        {
+            var regex = file.EndsWith(".cs", StringComparison.Ordinal) ? call : resource;
+            foreach (Match match in regex.Matches(await File.ReadAllTextAsync(file)))
+            {
+                var key = match.Groups[1].Value;
+                if (!russian.ContainsKey(key)) missing.Add($"{Path.GetFileName(file)}: {key}");
+            }
+        }
+        await Assert.That(missing).IsEmpty();
     }
 
     [Test]
@@ -62,7 +85,7 @@ public class UiBindingAuditTests
                 Path.Combine(root, "Views", "SubscriptionModeWindow.axaml"),
             ]);
 
-        var hexRegex = new Regex(@"#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?\b");
+        var hexRegex = new Regex(@"#[0-9A-Fa-f]{3,8}\b");
         var violations = new List<string>();
         foreach (var file in targets)
         {
@@ -122,25 +145,25 @@ public class UiBindingAuditTests
     public async Task AllReactiveUiBoundTargetsExistInPairedAxaml()
     {
         var root = DesktopRoot();
-        var csFiles = Directory.GetFiles(Path.Combine(root, "Views"), "*.axaml.cs", SearchOption.AllDirectories);
+        var csFiles = Directory.GetFiles(Path.Combine(root, "Views"), "*.cs", SearchOption.AllDirectories);
         var bindRegex = new Regex(@"\bthis\.(?:BindCommand|Bind|OneWayBind)\s*\([^;]+?,\s*v\s*=>\s*v\.([A-Za-z_][A-Za-z0-9_]*)\b");
         var missing = new List<string>();
 
         foreach (var csFile in csFiles)
         {
-            var axamlFile = csFile[..^3];
+            var axamlFile = Path.Combine(Path.GetDirectoryName(csFile)!, Path.GetFileName(csFile).Split('.')[0] + ".axaml");
             if (!File.Exists(axamlFile))
             {
                 continue;
             }
             var csLines = await File.ReadAllLinesAsync(csFile);
             var csText = string.Join("\n", csLines.Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
-            var axamlText = await File.ReadAllTextAsync(axamlFile);
+            var names = XDocument.Load(axamlFile).Descendants().Attributes()
+                .Where(a => a.Name.LocalName == "Name").Select(a => a.Value).ToHashSet(StringComparer.Ordinal);
             foreach (Match m in bindRegex.Matches(csText))
             {
                 var controlName = m.Groups[1].Value;
-                if (!axamlText.Contains($"x:Name=\"{controlName}\"", StringComparison.Ordinal)
-                    && !axamlText.Contains($"Name=\"{controlName}\"", StringComparison.Ordinal))
+                if (!names.Contains(controlName))
                 {
                     missing.Add($"{Path.GetFileName(csFile)} -> missing x:Name=\"{controlName}\"");
                 }
@@ -196,6 +219,12 @@ public class UiBindingAuditTests
             }
         }
 
+        var brush = new Regex(@"\b(?:ResolveBrush\s*\(\s*|V2FluxBrushes\.Resolve\s*\([^,]+,\s*)""(V2Flux\w+)""");
+        foreach (var file in UiArchitectureGuardTests.CodeFiles(root))
+        {
+            foreach (Match match in brush.Matches(await File.ReadAllTextAsync(file)))
+                tokens.Add(match.Groups[1].Value);
+        }
         await Assert.That(tokens.Count).IsGreaterThan(0);
 
         var missingInStyles = tokens.Where(t => !stylesText.Contains($"x:Key=\"{t}\"", StringComparison.Ordinal)).ToList();
@@ -253,27 +282,37 @@ public class UiBindingAuditTests
     }
 
     [Test]
-    public async Task FirstRunSubscriptionSetupSetsXrayCoreTypeAndAutoSwitches()
+    public async Task ImportRejectsIncompatibleCore()
     {
-        var cs = await File.ReadAllTextAsync(Path.Combine(DesktopRoot(), "Views", "FirstRunLanguageWindow.axaml.cs"));
-        await Assert.That(cs.Contains("CustomCoreType = ECoreType.Xray", StringComparison.Ordinal)).IsTrue();
-        await Assert.That(cs.Contains("config.SubIndexId =", StringComparison.Ordinal)).IsTrue();
-        await Assert.That(cs.Contains("AddedSubscriptionId =", StringComparison.Ordinal)).IsTrue();
-
-        var dbCs = await File.ReadAllTextAsync(
-            Path.Combine(DesktopRoot(), "..", "ServiceLib", "Handler", "Data", "ConfigDbHandler.cs"));
-        await Assert.That(dbCs.Contains("item.CustomCoreType ??= ECoreType.Xray;", StringComparison.Ordinal)).IsTrue();
-
-        var importCs = await File.ReadAllTextAsync(
-            Path.Combine(DesktopRoot(), "..", "ServiceLib", "V2Flux", "ManagedSubscriptionImport.cs"));
-        await Assert.That(importCs.Contains("subscription.CustomCoreType is not null && subscription.CustomCoreType != ECoreType.Xray", StringComparison.Ordinal)).IsTrue();
+        var item = new SubItem { IsV2FluxManaged = true, CustomCoreType = ECoreType.mihomo };
+        await Assert.That(await ManagedSubscriptionImport.ReplaceAsync("{}", item)).IsEqualTo(-1);
     }
 
     [Test]
-    public async Task RestoredSettingsReloadLabelRowIconAndPingDbResolutionPresent()
+    public async Task PingUsesPersistedManagedStateAndDeduplicatesSelection()
+    {
+        List<ServerTestItem> selected = [];
+        var stored = new ProfileItem { IndexId = "a", IsV2FluxManaged = true };
+        await V2FluxManagedSpeedtest.AppendManagedItemsAsync(ESpeedActionType.Realping,
+            [new() { IndexId = "a" }, new() { IndexId = "a" }, new() { IndexId = "b", IsV2FluxManaged = true }],
+            selected, ids => Task.FromResult(new Dictionary<string, ProfileItem>
+            {
+                ["a"] = stored, ["b"] = new() { IndexId = "b" }
+            }));
+        await Assert.That(selected.Count).IsEqualTo(1);
+        await Assert.That(ReferenceEquals(stored, selected[0].Profile)).IsTrue();
+    }
+
+    [Test]
+    public async Task SettingsAndHomeExposeExpectedControlsAndCommands()
     {
         var root = DesktopRoot();
-        var settingsAxaml = await File.ReadAllTextAsync(Path.Combine(root, "Views", "V2Flux", "V2FluxSettingsView.axaml"));
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XDocument View(string name) => XDocument.Load(Path.Combine(root, "Views", name + ".axaml"));
+        var settings = View("V2Flux/V2FluxSettingsView");
+        var home = View("V2Flux/V2FluxHomeView");
+        var main = View("MainWindow");
+        var names = settings.Descendants().Attributes(x + "Name").Select(a => a.Value).ToHashSet();
         string[] requiredControls =
         [
             "togEnableStatistics", "togDisplayRealTimeSpeed", "togAutoHideStartup",
@@ -281,46 +320,22 @@ public class UiBindingAuditTests
             "txtSubConvertUrl", "cmbTunMtu", "cmbTunIcmp", "togEnableLegacyProtect",
             "txtTunIpv4", "txtTunIpv6", "txtMixedConcurrency", "txtUdpTestTarget", "txtIpApiUrl"
         ];
-        var missingControls = requiredControls.Where(c => !settingsAxaml.Contains($"x:Name=\"{c}\"", StringComparison.Ordinal)).ToList();
+        var missingControls = requiredControls.Concat(["txtLocalPort", "cmbLogLevel", "togEnableFragment",
+            "lstCoreTypes", "btnCopyProxyCmd"]).Except(names).ToList();
         await Assert.That(missingControls).IsEmpty();
+        await Assert.That(main.Descendants().Any(e => (string?)e.Attribute("Text") == "{DynamicResource V2F_S412}")).IsTrue();
+        var ru = XDocument.Load(Path.Combine(root, "Assets", "Localization", "Strings.ru.axaml"));
+        await Assert.That(ru.Descendants().Single(e => (string?)e.Attribute(x + "Key") == "V2F_S412").Value).IsEqualTo("Перезапуск служб");
+        await Assert.That(main.Descendants().Any(e => (string?)e.Attribute(x + "Name") == "btnMoreMenu")).IsFalse();
+        await Assert.That(home.Descendants().Any(e => (string?)e.Attribute("Content") == "⋯"
+            && (string?)e.Attribute("Click") == "BtnRowActions_Click")).IsTrue();
+        await Assert.That(home.Descendants().Any(e => (string?)e.Attribute(x + "Name") == "btnBannerDiag")).IsFalse();
 
-        var mainAxaml = await File.ReadAllTextAsync(Path.Combine(root, "Views", "MainWindow.axaml"));
-        var ruStrings = await File.ReadAllTextAsync(Path.Combine(root, "Assets", "Localization", "Strings.ru.axaml"));
-        await Assert.That(mainAxaml.Contains("Text=\"{DynamicResource V2F_S412}\"", StringComparison.Ordinal)).IsTrue();
-        await Assert.That(ruStrings.Contains("x:Key=\"V2F_S412\">Перезапуск служб<", StringComparison.Ordinal)).IsTrue();
-        await Assert.That(mainAxaml.Contains("x:Name=\"btnMoreMenu\"", StringComparison.Ordinal)).IsFalse();
-        await Assert.That(settingsAxaml.Contains("x:Name=\"btnCopyProxyCmd\"", StringComparison.Ordinal)).IsTrue();
-
-        var homeAxaml = await File.ReadAllTextAsync(Path.Combine(root, "Views", "V2Flux", "V2FluxHomeView.axaml"));
-        await Assert.That(homeAxaml.Contains("Click=\"BtnRowActions_Click\"\n                                            Content=\"⋯\"", StringComparison.Ordinal)
-            || homeAxaml.Contains("Content=\"⋯\"", StringComparison.Ordinal)).IsTrue();
-        await Assert.That(homeAxaml.Contains("x:Name=\"btnBannerDiag\"", StringComparison.Ordinal)).IsFalse();
-
-        string[] wave2Controls = ["txtLocalPort", "cmbLogLevel", "togEnableFragment", "lstCoreTypes"];
-        var missingWave2 = wave2Controls.Where(c => !settingsAxaml.Contains($"x:Name=\"{c}\"", StringComparison.Ordinal)).ToList();
-        await Assert.That(missingWave2).IsEmpty();
-
-        var speedCs = await File.ReadAllTextAsync(
-            Path.Combine(root, "..", "ServiceLib", "Services", "SpeedtestService.cs"));
-        await Assert.That(speedCs.Contains("V2FluxManagedSpeedtest.AppendManagedItemsAsync", StringComparison.Ordinal)).IsTrue();
-
-        var managedSpeedCs = await File.ReadAllTextAsync(
-            Path.Combine(root, "..", "ServiceLib", "V2Flux", "V2FluxManagedSpeedtest.cs"));
-        var idxMap = managedSpeedCs.IndexOf("GetProfileItemsByIndexIdsAsMap(ids)", StringComparison.Ordinal);
-        var idxManaged = managedSpeedCs.IndexOf("ManagedProfilePolicy.IsManagedProfile(profile)", StringComparison.Ordinal);
-        await Assert.That(idxMap).IsGreaterThan(-1);
-        await Assert.That(idxManaged).IsGreaterThan(idxMap);
-
-        var homeCs = await File.ReadAllTextAsync(Path.Combine(root, "Views", "V2Flux", "V2FluxHomeView.axaml.cs"));
-        await Assert.That(homeCs.Contains("mainViewModel.SubscriptionUpdated += OnSubscriptionUpdated;", StringComparison.Ordinal)).IsTrue();
-        await Assert.That(homeCs.Contains("mainViewModel.SubscriptionUpdated -= OnSubscriptionUpdated;", StringComparison.Ordinal)).IsTrue();
         foreach (var (name, command) in new[] { ("btnPingAll", "FastRealPingCmd"), ("btnCancelSpeedtest", "CancelSpeedtestCmd") })
         {
-            var button = XDocument.Parse(homeAxaml).Descendants().Single(element =>
-                (string?)element.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")) == name);
+            var button = home.Descendants().Single(e => (string?)e.Attribute(x + "Name") == name);
             await Assert.That((string?)button.Attribute("Command")).IsEqualTo("{Binding ProfilesViewModel." + command + "}");
-            await Assert.That(homeCs.Contains(name + ".Click +=", StringComparison.Ordinal)).IsFalse();
+            await Assert.That(button.Attribute("Click")).IsNull();
         }
-        await Assert.That(homeCs.Contains("TryShowExpiryReminderAsync(updatedSubId)", StringComparison.Ordinal)).IsTrue();
     }
 }

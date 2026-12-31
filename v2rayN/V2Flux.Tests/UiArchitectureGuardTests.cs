@@ -7,26 +7,20 @@ namespace V2Flux.Tests;
 /// <summary>
 /// Automated architecture guardrails preventing UI regressions across Views/V2Flux:
 /// - dropped settings on config models
-/// - hardcoded hex colors in XAML
 /// - leaked += event subscriptions inside WhenActivated
 /// - missing public parameterless constructors on Window classes (AVLN3001)
 /// - missing base control styles in V2FluxStyles.axaml
 /// </summary>
 public class UiArchitectureGuardTests
 {
-    private static string DesktopRoot()
+    private static string DesktopRoot() => UiBindingAuditTests.DesktopRoot();
+
+    internal static IEnumerable<string> CodeFiles(string root)
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "v2rayN.Desktop");
-            if (File.Exists(Path.Combine(candidate, "v2rayN.Desktop.csproj")))
-            {
-                return candidate;
-            }
-            dir = dir.Parent;
-        }
-        throw new DirectoryNotFoundException("Could not locate v2rayN.Desktop directory from " + AppContext.BaseDirectory);
+        var views = Path.Combine(root, "Views");
+        return Directory.EnumerateFiles(Path.Combine(views, "V2Flux"), "*.cs")
+            .Concat(Directory.EnumerateFiles(views, "*.cs"))
+            .Concat(Directory.EnumerateFiles(Path.Combine(root, "Common"), "V2Flux*.cs"));
     }
 
     [Test]
@@ -86,33 +80,13 @@ public class UiArchitectureGuardTests
     }
 
     [Test]
-    public async Task V2FluxXamlHasZeroHardcodedHexColors()
-    {
-        var root = DesktopRoot();
-        var v2FluxDir = Path.Combine(root, "Views", "V2Flux");
-        var hexRegex = new Regex(@"#[0-9A-Fa-f]{3,8}\b");
-        var violations = new List<string>();
-
-        foreach (var file in Directory.GetFiles(v2FluxDir, "*.axaml"))
-        {
-            var text = await File.ReadAllTextAsync(file);
-            foreach (Match m in hexRegex.Matches(text))
-            {
-                violations.Add($"{Path.GetFileName(file)}: {m.Value}");
-            }
-        }
-
-        await Assert.That(violations).IsEmpty();
-    }
-
-    [Test]
     public async Task WhenActivatedBlocksHaveNoLeakedEventSubscriptions()
     {
         var root = DesktopRoot();
         var v2FluxDir = Path.Combine(root, "Views", "V2Flux");
         var violations = new List<string>();
 
-        foreach (var file in Directory.GetFiles(v2FluxDir, "*.axaml.cs"))
+        foreach (var file in Directory.GetFiles(v2FluxDir, "*.cs"))
         {
             var text = await File.ReadAllTextAsync(file);
             foreach (Match m in Regex.Matches(text, @"WhenActivated\s*\(\s*\w+\s*=>\s*\{"))
@@ -224,43 +198,244 @@ public class UiArchitectureGuardTests
     }
 
     [Test]
-    public async Task LocalizationDictionariesHaveMatchingKeysAndCoverAllXamlReferences()
+    public async Task AllV2FluxStyleClassesAreDefinedAndCentralized()
     {
         var root = DesktopRoot();
-        var locDir = Path.Combine(root, "Assets", "Localization");
-        var ruPath = Path.Combine(locDir, "Strings.ru.axaml");
-        var enPath = Path.Combine(locDir, "Strings.en.axaml");
+        var globalPath = Path.Combine(root, "Assets", "V2FluxStyles.axaml");
+        var globalText = await File.ReadAllTextAsync(globalPath);
+        var classDefRegex = new Regex(@"Selector=""[^""]*?\.(v2f-[a-zA-Z0-9_-]+)");
+        var classUseRegex = new Regex(@"Classes=""([^""]+)""");
 
-        var keyRegex = new Regex(@"x:Key=""(V2F_[A-Za-z0-9_]+)""");
-        var ruKeys = keyRegex.Matches(await File.ReadAllTextAsync(ruPath))
-            .Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
-        var enKeys = keyRegex.Matches(await File.ReadAllTextAsync(enPath))
-            .Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        static HashSet<string> Defs(Regex re, string text)
+            => re.Matches(text).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
 
-        await Assert.That(ruKeys.Count).IsGreaterThan(0);
-        await Assert.That(ruKeys.SetEquals(enKeys)).IsTrue();
+        static HashSet<string> Uses(Regex re, string text)
+            => re.Matches(text)
+                .SelectMany(m => m.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                .Where(c => c.StartsWith("v2f-", StringComparison.Ordinal))
+                .ToHashSet(StringComparer.Ordinal);
 
-        var targets = Directory.GetFiles(Path.Combine(root, "Views", "V2Flux"), "*.axaml")
-            .Concat([
-                Path.Combine(root, "Views", "MainWindow.axaml"),
-                Path.Combine(root, "Views", "CheckUpdateView.axaml"),
-            ]);
+        var globalDefs = Defs(classDefRegex, globalText);
+        var viewsRoot = Path.Combine(root, "Views");
+        var localDefsByFile = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var usageFilesByClass = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var violations = new List<string>();
 
-        var refRegex = new Regex(@"\{DynamicResource\s+(V2F_[A-Za-z0-9_]+)\}");
-        var missingRefs = new List<string>();
-        foreach (var file in targets)
+        foreach (var file in Directory.EnumerateFiles(viewsRoot, "*.axaml", SearchOption.AllDirectories))
         {
+            var rel = Path.GetRelativePath(root, file).Replace('\\', '/');
             var text = await File.ReadAllTextAsync(file);
-            foreach (Match m in refRegex.Matches(text))
+            var localDefs = Defs(classDefRegex, text);
+            var uses = Uses(classUseRegex, text);
+            localDefsByFile[rel] = localDefs;
+
+            foreach (var cls in localDefs)
             {
-                var key = m.Groups[1].Value;
-                if (!ruKeys.Contains(key) || !enKeys.Contains(key))
+                if (globalDefs.Contains(cls))
                 {
-                    missingRefs.Add($"{Path.GetFileName(file)}:{key}");
+                    violations.Add($"{rel}: redeclares global style class '{cls}' locally (keep only in V2FluxStyles.axaml).");
+                }
+            }
+
+            foreach (var cls in uses)
+            {
+                if (!usageFilesByClass.TryGetValue(cls, out var set))
+                {
+                    set = new HashSet<string>(StringComparer.Ordinal);
+                    usageFilesByClass[cls] = set;
+                }
+                set.Add(rel);
+
+                if (!globalDefs.Contains(cls) && !localDefs.Contains(cls))
+                {
+                    violations.Add($"{rel}: uses undefined style class '{cls}' (missing from V2FluxStyles.axaml and local styles).");
                 }
             }
         }
 
-        await Assert.That(missingRefs).IsEmpty();
+        foreach (var (cls, files) in usageFilesByClass)
+        {
+            if (!globalDefs.Contains(cls) && files.Count > 1)
+            {
+                violations.Add($"Style class '{cls}' is used in multiple views ({string.Join(", ", files)}) – promote it to V2FluxStyles.axaml.");
+            }
+        }
+
+        await Assert.That(violations).IsEmpty();
+    }
+
+    [Test]
+    public async Task XamlLocalAttributesDoNotShadowStyleSetters()
+    {
+        var root = DesktopRoot();
+        var xns = System.Xml.Linq.XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml");
+        var globalPath = Path.Combine(root, "Assets", "V2FluxStyles.axaml");
+        var globalDoc = System.Xml.Linq.XDocument.Load(globalPath);
+        var viewsRoot = Path.Combine(root, "Views");
+        var violations = new List<string>();
+
+        static bool IsStateSelector(string selector)
+            => selector.Contains(":pointerover", StringComparison.Ordinal)
+                || selector.Contains(".active", StringComparison.Ordinal)
+                || selector.Contains(":checked", StringComparison.Ordinal)
+                || selector.Contains(":focus", StringComparison.Ordinal);
+
+        static void CheckTemplateSpanTrap(string source, System.Xml.Linq.XDocument doc, List<string> violations)
+        {
+            foreach (var style in doc.Descendants().Where(e => e.Name.LocalName == "Style"))
+            {
+                var selector = (string?)style.Attribute("Selector") ?? string.Empty;
+                if (!selector.Contains("PART_RowsPresenter", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                foreach (var setter in style.Elements().Where(e => e.Name.LocalName == "Setter"))
+                {
+                    var prop = (string?)setter.Attribute("Property") ?? string.Empty;
+                    if (prop is "Grid.RowSpan" or "Grid.ColumnSpan")
+                    {
+                        violations.Add($"{source}: Style '{selector}' sets {prop}, which cannot override Semi's template-local attribute (use V2FluxGridUtils.InstallNonOverlappingScrollBars).");
+                    }
+                }
+            }
+        }
+
+        static Dictionary<string, HashSet<(string Prop, string Selector)>> CollectClassStateSetters(System.Xml.Linq.XDocument doc)
+        {
+            var result = new Dictionary<string, HashSet<(string, string)>>(StringComparer.Ordinal);
+            foreach (var style in doc.Descendants().Where(e => e.Name.LocalName == "Style"))
+            {
+                var selector = (string?)style.Attribute("Selector") ?? string.Empty;
+                if (selector.Contains(' ') || selector.Contains("/template/", StringComparison.Ordinal) || !IsStateSelector(selector))
+                {
+                    continue;
+                }
+                foreach (Match m in Regex.Matches(selector, @"\.(v2f-[a-zA-Z0-9_-]+)"))
+                {
+                    var cls = m.Groups[1].Value;
+                    if (!result.TryGetValue(cls, out var set))
+                    {
+                        set = [];
+                        result[cls] = set;
+                    }
+                    foreach (var setter in style.Elements().Where(e => e.Name.LocalName == "Setter"))
+                    {
+                        var prop = (string?)setter.Attribute("Property");
+                        if (!string.IsNullOrEmpty(prop))
+                        {
+                            set.Add((prop, selector));
+                        }
+                    }
+                }
+            }
+            return result;
+        }
+
+        CheckTemplateSpanTrap("Assets/V2FluxStyles.axaml", globalDoc, violations);
+        var globalStateSetters = CollectClassStateSetters(globalDoc);
+
+        foreach (var file in Directory.EnumerateFiles(viewsRoot, "*.axaml", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(root, file).Replace('\\', '/');
+            var doc = System.Xml.Linq.XDocument.Load(file);
+            CheckTemplateSpanTrap(rel, doc, violations);
+
+            var byName = new Dictionary<string, System.Xml.Linq.XElement>(StringComparer.Ordinal);
+            foreach (var el in doc.Descendants())
+            {
+                var name = (string?)el.Attribute(xns + "Name") ?? (string?)el.Attribute("Name");
+                if (!string.IsNullOrEmpty(name))
+                {
+                    byName[name] = el;
+                }
+            }
+
+            foreach (var style in doc.Descendants().Where(e => e.Name.LocalName == "Style"))
+            {
+                var selector = (string?)style.Attribute("Selector") ?? string.Empty;
+                if (selector.Contains(' ') || selector.Contains("/template/", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                var idMatch = Regex.Match(selector, @"#([A-Za-z0-9_]+)");
+                if (!idMatch.Success || !byName.TryGetValue(idMatch.Groups[1].Value, out var target))
+                {
+                    continue;
+                }
+                foreach (var setter in style.Elements().Where(e => e.Name.LocalName == "Setter"))
+                {
+                    var prop = (string?)setter.Attribute("Property") ?? string.Empty;
+                    if (!string.IsNullOrEmpty(prop) && target.Attribute(prop) is not null)
+                    {
+                        violations.Add($"{rel}: #{idMatch.Groups[1].Value} sets local {prop} shadowing Style '{selector}'.");
+                    }
+                }
+            }
+
+            var localStateSetters = CollectClassStateSetters(doc);
+            foreach (var el in doc.Descendants())
+            {
+                var classes = ((string?)el.Attribute("Classes"))?.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (classes is null)
+                {
+                    continue;
+                }
+                foreach (var cls in classes.Where(c => c.StartsWith("v2f-", StringComparison.Ordinal)))
+                {
+                    var candidates = Enumerable.Empty<(string Prop, string Selector)>();
+                    if (globalStateSetters.TryGetValue(cls, out var g)) candidates = candidates.Concat(g);
+                    if (localStateSetters.TryGetValue(cls, out var l)) candidates = candidates.Concat(l);
+
+                    foreach (var (prop, selector) in candidates)
+                    {
+                        if (el.Attribute(prop) is not null)
+                        {
+                            violations.Add($"{rel}: <{el.Name.LocalName} Classes=\"{string.Join(' ', classes)}\"> sets local {prop} shadowing state Style '{selector}'.");
+                        }
+                    }
+                }
+            }
+        }
+
+        await Assert.That(violations).IsEmpty();
+    }
+
+    [Test]
+    public async Task OwnedViewsHaveNoAsyncVoidHandlers()
+    {
+        var root = DesktopRoot();
+        var viewsDir = Path.Combine(root, "Views");
+        var files = Directory.EnumerateFiles(Path.Combine(viewsDir, "V2Flux"), "*.cs")
+            .Concat(Directory.EnumerateFiles(Path.Combine(root, "Common"), "V2Flux*.cs"))
+            .Concat(Directory.EnumerateFiles(viewsDir, "*.cs"));
+
+        var asyncVoidPattern = new Regex(@"\basync\s+void\b", RegexOptions.CultureInvariant);
+        var violations = new List<string>();
+        foreach (var file in files)
+        {
+            var lines = File.ReadAllLines(file);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var line = lines[i];
+                var trimmed = line.TrimStart();
+                if (trimmed.StartsWith("//", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                if (!asyncVoidPattern.IsMatch(line))
+                {
+                    continue;
+                }
+                // Avalonia window lifecycle override is intentionally allowed when wrapped in try/catch.
+                if (file.EndsWith("MainWindow.axaml.cs", StringComparison.Ordinal)
+                    && line.Contains("override async void OnClosing", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                violations.Add($"{Path.GetRelativePath(root, file)}:{i + 1}: {trimmed}");
+            }
+        }
+
+        await Assert.That(violations).IsEmpty();
     }
 }

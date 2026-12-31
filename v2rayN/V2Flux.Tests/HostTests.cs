@@ -110,6 +110,7 @@ public class HostTests
             await Assert.That(stream.Documents).Count().IsEqualTo(1);
 
             await Assert.That(store.TryGet(pre.IndexId, out var state)).IsTrue();
+            await ConfigArchiveService.WaitForArchiveIdleAsync();
             var archive = ServiceLib.Common.Utils.GetBinConfigPath("v2flux-archive");
             var archivedXray = await File.ReadAllTextAsync(Path.Combine(archive, "latest-config.json"));
             var archivedMihomo = await File.ReadAllTextAsync(Path.Combine(archive, "latest-configPre.yaml"));

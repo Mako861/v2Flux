@@ -11,6 +11,21 @@ namespace V2Flux.UiTests;
 public class SettingsSaveTests
 {
     [Test]
+    public async Task OlderReloadTimerCannotCompleteNewSave()
+    {
+        var model = new V2FluxSettingsState(new SettingsSaveService(_ => Task.FromResult(0), () => { }));
+        var first = model.BeginReload(true);
+        var second = model.BeginReload(false);
+        await Assert.That(model.CanComplete(first)).IsFalse();
+        await Assert.That(model.CanComplete(second)).IsTrue();
+        await Assert.That(model.ObserveBusy(false)).IsFalse();
+        await Assert.That(model.ObserveBusy(true)).IsFalse();
+        await Assert.That(model.ObserveBusy(false)).IsTrue();
+        model.EndReload();
+        await Assert.That(model.CanComplete(second)).IsFalse();
+    }
+
+    [Test]
     public async Task RapidToggleBackIsSavedAfterPendingWrite()
     {
         await HeadlessUiSession.RunAsync(async () =>
@@ -169,6 +184,81 @@ public class SettingsSaveTests
                 saved.Inbound[0].LocalPort != 12002 || writes != 2 || reloads != 2)
             {
                 throw new InvalidOperationException("The newer draft must remain independently applicable.");
+            }
+        });
+    }
+
+    [Test]
+    public async Task TunStackMtuIcmpAndCoreSettingsPersistRoundTrip()
+    {
+        await HeadlessUiSession.RunAsync(async () =>
+        {
+            var original = ConfigTextHandler.Config;
+            try
+            {
+                HeadlessUiSession.SeedInMemoryConfig();
+                var working = ConfigTextHandler.Config;
+                working.TunModeItem = new TunModeItem { Stack = "system", Mtu = 1500, IcmpRouting = null! };
+                working.CoreBasicItem.DefFingerprint = null!;
+
+                var jsonStore = string.Empty;
+                var view = new V2FluxSettingsView(new SettingsSaveService(edit =>
+                {
+                    edit(working);
+                    jsonStore = ServiceLib.Common.JsonUtils.Serialize(working, false, true);
+                    return Task.FromResult(0);
+                }, () => { }));
+
+                var cmbStack = view.FindControl<ComboBox>("cmbTunStack")!;
+                var cmbMtu = view.FindControl<ComboBox>("cmbTunMtu")!;
+                var cmbIcmp = view.FindControl<ComboBox>("cmbTunIcmp")!;
+                var cmbFp = view.FindControl<ComboBox>("cmbDefFingerprint")!;
+
+                // Fresh defaults: null IcmpRouting -> "rule", null DefFingerprint -> "".
+                if (!Equals(cmbIcmp.SelectedItem, "rule"))
+                {
+                    throw new InvalidOperationException($"Expected default IcmpRouting 'rule', got '{cmbIcmp.SelectedItem}'.");
+                }
+                if (!Equals(cmbFp.SelectedItem, string.Empty))
+                {
+                    throw new InvalidOperationException($"Expected default DefFingerprint '', got '{cmbFp.SelectedItem}'.");
+                }
+
+                cmbStack.SelectedItem = "gvisor";
+                cmbMtu.SelectedItem = 1280;
+                cmbIcmp.SelectedItem = "unreachable";
+                cmbFp.SelectedItem = "chrome";
+
+                if (!await view.SaveCoreSettingsAsync())
+                {
+                    throw new InvalidOperationException("SaveCoreSettingsAsync failed.");
+                }
+
+                var reloaded = ServiceLib.Common.JsonUtils.Deserialize<Config>(jsonStore)
+                    ?? throw new InvalidOperationException("Failed to deserialize persisted config JSON.");
+                ConfigState.Instance.SetCurrent(reloaded);
+
+                var view2 = new V2FluxSettingsView(new SettingsSaveService(_ => Task.FromResult(0), () => { }));
+                if (!Equals(view2.FindControl<ComboBox>("cmbTunStack")!.SelectedItem, "gvisor"))
+                {
+                    throw new InvalidOperationException($"Stack did not round-trip: '{view2.FindControl<ComboBox>("cmbTunStack")!.SelectedItem}'.");
+                }
+                if (!Equals(view2.FindControl<ComboBox>("cmbTunMtu")!.SelectedItem, 1280))
+                {
+                    throw new InvalidOperationException($"MTU 1280 did not round-trip: '{view2.FindControl<ComboBox>("cmbTunMtu")!.SelectedItem}'.");
+                }
+                if (!Equals(view2.FindControl<ComboBox>("cmbTunIcmp")!.SelectedItem, "unreachable"))
+                {
+                    throw new InvalidOperationException($"IcmpRouting 'unreachable' did not round-trip: '{view2.FindControl<ComboBox>("cmbTunIcmp")!.SelectedItem}'.");
+                }
+                if (!Equals(view2.FindControl<ComboBox>("cmbDefFingerprint")!.SelectedItem, "chrome"))
+                {
+                    throw new InvalidOperationException($"DefFingerprint 'chrome' did not round-trip: '{view2.FindControl<ComboBox>("cmbDefFingerprint")!.SelectedItem}'.");
+                }
+            }
+            finally
+            {
+                ConfigState.Instance.SetCurrent(original);
             }
         });
     }

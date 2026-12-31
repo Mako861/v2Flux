@@ -49,6 +49,7 @@ public sealed class HeadlessTestApp : Application
         HeadlessUiSession.SeedInMemoryConfig();
         V2FluxLocalization.Apply(ConfigTextHandler.Config.UiItem.CurrentLanguage);
         V2FluxTheme.Apply(ConfigTextHandler.Config.UiItem.CurrentTheme);
+        V2FluxGridUtils.InstallNonOverlappingScrollBars();
     }
 }
 
@@ -96,5 +97,19 @@ public static class HeadlessUiSession
         }, CancellationToken.None);
 
     public static Task RunAsync(Func<Task> action)
-        => EnsureSession().Dispatch(action, CancellationToken.None);
+        => RunAsync(() =>
+        {
+            // Dispatch<T> completes when the delegate returns. Keep pumping UI
+            // continuations until the inner task finishes, then propagate its result.
+            var task = action();
+            if (!task.IsCompleted)
+            {
+                var dispatcher = Avalonia.Threading.Dispatcher.UIThread;
+                var frame = new Avalonia.Threading.DispatcherFrame();
+                task.ConfigureAwait(false).GetAwaiter().OnCompleted(() =>
+                    dispatcher.Post(() => frame.Continue = false));
+                dispatcher.PushFrame(frame);
+            }
+            task.GetAwaiter().GetResult();
+        });
 }

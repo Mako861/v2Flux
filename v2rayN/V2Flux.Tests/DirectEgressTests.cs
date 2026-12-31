@@ -111,11 +111,14 @@ public class DirectEgressTests
         var sockopt = adapted.Config["outbounds"]![0]!["streamSettings"]!["sockopt"]!;
         await Assert.That(sockopt["interface"]!.GetValue<string>()).IsEqualTo("Ethernet");
         await Assert.That(sockopt["dialerProxy"]).IsNull();
+        if (OperatingSystem.IsLinux())
+            await Assert.That(sockopt["mark"]!.GetValue<int>()).IsEqualTo(LinuxEgress.SocketMark);
         await Assert.That(adapted.Config["outbounds"]!.AsArray().Any(x => x?["tag"]?.GetValue<string>() == "v2fl-protect")).IsFalse();
         await Assert.That(adapted.Plan.DirectInterface).IsEqualTo("Ethernet");
 
         var converted = XrayRuleConverter.Convert(new JsonArray(), adapted.Plan.MainTag, MihomoConfigGenerator.ProxyName);
         var yaml = MihomoConfigGenerator.Generate(new MihomoGenerationInput(adapted.Plan, converted));
+        await Assert.That(yaml.Contains($"routing-mark: {LinuxEgress.SocketMark}")).IsEqualTo(OperatingSystem.IsLinux());
         await Assert.That(yaml).DoesNotContain("listeners:");
         await Assert.That(yaml).DoesNotContain("v2fl-protect");
         await Assert.That(yaml).DoesNotContain("PROCESS-PATH,");
@@ -143,9 +146,23 @@ public class DirectEgressTests
         var adapted = XrayConfigAdapter.Adapt(source, new AdapterOptions(2080, "u0", "p0", 2081, TestKey, "hash", DirectInterface: null));
         var converted = XrayRuleConverter.Convert(new JsonArray(), adapted.Plan.MainTag, MihomoConfigGenerator.ProxyName);
         var yaml = MihomoConfigGenerator.Generate(new MihomoGenerationInput(adapted.Plan, converted, XrayProcessPath: "/opt/v2flux/xray"));
+        await Assert.That(yaml.Contains($"routing-mark: {LinuxEgress.SocketMark}")).IsEqualTo(OperatingSystem.IsLinux());
         await Assert.That(yaml).Contains("listeners:");
         await Assert.That(yaml).Contains("v2fl-protect");
         await Assert.That(yaml).Contains("PROCESS-PATH,/opt/v2flux/xray,DIRECT");
         await Assert.That(yaml).Contains("PROCESS-NAME,xray,DIRECT");
+    }
+
+    [Test]
+    public async Task ShouldUseDirectXrayEgressRequiresPrivilegeOnLinux()
+    {
+        var enabled = new ServiceLib.Models.Configs.Config { V2FluxItem = new ServiceLib.Models.Configs.V2FluxItem { DirectXrayEgress = true } };
+        var disabled = new ServiceLib.Models.Configs.Config { V2FluxItem = new ServiceLib.Models.Configs.V2FluxItem { DirectXrayEgress = false } };
+
+        await Assert.That(V2Flux.Integration.ManagedConfigInputs.ShouldUseDirectXrayEgress(enabled, isLinux: true, isPrivileged: false)).IsFalse();
+        await Assert.That(V2Flux.Integration.ManagedConfigInputs.ShouldUseDirectXrayEgress(enabled, isLinux: true, isPrivileged: true)).IsTrue();
+        await Assert.That(V2Flux.Integration.ManagedConfigInputs.ShouldUseDirectXrayEgress(enabled, isLinux: false, isPrivileged: false)).IsTrue();
+        await Assert.That(V2Flux.Integration.ManagedConfigInputs.ShouldUseDirectXrayEgress(disabled, isLinux: false, isPrivileged: true)).IsFalse();
+        await Assert.That(V2Flux.Integration.ManagedConfigInputs.ShouldUseDirectXrayEgress(disabled, isLinux: true, isPrivileged: true)).IsFalse();
     }
 }

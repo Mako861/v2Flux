@@ -42,8 +42,8 @@ public class RuntimeNoSecretFilesTests
         }
 
         const string payload = """{"log":{"loglevel":"warning"},"secret":"stdin-only-token"}""";
-        var received = new List<string>();
-        var proc = new ProcessService(
+        var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var proc = new ProcessService(
             fileName: "/bin/cat",
             arguments: string.Empty,
             workingDirectory: Path.GetTempPath(),
@@ -52,7 +52,7 @@ public class RuntimeNoSecretFilesTests
             environmentVars: null,
             updateFunc: (_, msg) =>
             {
-                lock (received) received.Add(msg);
+                if (msg.Contains("stdin-only-token", StringComparison.Ordinal)) received.TrySetResult();
                 return Task.CompletedTask;
             });
 
@@ -63,6 +63,8 @@ public class RuntimeNoSecretFilesTests
             await Task.Delay(25);
         }
         await Assert.That(proc.HasExited).IsTrue();
+        // The process handle may signal exit before the final stdout callback.
+        await received.Task.WaitAsync(TimeSpan.FromSeconds(3));
         var recent = proc.GetRecentOutput();
         await Assert.That(recent.Contains("stdin-only-token", StringComparison.Ordinal)).IsTrue();
         await Assert.That(recent.Contains('\uFEFF')).IsFalse();

@@ -27,7 +27,7 @@ public class V2FluxSecretFilesTests
 
             await Assert.That(V2FluxSecretFiles.IsEncryptedFile(path)).IsTrue();
             var raw = Encoding.Latin1.GetString(await File.ReadAllBytesAsync(path));
-            await Assert.That(raw.StartsWith("V2FXENC1", StringComparison.Ordinal)).IsTrue();
+            await Assert.That(raw.StartsWith("V2FXENC2", StringComparison.Ordinal)).IsTrue();
             await Assert.That(raw.Contains("top-secret-id-abc", StringComparison.Ordinal)).IsFalse();
 
             var decrypted = V2FluxSecretFiles.ReadAllText(path, key);
@@ -40,6 +40,51 @@ public class V2FluxSecretFilesTests
         {
             Directory.Delete(dir, true);
         }
+    }
+
+    [Test]
+    public async Task UpgradesV1OnceAndRejectsRenamedOrPlaintextProfiles()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var path = Path.Combine(dir, $"{Guid.NewGuid():D}.json");
+            var other = Path.Combine(dir, "second.json");
+            var key = RandomNumberGenerator.GetBytes(32);
+            byte[] data = new byte[38];
+            "V2FXENC1"u8.CopyTo(data);
+            RandomNumberGenerator.Fill(data.AsSpan(8, 12));
+            using (var aes = new AesGcm(key, 16))
+                aes.Encrypt(data.AsSpan(8, 12), "{}"u8, data.AsSpan(36), data.AsSpan(20, 16), "v2Flux.SecretFile.v1"u8);
+            File.WriteAllBytes(path, data);
+            await Assert.That(() => V2FluxSecretFiles.ReadCore(path, key, false)).Throws<CryptographicException>();
+            var dbPath = Path.Combine(dir, "test.db");
+            var dbKey = $"x'{Convert.ToHexString(key)}'";
+            var db = new ServiceLib.Helper.SQLiteHelper(dbPath, dbKey);
+            db.CreateTable<ServiceLib.Models.Entities.ProfileItem>();
+            var delayed = Path.Combine(dir, $"{Guid.NewGuid():D}.json");
+            File.WriteAllText(delayed, "{}");
+            try
+            {
+                using var held = File.Open(delayed, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                await Assert.That(db.MigrateProfilesOnce(dir, key)).IsEqualTo(1);
+            }
+            finally { await db.DisposeDbConnectionAsync(); }
+            await Assert.That(V2FluxSecretFiles.ReadCore(path, key, false)).IsEqualTo("{}");
+            File.Copy(path, other);
+            await Assert.That(() => V2FluxSecretFiles.ReadCore(other, key, false)).Throws<CryptographicException>();
+            File.WriteAllText(path, "{}");
+            var restarted = new ServiceLib.Helper.SQLiteHelper(dbPath, dbKey);
+            try
+            {
+                await Assert.That(restarted.MigrateProfilesOnce(dir, key)).IsEqualTo(1);
+                await Assert.That(V2FluxSecretFiles.ReadCore(delayed, key, false)).IsEqualTo("{}");
+                await Assert.That(restarted.MigrateProfilesOnce(dir, key)).IsEqualTo(0);
+            }
+            finally { await restarted.DisposeDbConnectionAsync(); }
+            await Assert.That(() => V2FluxSecretFiles.ReadCore(path, key, false)).Throws<CryptographicException>();
+        }
+        finally { Directory.Delete(dir, true); }
     }
 
     [Test]

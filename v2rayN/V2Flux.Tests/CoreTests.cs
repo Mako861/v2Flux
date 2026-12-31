@@ -25,6 +25,13 @@ public class CoreTests
         """;
 
     [Test]
+    public async Task CanonicalHashMatchesLegacyEscapingAndNestedOrder()
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse("""{"z":[null,{"abc":"тест","<>&":"value","x":1.234},true],"a":{"password":"dummy","port":12}}""")!;
+        await Assert.That(V2Flux.Core.JsonSupport.Hash(node)).IsEqualTo("a66eba4aa83720bb87778c33ab5724d6ae53f7f6441587a298053a32a4e6db69");
+    }
+
+    [Test]
     public async Task HotReloadSerializesControllerUpdatesAndRejectsShutdown()
     {
         var manager = new CoreManager();

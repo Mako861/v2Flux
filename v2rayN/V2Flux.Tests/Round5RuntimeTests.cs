@@ -109,6 +109,30 @@ public class Round5RuntimeTests
     }
 
     [Test]
+    public async Task ReloadCoordinatorDoesNotInvertBusyWhenQueuedDuringSetBusyFalse()
+    {
+        var coordinator = new ReloadCoordinator();
+        var busyStates = new List<bool>();
+        var runs = 0;
+        var requeued = false;
+
+        await coordinator.RunAsync(true, _ => { Interlocked.Increment(ref runs); return Task.CompletedTask; }, busy =>
+        {
+            busyStates.Add(busy);
+            if (!busy && !requeued)
+            {
+                requeued = true;
+                coordinator.RunAsync(false, _ => { Interlocked.Increment(ref runs); return Task.CompletedTask; }, busyStates.Add)
+                    .GetAwaiter().GetResult();
+            }
+        });
+
+        await Assert.That(requeued).IsTrue();
+        await Assert.That(runs).IsEqualTo(2);
+        await Assert.That(busyStates.SequenceEqual([true, false, true, false])).IsTrue();
+    }
+
+    [Test]
     public async Task TunTransitionCoordinatorSetDesiredAwaitsActiveLoop()
     {
         var config = new Config
@@ -163,12 +187,9 @@ public class Round5RuntimeTests
     }
 
     [Test]
-    public async Task CoreReadinessAndMihomoRuleCheckUseStaticSharedHttpClients()
+    public async Task MihomoRuleCheckUsesStaticSharedHttpClient()
     {
-        var readinessField = typeof(CoreReadiness).GetField("SharedControllerClient", BindingFlags.Static | BindingFlags.NonPublic);
         var ruleCheckField = typeof(MihomoRuleCheck).GetField("SharedRulesClient", BindingFlags.Static | BindingFlags.NonPublic);
-
-        await Assert.That(readinessField?.GetValue(null)).IsTypeOf<HttpClient>();
         await Assert.That(ruleCheckField?.GetValue(null)).IsTypeOf<HttpClient>();
     }
 }
