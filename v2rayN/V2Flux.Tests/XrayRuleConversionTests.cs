@@ -39,7 +39,7 @@ public class XrayRuleConversionTests
         await Assert.That(converted.CatchAllPolicy).IsEqualTo("DIRECT");
         await Assert.That(converted.Lines).Contains("GEOIP,private,DIRECT,no-resolve");
         await Assert.That(converted.Lines).Contains("DST-PORT,6881-6999,DIRECT");
-        await Assert.That(converted.Lines.Any(line => line.StartsWith("PROCESS-NAME-REGEX,(?-i)(?i)^qbittorrent", StringComparison.Ordinal) && line.EndsWith(",DIRECT", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(converted.Lines.Any(line => line.StartsWith("PROCESS-NAME-REGEX,(?i)^qbittorrent", StringComparison.Ordinal) && line.EndsWith(",DIRECT", StringComparison.Ordinal))).IsTrue();
 
         var yaml = MihomoConfigGenerator.Generate(new(Plan(), converted));
         await Assert.That(yaml).Contains("geodata-loader: memconservative");
@@ -239,8 +239,8 @@ public class XrayRuleConversionTests
         var converted = XrayRuleConverter.Convert(rules, Remote, MihomoConfigGenerator.ProxyName);
 
         await Assert.That(converted.Report.Incomplete).IsFalse();
-        await Assert.That(converted.Lines).Contains("DOMAIN-REGEX,(?-i)^foo,no-resolve,DIRECT");
-        await Assert.That(converted.Lines).Contains("PROCESS-NAME-REGEX,(?-i)^bar,no-resolve,DIRECT");
+        await Assert.That(converted.Lines).Contains("DOMAIN-REGEX,^foo,no-resolve,DIRECT");
+        await Assert.That(converted.Lines).Contains("PROCESS-NAME-REGEX,^bar,no-resolve,DIRECT");
         await Assert.That(converted.CatchAllPolicy).IsEqualTo("DIRECT");
 
         // Whitespace around a comma would be trimmed by Mihomo and change the
@@ -367,20 +367,20 @@ public class XrayRuleConversionTests
     }
 
     [Test]
-    public async Task ProcessRegexKeepsCaseSensitivityUnlessExpressionEnablesIgnoreCase()
+    public async Task ProcessRegexIsCaseInsensitiveByDefaultAndPreservesExplicitCaseSensitiveFlag()
     {
         var rules = JsonNode.Parse("""
         [
-          {"type":"field","process":["regexp:^CURL$","regexp:(?i)^curl$","path-regexp:^/usr/bin/CURL$"],"outboundTag":"direct"},
+          {"type":"field","process":["regexp:^CURL$","regexp:(?-i)^curl$","path-regexp:^/usr/bin/CURL$"],"outboundTag":"direct"},
           {"type":"field","network":"tcp,udp","outboundTag":"direct"}
         ]
         """)!.AsArray();
 
         var converted = XrayRuleConverter.Convert(rules, Remote, MihomoConfigGenerator.ProxyName);
 
-        await Assert.That(converted.Lines).Contains("PROCESS-NAME-REGEX,(?-i)^CURL$,DIRECT");
-        await Assert.That(converted.Lines).Contains("PROCESS-NAME-REGEX,(?-i)(?i)^curl$,DIRECT");
-        await Assert.That(converted.Lines).Contains("PROCESS-PATH-REGEX,(?-i)^/usr/bin/CURL$,DIRECT");
+        await Assert.That(converted.Lines).Contains("PROCESS-NAME-REGEX,^CURL$,DIRECT");
+        await Assert.That(converted.Lines).Contains("PROCESS-NAME-REGEX,(?-i)^curl$,DIRECT");
+        await Assert.That(converted.Lines).Contains("PROCESS-PATH-REGEX,^/usr/bin/CURL$,DIRECT");
     }
 
     [Test]
@@ -397,9 +397,9 @@ public class XrayRuleConversionTests
         var converted = XrayRuleConverter.Convert(rules, Remote, MihomoConfigGenerator.ProxyName);
 
         await Assert.That(converted.Report.Incomplete).IsFalse();
-        await Assert.That(converted.Lines).Contains("DOMAIN-REGEX,(?-i)^a{1,2}$,DIRECT");
-        await Assert.That(converted.Lines).Contains("PROCESS-NAME-REGEX,(?-i)^b{1,2}$,DIRECT");
-        await Assert.That(converted.Lines).Contains("PROCESS-PATH-REGEX,(?-i)^/x/[0-9]{1,2}$,DIRECT");
+        await Assert.That(converted.Lines).Contains("DOMAIN-REGEX,^a{1,2}$,DIRECT");
+        await Assert.That(converted.Lines).Contains("PROCESS-NAME-REGEX,^b{1,2}$,DIRECT");
+        await Assert.That(converted.Lines).Contains("PROCESS-PATH-REGEX,^/x/[0-9]{1,2}$,DIRECT");
         await Assert.That(converted.CatchAllPolicy).IsEqualTo("DIRECT");
 
         // Non-regex values with commas remain ambiguous and must not be guessed.
@@ -471,9 +471,9 @@ public class XrayRuleConversionTests
         await Assert.That(converted.Report.Skipped[0]).Contains("inboundTag [dnsapp]");
         await Assert.That(converted.Lines.Count).IsGreaterThan(200);
         await Assert.That(converted.Lines).Contains("DST-PORT,6881-6999,DIRECT");
-        await Assert.That(converted.Lines.Any(line => line.StartsWith("PROCESS-NAME-REGEX,(?-i)(?i)^qbittorrent", StringComparison.Ordinal) && line.EndsWith(",DIRECT", StringComparison.Ordinal))).IsTrue();
-        await Assert.That(converted.Lines.Any(line => line.StartsWith("PROCESS-NAME-REGEX,(?-i)(?i)^transmission", StringComparison.Ordinal) && line.EndsWith(",DIRECT", StringComparison.Ordinal))).IsTrue();
-        await Assert.That(converted.Lines.Any(line => line.StartsWith("PROCESS-NAME-REGEX,(?-i)(?i)^uTorrent", StringComparison.Ordinal) && line.EndsWith(",DIRECT", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(converted.Lines.Any(line => line.StartsWith("PROCESS-NAME-REGEX,(?i)^qbittorrent", StringComparison.Ordinal) && line.EndsWith(",DIRECT", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(converted.Lines.Any(line => line.StartsWith("PROCESS-NAME-REGEX,(?i)^transmission", StringComparison.Ordinal) && line.EndsWith(",DIRECT", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(converted.Lines.Any(line => line.StartsWith("PROCESS-NAME-REGEX,(?i)^uTorrent", StringComparison.Ordinal) && line.EndsWith(",DIRECT", StringComparison.Ordinal))).IsTrue();
         await Assert.That(converted.CatchAllPolicy).IsEqualTo("DIRECT");
         // Fixture uses IPIfNonMatch + explicit catch-all: pass 2 is unreachable and
         // IP/GEOIP rules keep no-resolve, as Xray does.
@@ -532,12 +532,20 @@ public class XrayRuleConversionTests
         await Assert.That(converted.Lines).Contains("PROCESS-PATH-WILDCARD,/usr/bin/*,DIRECT");
         await Assert.That(converted.Lines).Contains("PROCESS-NAME,curl,DIRECT");
         await Assert.That(converted.Lines).Contains("PROCESS-NAME,curl.exe,DIRECT");
-        await Assert.That(converted.Lines).Contains("DOMAIN-REGEX,(?-i)^[^.]*pc-[^.]*$,DIRECT");
+        await Assert.That(converted.Lines).Contains("DOMAIN-REGEX,^[^.]*pc-[^.]*$,DIRECT");
         await Assert.That(converted.Lines).Contains("AND,((GEOIP,telegram,no-resolve),(AND,((NOT,((GEOIP,cn,no-resolve))),(NOT,((IP-CIDR,10.0.0.0/8,no-resolve)))))),→ Xray");
-        await Assert.That(converted.Lines).Contains("NOT,((GEOIP,ru,no-resolve)),→ Xray");
+        await Assert.That(converted.Lines).Contains("AND,((OR,((IP-CIDR,0.0.0.0/0,no-resolve),(IP-CIDR6,::/0,no-resolve))),(NOT,((GEOIP,ru,no-resolve)))),→ Xray");
         await Assert.That(converted.CatchAllPolicy).IsEqualTo("DIRECT");
         // port 1-65535 is a catch-all so IPIfNonMatch must not emit pass-2 duplicates.
         await Assert.That(converted.Lines.Any(line => line.Contains("pass 2", StringComparison.Ordinal))).IsFalse();
+
+        // With IPOnDemand (resolveIpForRules = true), negated IP matcher stays plain NOT without literal-IP guard.
+        var onDemand = XrayRuleConverter.Convert(
+            JsonNode.Parse("""[{"type":"field","ip":["!geoip:ru"],"outboundTag":"proxy"}]""")!.AsArray(),
+            Remote, MihomoConfigGenerator.ProxyName,
+            new Dictionary<string, string> { [Remote] = "vless" },
+            domainStrategy: "IPOnDemand");
+        await Assert.That(onDemand.Lines).Contains("NOT,((GEOIP,ru)),→ Xray");
 
         // Xray runtime sugar (self/, xray/) and invalid dotless containing '.' stay fail-safe.
         foreach (var bad in new[]

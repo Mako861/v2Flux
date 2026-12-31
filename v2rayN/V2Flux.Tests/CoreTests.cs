@@ -540,8 +540,8 @@ public class CoreTests
     }
 
     [Test]
-    [Arguments("regexp", "PROCESS-PATH-REGEX", @"F:\SteamLibrary\MechaBREAK.exe", @"(?-i)F:\\SteamLibrary\\MechaBREAK\.exe")]
-    [Arguments("path-regexp", "PROCESS-PATH-REGEX", @"C:/Program Files (x86)/app.exe", @"(?-i)C:/Program\ Files\ \(x86\)/app\.exe")]
+    [Arguments("regexp", "PROCESS-PATH-REGEX", @"F:\SteamLibrary\MechaBREAK.exe", @"F:\\SteamLibrary\\MechaBREAK\.exe")]
+    [Arguments("path-regexp", "PROCESS-PATH-REGEX", @"C:/Program Files (x86)/app.exe", @"C:/Program\ Files\ \(x86\)/app\.exe")]
     public async Task ProcessRegexConversionEscapesWindowsPathsAndReportsInvalidPatterns(string xrayType, string mihomoType, string path, string expected)
     {
         var rules = new JsonArray(
@@ -571,8 +571,8 @@ public class CoreTests
             "GEOSITE,third,DIRECT",
             "#endregion domains",
             "#region processes",
-            "PROCESS-NAME-REGEX,(?-i)^first$,→ Xray",
-            "PROCESS-PATH-REGEX,(?-i)^second$,→ Xray",
+            "PROCESS-NAME-REGEX,^first$,→ Xray",
+            "PROCESS-PATH-REGEX,^second$,→ Xray",
             "#endregion processes",
             "#region mixed",
             "AND,((OR,((DOMAIN,a.test),(DOMAIN,b.test))),(OR,((DST-PORT,80),(DST-PORT,443)))),REJECT",
@@ -764,8 +764,8 @@ public class CoreTests
          {"domain":"regexp:bad)","outboundTag":"direct"}]
         """);
         await Assert.That(converted.Lines).Contains("DOMAIN-KEYWORD,example,→ Xray");
-        await Assert.That(converted.Lines).Contains("DOMAIN-REGEX,(?-i)^Check\\($,→ Xray");
-        await Assert.That(converted.Lines).Contains("DOMAIN-REGEX,(?-i)^a[)]$,→ Xray");
+        await Assert.That(converted.Lines).Contains("DOMAIN-REGEX,^Check\\($,→ Xray");
+        await Assert.That(converted.Lines).Contains("DOMAIN-REGEX,^a[)]$,→ Xray");
         await Assert.That(converted.Lines.Any(rule => rule.Contains("valid.test"))).IsFalse();
         await Assert.That(converted.Report.Skipped).Count().IsEqualTo(2);
         await Assert.That(converted.Report.Skipped.All(reason => reason.Contains("unsafe domain regex"))).IsTrue();

@@ -10,6 +10,7 @@ using ServiceLib.Services;
 using ServiceLib.V2Flux;
 using ServiceLib.V2Flux.Application;
 using V2Flux.Core;
+using V2Flux.Guard;
 using V2Flux.Integration;
 
 namespace V2Flux.Tests;
@@ -60,7 +61,7 @@ public class Wave1RuntimeRemediationTests
         {
             var plan = new BridgePlan(10001, "u", "p", 10002, Convert.ToBase64String(RandomNumberGenerator.GetBytes(16)), "m", "vless", "h", "eth0");
             var tun = ManagedConfigInputs.BuildTunSettings(new TunModeItem { EnableTun = true }, new V2FluxItem());
-            var inputA = new MihomoGenerationInput(plan, new ConvertedRules([], new ConversionReport()), [], MihomoMode.Rule, tun, [], 9090, string.Empty, "sec");
+            var inputA = new MihomoGenerationInput(plan, new ConvertedRules([], new ConversionReport()), [], MihomoMode.Rule, tun, [], 9090, string.Empty, "sec", Guard: GuardRegistry.Default.GetSnapshot());
             MihomoConfigGenerator.Generate(inputA, out _, out var expectedA);
             var checkA = MihomoRuleCheck.Create(inputA, expectedA);
 
@@ -70,7 +71,7 @@ public class Wave1RuntimeRemediationTests
                 V2FluxItem = new V2FluxItem { UserRulesText = "DOMAIN-SUFFIX,example.com,DIRECT" },
             };
             var userRulesB = UserRuleTextParser.Parse(configB.V2FluxItem.UserRulesText, MihomoConfigGenerator.ProxyName);
-            var inputB = new MihomoGenerationInput(plan, new ConvertedRules([], new ConversionReport()), userRulesB, MihomoMode.Rule, tun, [], 9090, string.Empty, "sec");
+            var inputB = new MihomoGenerationInput(plan, new ConvertedRules([], new ConversionReport()), userRulesB, MihomoMode.Rule, tun, [], 9090, string.Empty, "sec", Guard: GuardRegistry.Default.GetSnapshot());
             MihomoConfigGenerator.Generate(inputB, out _, out var expectedB);
             var checkB = MihomoRuleCheck.Create(inputB, expectedB);
 

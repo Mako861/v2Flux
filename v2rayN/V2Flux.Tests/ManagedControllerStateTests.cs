@@ -7,6 +7,7 @@ using ServiceLib.Models.Dto;
 using ServiceLib.Models.Entities;
 using ServiceLib.V2Flux;
 using V2Flux.Core;
+using V2Flux.Guard;
 using V2Flux.Integration;
 
 namespace V2Flux.Tests;
@@ -176,7 +177,8 @@ public class ManagedControllerStateTests
                         state.ServerDomainsOrIps,
                         state.ControllerPort,
                         ManagedConfigInputs.ResolveXrayProcessPath(),
-                        state.ControllerSecret);
+                        state.ControllerSecret,
+                        Guard: GuardRegistry.Default.GetSnapshot());
                     MihomoConfigGenerator.Generate(inputB, out _, out var expB);
                     expectedB = MihomoRuleCheck.Create(inputB, expB);
                     return Task.FromResult(new RetResult(true, "ok", null));

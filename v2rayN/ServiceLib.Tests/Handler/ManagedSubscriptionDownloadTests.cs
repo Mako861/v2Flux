@@ -119,6 +119,18 @@ public class ManagedSubscriptionDownloadTests
         await invalid.Content.Should().BeEqualTo(string.Empty);
     }
 
+    [Test]
+    public async Task SplitUserMarkersDoNotTriggerAdaptation()
+    {
+        foreach (var marker in new[] { "USER_UP_RULES", "USER_DOWN_RULES" })
+        {
+            var payload = "{\"outbounds\":[{\"protocol\":\"vless\",\"tag\":\"proxy\"}],\"routing\":{\"rules\":[{\"type\":\"field\",\"ruleTag\":\"" + marker + "\",\"outboundTag\":\"proxy\"}]}}";
+            var result = await Fetch((_, _) => Task.FromResult(payload));
+            await result.Content.Should().BeEqualTo(payload);
+            await result.RequiresAdaptation.Should().BeFalse();
+        }
+    }
+
     private static Task<ManagedSubscriptionDownload.Result> Fetch(Func<string, string, Task<string>> download)
     {
         var item = new SubItem { Url = "https://example.test/", PreSocksPort = V2FluxConstants.PreSocksSentinel };

@@ -77,6 +77,33 @@ public class ConnectionStateTests
     }
 
     [Test]
+    public async Task StopPairDeduplicatesPendingMainAndPreHandles()
+    {
+        using var main = new ProcessService("unused", "", ".", false, false, null, null);
+        using var pre = new ProcessService("unused", "", ".", false, false, null, null);
+        var mainCalls = 0;
+        var preCalls = 0;
+        var pass = 0;
+        var stopper = new CoreProcessStopper(process =>
+        {
+            if (ReferenceEquals(process, main))
+            {
+                Interlocked.Increment(ref mainCalls);
+                return Task.FromResult(pass >= 2);
+            }
+            Interlocked.Increment(ref preCalls);
+            return Task.FromResult(pass >= 2);
+        });
+        pass = 1;
+        await Assert.That(await stopper.StopPairAsync(main, pre)).IsFalse();
+        pass = 2;
+        // Passing the same handles again while they are already in _pending must call StopAsync once each.
+        await Assert.That(await stopper.StopPairAsync(main, pre)).IsTrue();
+        await Assert.That(mainCalls).IsEqualTo(2);
+        await Assert.That(preCalls).IsEqualTo(2);
+    }
+
+    [Test]
     public async Task ReusedPreCoreIgnoresDetachedHandlerAndReportsOneFailurePerPair()
     {
         static ProcessService Idle() => new("unused", "", ".", false, false, null, null);

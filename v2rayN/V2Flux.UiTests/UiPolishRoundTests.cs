@@ -194,15 +194,30 @@ public class UiPolishRoundTests
 
             var help = new V2FluxHelpView();
             if (help.FindControl<TextBlock>("txtHelpPingTitle") is null
-                || help.FindControl<TextBlock>("txtHelpPingBody") is null)
+                || help.FindControl<TextBlock>("txtHelpPingBody") is null
+                || help.FindControl<TextBlock>("txtHelpAntiBypassTitle") is null
+                || help.FindControl<TextBlock>("txtHelpAntiBypassBody") is null)
             {
-                throw new InvalidOperationException("V2FluxHelpView must include the How Ping Works card.");
+                throw new InvalidOperationException("V2FluxHelpView must include the Anti-Bypass and How Ping Works cards.");
             }
 
             var settings = new V2FluxSettingsView();
-            if (settings.FindControl<TextBox>("txtSettingsSearch") is null)
+            if (settings.FindControl<TextBox>("txtSettingsSearch") is null
+                || settings.FindControl<Button>("btnSettingsKsOff") is null
+                || settings.FindControl<Button>("btnSettingsKsTunnel") is null
+                || settings.FindControl<Button>("btnSettingsKsStrict") is null
+                || settings.FindControl<TextBlock>("txtKsModeDesc") is null)
             {
-                throw new InvalidOperationException("V2FluxSettingsView must include txtSettingsSearch.");
+                throw new InvalidOperationException("V2FluxSettingsView must include txtSettingsSearch and the 3-segment Kill Switch selector.");
+            }
+
+            var home = new V2FluxHomeView();
+            if (home.FindControl<Button>("btnKsOff") is null
+                || home.FindControl<Button>("btnKsTunnel") is null
+                || home.FindControl<Button>("btnKsStrict") is null
+                || home.FindControl<TextBlock>("txtKillSwitchDesc") is null)
+            {
+                throw new InvalidOperationException("V2FluxHomeView must include the 3-segment Kill Switch selector.");
             }
         });
     }
@@ -613,18 +628,31 @@ public class UiPolishRoundTests
 
                 var ring = home.FindControl<Avalonia.Controls.Shapes.Ellipse>("orbOuterRing")
                     ?? throw new InvalidOperationException("orbOuterRing missing.");
+                var orb = home.FindControl<Avalonia.Controls.Primitives.ToggleButton>("btnVpnPower")
+                    ?? throw new InvalidOperationException("btnVpnPower missing.");
                 var timer = home.FindControl<Border>("pillConnTimer")
                     ?? throw new InvalidOperationException("pillConnTimer missing.");
 
                 var ringOrigin = Avalonia.VisualExtensions.TranslatePoint(ring, new Avalonia.Point(0, 0), home)
                     ?? throw new InvalidOperationException("orbOuterRing origin unavailable.");
+                var orbOrigin = Avalonia.VisualExtensions.TranslatePoint(orb, new Avalonia.Point(0, 0), home)
+                    ?? throw new InvalidOperationException("btnVpnPower origin unavailable.");
                 var timerOrigin = Avalonia.VisualExtensions.TranslatePoint(timer, new Avalonia.Point(0, 0), home)
                     ?? throw new InvalidOperationException("pillConnTimer origin unavailable.");
 
-                var gap = timerOrigin.Y - (ringOrigin.Y + ring.Bounds.Height);
-                if (gap is < 6 or > 14)
+                var gap = timerOrigin.Y - (orbOrigin.Y + orb.Bounds.Height);
+                if (gap is < 8 or > 22)
                 {
-                    throw new InvalidOperationException($"Expected pillConnTimer gap in [6, 14] px below orbOuterRing, got {gap:F1} px.");
+                    throw new InvalidOperationException($"Expected pillConnTimer gap in [8, 22] px below btnVpnPower, got {gap:F1} px.");
+                }
+
+                var ringCenterX = ringOrigin.X + (ring.Bounds.Width / 2.0);
+                var orbCenterX = orbOrigin.X + (orb.Bounds.Width / 2.0);
+                var timerCenterX = timerOrigin.X + (timer.Bounds.Width / 2.0);
+                if (Math.Abs(timerCenterX - ringCenterX) > 1.0 || Math.Abs(timerCenterX - orbCenterX) > 1.0)
+                {
+                    throw new InvalidOperationException(
+                        $"Expected pillConnTimer centered under orbOuterRing/btnVpnPower (timer={timerCenterX:F1}, ring={ringCenterX:F1}, orb={orbCenterX:F1}).");
                 }
             }
             finally
@@ -810,6 +838,87 @@ public class UiPolishRoundTests
             finally
             {
                 host.Close();
+            }
+        });
+    }
+
+    [Test]
+    public async Task HelpViewV2RayNWebsiteButtonPointsToUpstreamAndNoDuplicateGithubButton()
+    {
+        await HeadlessUiSession.RunAsync(() =>
+        {
+            var help = new V2FluxHelpView();
+            if (help.FindControl<Button>("btnGithubUpstream") is not null)
+            {
+                throw new InvalidOperationException("btnGithubUpstream must be removed from V2FluxHelpView.");
+            }
+
+            var wrap = help.FindControl<WrapPanel>("coreLinksWrap")
+                ?? throw new InvalidOperationException("coreLinksWrap missing in V2FluxHelpView.");
+
+            var v2rayNBtn = wrap.Children
+                .OfType<Button>()
+                .FirstOrDefault(b => b.Content?.ToString()?.Contains("v2rayN", StringComparison.OrdinalIgnoreCase) == true)
+                ?? throw new InvalidOperationException("v2rayN website button missing in coreLinksWrap.");
+
+            var targetUrl = v2rayNBtn.Tag as string;
+            if (targetUrl != ServiceLib.V2Flux.V2FluxConstants.UpstreamRepositoryUrl)
+            {
+                throw new InvalidOperationException(
+                    $"Expected v2rayN website button URL '{ServiceLib.V2Flux.V2FluxConstants.UpstreamRepositoryUrl}', got '{targetUrl}'.");
+            }
+        });
+    }
+
+    [Test]
+    public async Task ActiveRulesCollapsesMandatoryGuardRulesByDefaultAndExpandsOnToggle()
+    {
+        await HeadlessUiSession.RunAsync(() =>
+        {
+            var rules = new V2FluxRulesView();
+            var grid = rules.FindControl<DataGrid>("gridActiveRules")
+                ?? throw new InvalidOperationException("gridActiveRules missing.");
+
+            var snapshot = new ServiceLib.V2Flux.ActiveProfileRulesSnapshot(
+                "TestProfile",
+                FromRunningPlan: true,
+                Incomplete: false,
+                Rules:
+                [
+                    new(1, "v2Flux system rules", "GEOIP", "private", "DIRECT", "no-resolve", false),
+                    new(2, "v2Flux mandatory guard rules", "DOMAIN-SUFFIX", "mc.yandex.ru", "REJECT", string.Empty, false),
+                    new(3, "v2Flux mandatory guard rules", "GEOSITE", "yandex", "DIRECT", string.Empty, false),
+                    new(4, "v2Flux user rules", "DOMAIN-SUFFIX", "example.com", "PROXY", string.Empty, false),
+                ],
+                Skipped: [],
+                Warnings: []);
+
+            rules.DisplayActiveRules(snapshot);
+            var collapsed = (grid.ItemsSource as IEnumerable<ProfileRuleRow>)?.ToList()
+                ?? throw new InvalidOperationException("gridActiveRules.ItemsSource missing.");
+            if (collapsed.Count != 3 || !collapsed.Any(r => r.IsGuardGroupHeader && r.OrderText == "▸"))
+            {
+                throw new InvalidOperationException(
+                    $"Expected 3 rows (system + collapsed guard header + user), got {collapsed.Count}.");
+            }
+
+            rules.ToggleGuardRulesGroup();
+            var expanded = (grid.ItemsSource as IEnumerable<ProfileRuleRow>)?.ToList()
+                ?? throw new InvalidOperationException("gridActiveRules.ItemsSource missing after toggle.");
+            if (expanded.Count != 5 || !expanded.Any(r => r.IsGuardGroupHeader && r.OrderText == "▾")
+                || !expanded.Any(r => r.Value == "mc.yandex.ru"))
+            {
+                throw new InvalidOperationException(
+                    $"Expected 5 rows after expanding guard group, got {expanded.Count}.");
+            }
+
+            rules.ToggleGuardRulesGroup();
+            var collapsedAgain = (grid.ItemsSource as IEnumerable<ProfileRuleRow>)?.ToList()
+                ?? throw new InvalidOperationException("gridActiveRules.ItemsSource missing after collapse.");
+            if (collapsedAgain.Count != 3)
+            {
+                throw new InvalidOperationException(
+                    $"Expected 3 rows after collapsing guard group, got {collapsedAgain.Count}.");
             }
         });
     }

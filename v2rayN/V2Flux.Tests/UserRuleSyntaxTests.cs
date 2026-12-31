@@ -78,6 +78,21 @@ public class UserRuleSyntaxTests
     }
 
     [Test]
+    public async Task LowercaseRegexRuleTypeTokenizesAsRegexWithCommaQuantifier()
+    {
+        var spans = UserRuleSyntax.Tokenize("domain-regex,^a{1,2}$,DIRECT");
+        await Assert.That(spans.Select(s => s.Kind).SequenceEqual(new[]
+        {
+            UserRuleTokenKind.RuleType,
+            UserRuleTokenKind.Value,
+            UserRuleTokenKind.PolicyDirect,
+        })).IsTrue();
+        await Assert.That(RuleValueUtil.IsRegexType("domain-regex")).IsTrue();
+        await Assert.That(RuleValueUtil.IsRegexType("process-name-regex")).IsTrue();
+        await Assert.That(RuleValueUtil.IsRegexType("process-path-regex")).IsTrue();
+    }
+
+    [Test]
     public async Task UnknownFlagIsMarkedInvalidWithoutInvalidatingTheRule()
     {
         var spans = UserRuleSyntax.Tokenize("IP-CIDR,10.0.0.0/8,DIRECT,no-resolve,foo");

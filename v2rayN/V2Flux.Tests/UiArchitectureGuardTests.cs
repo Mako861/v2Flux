@@ -43,6 +43,7 @@ public class UiArchitectureGuardTests
             "V2FluxItem.TunOnly",
             "V2FluxItem.KillSwitchPausedUntil",
             "V2FluxItem.KillSwitchHard",
+            "V2FluxItem.AntiBypassEnabled",
             "V2FluxItem.HardKillSwitchIntroShown",
             "V2FluxItem.OnboardingShown",
             "V2FluxItem.MinimalHomeMode",

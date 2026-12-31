@@ -107,7 +107,7 @@ public class LoadedConfigSnapshotTests
             await Assert.That(mihomo).IsNotNull();
             await Assert.That(mihomo!.Core).IsEqualTo("Mihomo");
             await Assert.That(mihomo.Content).Contains("DST-PORT,6881-6999,DIRECT");
-            await Assert.That(mihomo.Content).Contains("PROCESS-NAME-REGEX,(?-i)(?i)^qbittorrent");
+            await Assert.That(mihomo.Content).Contains("PROCESS-NAME-REGEX,(?i)^qbittorrent");
             await Assert.That(mihomo.Content).Contains("incomplete: false");
             await Assert.That(mihomo.Content.TrimEnd().EndsWith("'MATCH,DIRECT'")).IsTrue();
             await Assert.That(mihomo.Content).DoesNotContain(state.Plan.BridgeUser);
