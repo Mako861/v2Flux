@@ -1,3 +1,4 @@
+#nullable enable
 using System.Text.Json.Serialization;
 
 namespace ServiceLib.V2Flux.Security;
@@ -36,20 +37,46 @@ public interface IMasterKeyProtector
     bool IsAvailable { get; }
     byte[] Protect(byte[] plaintextKey);
     byte[] Unprotect(byte[] wrappedKey);
+    bool NeedsRewrap(byte[] wrappedKey) => false;
+}
+
+// Use only for owned buffers. A using declaration also clears them on exception.
+internal readonly struct BufferWiper(byte[] bytes) : IDisposable
+{
+    public void Dispose() => System.Security.Cryptography.CryptographicOperations.ZeroMemory(bytes);
 }
 
 internal static class SecurityProtocol
 {
+    private static long _nextBrokerReport;
+
+    // Untrusted IPC can fail in bursts. Do not log request data or exception messages.
+    internal static void ReportBrokerFailure(string stage, Exception error)
+    {
+        long now = Environment.TickCount64;
+        long next = Volatile.Read(ref _nextBrokerReport);
+        if (now >= next && Interlocked.CompareExchange(ref _nextBrokerReport, now + 30_000, next) == next)
+            Logging.SaveLog($"v2Flux broker {stage} failed: {error.GetType().Name}");
+    }
+
     internal const string KeyFileName = "v2flux.key";
     internal const string BrokerCliArg = "--key-broker-service";
     internal const string WindowsPipeName = "v2Flux.KeyBroker";
     internal const string LinuxBrokerSocketPath = "/run/v2flux/keybroker.sock";
     internal const string LinuxBrokerKeyPath = "/var/lib/v2flux/broker.key";
     internal const string MacKeychainService = "org.v2flux.storage.kek";
+    internal const string MacBundleIdentifier = "com.v2flux.desktop";
     internal const string LinuxSecretApp = "v2Flux";
     internal const string LinuxSecretScope = "storage-kek";
     internal const int MasterKeyLength = 32;
     internal const int MaxBrokerFrameBytes = 64 * 1024;
+
+    internal static bool IsMacOsAppTranslocated(string? processPath = null)
+    {
+        var path = processPath ?? Environment.ProcessPath;
+        return !string.IsNullOrEmpty(path)
+            && path.Contains("/AppTranslocation/", StringComparison.OrdinalIgnoreCase);
+    }
 
     internal static string GetNormalizedExecutablePath()
     {
@@ -70,9 +97,36 @@ internal static class SecurityProtocol
     }
 
     internal static byte[] ComputeAppBindingEntropy(string domain)
+        => ComputeAppBindingEntropy(domain, OperatingSystem.IsMacOS());
+
+    internal static byte[] ComputeAppBindingEntropy(string domain, bool isMacOs, string? executablePath = null)
     {
-        var identity = $"{domain}|{GetNormalizedExecutablePath()}";
+        // On macOS, App Translocation runs the app from a randomized path under
+        // /private/var/folders/.../AppTranslocation/<UUID>/. Bind to the stable
+        // bundle identifier instead so moving v2Flux.app to /Applications keeps
+        // the encrypted DB and key readable.
+        var identity = isMacOs
+            ? $"{domain}|{MacBundleIdentifier}"
+            : $"{domain}|{executablePath ?? GetNormalizedExecutablePath()}";
         return System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(identity));
+    }
+
+    internal static byte[] DecodeStoreKey(string encoded)
+    {
+        var key = new byte[32];
+        if (Convert.TryFromBase64String(encoded, key, out var length) && length == key.Length)
+            return key;
+
+        System.Security.Cryptography.CryptographicOperations.ZeroMemory(key);
+        Logging.SaveLog("v2Flux key store entry has invalid encoding or length.");
+        throw new System.Security.Cryptography.CryptographicException("Invalid key store entry.");
+    }
+
+    internal static byte[] WindowsBrokerEntropy(string normalizedPath, string? sid)
+    {
+        var binding = sid is null ? $"v2Flux.WinBroker.v1|{normalizedPath}"
+            : $"v2Flux.WinBroker.v2|{sid}|{normalizedPath}";
+        return System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(binding));
     }
 
     internal static string ComputeAppBindingHash()
@@ -105,14 +159,23 @@ internal static class SecurityProtocol
         var tag = wrapped.AsSpan(12, 16);
         var ciphertext = wrapped.AsSpan(28);
         var plaintext = new byte[ciphertext.Length];
-        using var aes = new System.Security.Cryptography.AesGcm(key, 16);
-        aes.Decrypt(nonce, ciphertext, tag, plaintext, aad);
-        return plaintext;
+        try
+        {
+            using var aes = new System.Security.Cryptography.AesGcm(key, 16);
+            aes.Decrypt(nonce, ciphertext, tag, plaintext, aad);
+            return plaintext;
+        }
+        catch
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(plaintext);
+            throw;
+        }
     }
 
     internal static void WriteFrame(Stream stream, string json)
     {
         var bytes = Encoding.UTF8.GetBytes(json);
+        using var wipeBytes = new BufferWiper(bytes);
         if (bytes.Length > MaxBrokerFrameBytes)
         {
             throw new InvalidOperationException("Broker message exceeds maximum allowed size.");
@@ -134,6 +197,7 @@ internal static class SecurityProtocol
             throw new InvalidDataException("Invalid broker frame length.");
         }
         var payload = new byte[length];
+        using var wipePayload = new BufferWiper(payload);
         ReadExact(stream, payload);
         return Encoding.UTF8.GetString(payload);
     }
@@ -141,6 +205,7 @@ internal static class SecurityProtocol
     internal static async Task WriteFrameAsync(Stream stream, string json, CancellationToken cancellationToken)
     {
         var bytes = Encoding.UTF8.GetBytes(json);
+        using var wipeBytes = new BufferWiper(bytes);
         if (bytes.Length > MaxBrokerFrameBytes)
         {
             throw new InvalidOperationException("Broker message exceeds maximum allowed size.");
@@ -162,6 +227,7 @@ internal static class SecurityProtocol
             throw new InvalidDataException("Invalid broker frame length.");
         }
         var payload = new byte[length];
+        using var wipePayload = new BufferWiper(payload);
         await ReadExactAsync(stream, payload, cancellationToken).ConfigureAwait(false);
         return Encoding.UTF8.GetString(payload);
     }

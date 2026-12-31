@@ -1,4 +1,6 @@
+#nullable enable
 using System.Security.Cryptography;
+using System.Runtime.InteropServices;
 
 namespace ServiceLib.V2Flux.Security;
 
@@ -9,7 +11,11 @@ namespace ServiceLib.V2Flux.Security;
 [SupportedOSPlatform("macos")]
 internal sealed class MacOsKeychainProtector : IMasterKeyProtector
 {
+    private const string Security = "/System/Library/Frameworks/Security.framework/Security";
+    private const int ItemNotFound = -25300;
+    private const int DuplicateItem = -25299;
     private static readonly byte[] AppAad = SecurityProtocol.ComputeAppBindingEntropy("v2Flux.MacOsKeychain.v1");
+    private static int _translocationWarningLogged;
 
     public KeyProtectionTier Tier => KeyProtectionTier.MacOsKeychainAppBound;
 
@@ -17,13 +23,16 @@ internal sealed class MacOsKeychainProtector : IMasterKeyProtector
     {
         get
         {
-            if (!OperatingSystem.IsMacOS() || !File.Exists("/usr/bin/security"))
+            if (!OperatingSystem.IsMacOS())
             {
                 return false;
             }
+            WarnIfAppTranslocated();
             try
             {
-                return TryReadOrCreateKek(createIfMissing: false) is not null || CanProbeKeychain();
+                var key = TryReadOrCreateKek(createIfMissing: false);
+                if (key is not null) CryptographicOperations.ZeroMemory(key);
+                return true;
             }
             catch
             {
@@ -34,102 +43,93 @@ internal sealed class MacOsKeychainProtector : IMasterKeyProtector
 
     public byte[] Protect(byte[] plaintextKey)
     {
+        WarnIfAppTranslocated();
         var kek = TryReadOrCreateKek(createIfMissing: true)
             ?? throw new CryptographicException("macOS Keychain is unavailable for storing the v2Flux key.");
+        using var wipeKek = new BufferWiper(kek);
         var derived = DeriveBoundKey(kek);
+        using var wipeDerived = new BufferWiper(derived);
         return SecurityProtocol.AesGcmWrap(derived, plaintextKey, AppAad);
     }
 
     public byte[] Unprotect(byte[] wrappedKey)
     {
+        WarnIfAppTranslocated();
         var kek = TryReadOrCreateKek(createIfMissing: false)
             ?? throw new CryptographicException("macOS Keychain entry for v2Flux key was not found.");
+        using var wipeKek = new BufferWiper(kek);
         var derived = DeriveBoundKey(kek);
+        using var wipeDerived = new BufferWiper(derived);
         return SecurityProtocol.AesGcmUnwrap(derived, wrappedKey, AppAad);
+    }
+
+    private static void WarnIfAppTranslocated()
+    {
+        if (SecurityProtocol.IsMacOsAppTranslocated()
+            && Interlocked.CompareExchange(ref _translocationWarningLogged, 1, 0) == 0)
+        {
+            Logging.SaveLog("v2Flux is running under macOS App Translocation. Move v2Flux.app to /Applications before regular use.");
+        }
     }
 
     private static byte[] DeriveBoundKey(byte[] kek)
         => HKDF.DeriveKey(HashAlgorithmName.SHA256, kek, 32, AppAad, "v2Flux.MacOsKeychain.AesGcm.v1"u8.ToArray());
 
-    private static bool CanProbeKeychain()
-    {
-        var (exitCode, _, _) = RunSecurity(["list-keychains"], timeoutMs: 2000);
-        return exitCode == 0;
-    }
+    // Use the login keychain directly so new entries trust the signed application.
+    // Preserve the service, account and Base64 format of entries created by older releases.
+    [DllImport(Security)]
+    private static extern int SecKeychainFindGenericPassword(IntPtr keychains,
+        uint serviceLength, byte[] service, uint accountLength, byte[] account,
+        out uint length, out IntPtr data, IntPtr item);
+
+    [DllImport(Security)]
+    private static extern int SecKeychainAddGenericPassword(IntPtr keychain,
+        uint serviceLength, byte[] service, uint accountLength, byte[] account,
+        uint length, byte[] data, IntPtr item);
+
+    [DllImport(Security)]
+    private static extern int SecKeychainItemFreeContent(IntPtr attributes, IntPtr data);
 
     private static byte[]? TryReadOrCreateKek(bool createIfMissing)
     {
-        var account = Environment.UserName;
-        var (readExit, readOut, _) = RunSecurity(
-            ["find-generic-password", "-s", SecurityProtocol.MacKeychainService, "-a", account, "-w"],
-            timeoutMs: 3000);
-        if (readExit == 0)
+        var service = Encoding.UTF8.GetBytes(SecurityProtocol.MacKeychainService);
+        var account = Encoding.UTF8.GetBytes(Environment.UserName);
+        var status = SecKeychainFindGenericPassword(IntPtr.Zero, (uint)service.Length, service,
+            (uint)account.Length, account, out var length, out var data, IntPtr.Zero);
+        if (status == 0)
         {
-            var trimmed = readOut.Trim();
-            if (trimmed.Length > 0)
+            try
             {
-                try
-                {
-                    var existing = Convert.FromBase64String(trimmed);
-                    if (existing.Length == 32)
-                    {
-                        return existing;
-                    }
-                }
-                catch
-                {
-                    // Treat corrupt value as missing.
-                }
+                if (length != 44 || data == IntPtr.Zero)
+                    throw new CryptographicException("Invalid Keychain key length.");
+                return SecurityProtocol.DecodeStoreKey(Marshal.PtrToStringUTF8(data, (int)length)!);
+            }
+            finally
+            {
+                SecKeychainItemFreeContent(IntPtr.Zero, data);
             }
         }
-
-        if (!createIfMissing)
-        {
-            return null;
-        }
+        if (status != ItemNotFound)
+            throw new CryptographicException($"Keychain lookup failed ({status}).");
+        if (!createIfMissing) return null;
 
         var fresh = RandomNumberGenerator.GetBytes(32);
-        var encoded = Convert.ToBase64String(fresh);
-        // -U updates if present; -s/-a scope to service/account on the login keychain (device-local).
-        var (writeExit, _, _) = RunSecurity(
-            ["add-generic-password", "-U", "-s", SecurityProtocol.MacKeychainService, "-a", account, "-w", encoded],
-            timeoutMs: 3000);
-        return writeExit == 0 ? fresh : null;
-    }
-
-    private static (int ExitCode, string StdOut, string StdErr) RunSecurity(string[] args, int timeoutMs)
-    {
+        var encoded = new byte[44];
+        var stored = false;
         try
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "/usr/bin/security",
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            foreach (var arg in args)
-            {
-                psi.ArgumentList.Add(arg);
-            }
-            using var proc = Process.Start(psi);
-            if (proc is null)
-            {
-                return (-1, string.Empty, string.Empty);
-            }
-            var stdout = proc.StandardOutput.ReadToEndAsync();
-            var stderr = proc.StandardError.ReadToEndAsync();
-            if (!proc.WaitForExit(timeoutMs))
-            {
-                try { proc.Kill(entireProcessTree: true); } catch { }
-                return (-1, string.Empty, string.Empty);
-            }
-            return (proc.ExitCode, stdout.GetAwaiter().GetResult(), stderr.GetAwaiter().GetResult());
+            System.Buffers.Text.Base64.EncodeToUtf8(fresh, encoded, out _, out _);
+            status = SecKeychainAddGenericPassword(IntPtr.Zero, (uint)service.Length, service,
+                (uint)account.Length, account, (uint)encoded.Length, encoded, IntPtr.Zero);
+            if (status == DuplicateItem) return TryReadOrCreateKek(createIfMissing: false);
+            if (status != 0) throw new CryptographicException($"Keychain write failed ({status}).");
+            stored = true;
+            return fresh;
         }
-        catch
+        finally
         {
-            return (-1, string.Empty, string.Empty);
+            CryptographicOperations.ZeroMemory(encoded);
+            if (!stored) CryptographicOperations.ZeroMemory(fresh);
         }
     }
 }
@@ -147,16 +147,26 @@ internal sealed class MacOsMachineFallbackProtector : IMasterKeyProtector
     public bool IsAvailable => OperatingSystem.IsMacOS();
 
     public byte[] Protect(byte[] plaintextKey)
-        => SecurityProtocol.AesGcmWrap(DeriveKey(createSalt: true), plaintextKey, AppAad);
+    {
+        var key = DeriveKey(createSalt: true);
+        using var wipeKey = new BufferWiper(key);
+        return SecurityProtocol.AesGcmWrap(key, plaintextKey, AppAad);
+    }
 
     public byte[] Unprotect(byte[] wrappedKey)
-        => SecurityProtocol.AesGcmUnwrap(DeriveKey(createSalt: false), wrappedKey, AppAad);
+    {
+        var key = DeriveKey(createSalt: false);
+        using var wipeKey = new BufferWiper(key);
+        return SecurityProtocol.AesGcmUnwrap(key, wrappedKey, AppAad);
+    }
 
     private static byte[] DeriveKey(bool createSalt)
     {
         var salt = ExternalMachineSalt.LoadOrCreate(GetSaltPath(), createSalt);
+        using var wipeSalt = new BufferWiper(salt);
         var platformUuid = ReadPlatformUuid();
         var ikm = Encoding.UTF8.GetBytes($"v2Flux.MacOs|{platformUuid}|{Environment.UserName}");
+        using var wipeIkm = new BufferWiper(ikm);
         return HKDF.DeriveKey(HashAlgorithmName.SHA256, ikm, 32, salt, AppAad);
     }
 

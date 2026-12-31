@@ -1,3 +1,4 @@
+#nullable enable
 using ServiceLib.Handler.Fmt;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("ServiceLib.Tests")]

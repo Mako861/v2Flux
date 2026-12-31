@@ -1,3 +1,4 @@
+#nullable enable
 using System.Text.RegularExpressions;
 
 namespace ServiceLib.V2Flux.Security;
@@ -29,8 +30,9 @@ public static class SqlCipherMigrator
             Span<byte> header = stackalloc byte[16];
             return stream.Read(header) == 16 && header.SequenceEqual(SqlitePlaintextHeader);
         }
-        catch
+        catch (Exception ex)
         {
+            ServiceLib.Common.Logging.SaveLog($"v2Flux database header read failed: {ex.GetType().Name}");
             return false;
         }
     }
@@ -62,14 +64,29 @@ public static class SqlCipherMigrator
             FileAclHelper.CreateEmptyOwnerOnlyFile(tmpPath);
 
             var escapedTmp = tmpPath.Replace("'", "''", StringComparison.Ordinal);
-            var keySqlLiteral = $"\"{sqlCipherKey}\"";
+            var rowCounts = new Dictionary<string, long>();
+            var keySqlLiteral = $"'{sqlCipherKey.Replace("'", "''", StringComparison.Ordinal)}'";
 
             // Export legacy plaintext DB to encrypted copy via SQLCipher.
             using (var legacyConn = new SQLiteConnection(new SQLiteConnectionString(dbPath, storeDateTimeAsTicks: false)))
             {
+                // Let SQLite checkpoint committed WAL frames. Another WAL client prevents
+                // the mode switch, so defer migration instead of unlinking its journal.
+                if (!string.Equals(legacyConn.ExecuteScalar<string>("PRAGMA journal_mode=DELETE"), "delete", StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Cannot close legacy database journal.");
+                var version = legacyConn.ExecuteScalar<int>("PRAGMA user_version");
+                var application = legacyConn.ExecuteScalar<int>("PRAGMA application_id");
+                foreach (var table in legacyConn.QueryScalars<string>(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*'"))
+                {
+                    var quoted = "\"" + table.Replace("\"", "\"\"") + "\"";
+                    rowCounts[quoted] = legacyConn.ExecuteScalar<long>($"SELECT COUNT(*) FROM {quoted}");
+                }
                 legacyConn.Execute($"ATTACH DATABASE '{escapedTmp}' AS encrypted KEY {keySqlLiteral};");
                 // sqlcipher_export returns a result row (SQLITE_ROW), so ExecuteNonQuery fails with "not an error".
                 _ = legacyConn.ExecuteScalar<string>("SELECT sqlcipher_export('encrypted');");
+                legacyConn.Execute($"PRAGMA encrypted.user_version = {version}");
+                legacyConn.Execute($"PRAGMA encrypted.application_id = {application}");
                 legacyConn.Execute("DETACH DATABASE encrypted;");
             }
 
@@ -80,13 +97,17 @@ public static class SqlCipherMigrator
             }
             using (var verifyConn = new SQLiteConnection(new SQLiteConnectionString(tmpPath, storeDateTimeAsTicks: false, key: sqlCipherKey)))
             {
-                _ = verifyConn.ExecuteScalar<int>("SELECT count(*) FROM sqlite_master;");
+                if (verifyConn.ExecuteScalar<string>("PRAGMA quick_check") != "ok")
+                    throw new InvalidDataException("SQLCipher integrity check failed.");
+                foreach (var (table, count) in rowCounts)
+                {
+                    if (verifyConn.ExecuteScalar<long>($"SELECT COUNT(*) FROM {table}") != count)
+                        throw new InvalidDataException("SQLCipher export changed a table row count.");
+                }
             }
 
-            // Remove stale WAL/SHM sidecars before swapping the database file.
-            TryDeleteSidecar(dbPath + "-wal");
-            TryDeleteSidecar(dbPath + "-shm");
-            TryDeleteSidecar(dbPath + "-journal");
+            if (File.Exists(dbPath + "-wal") || File.Exists(dbPath + "-shm") || File.Exists(dbPath + "-journal"))
+                throw new IOException("Legacy database still has an active journal.");
 
             FileAclHelper.RestrictFileToCurrentUser(tmpPath);
             File.Move(tmpPath, dbPath, overwrite: true);
@@ -110,9 +131,9 @@ public static class SqlCipherMigrator
                 File.Delete(path);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore cleanup errors for absent/locked sidecars.
+            Logging.SaveLog($"v2Flux database sidecar cleanup failed: {ex.GetType().Name}");
         }
     }
 }

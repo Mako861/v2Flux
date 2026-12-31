@@ -1,3 +1,4 @@
+#nullable enable
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -10,10 +11,12 @@ internal static class ExternalMachineSalt
         if (File.Exists(path))
         {
             var existing = File.ReadAllBytes(path);
-            if (existing.Length == 32)
+            if (existing.Length == SecurityProtocol.MasterKeyLength)
             {
                 return existing;
             }
+            CryptographicOperations.ZeroMemory(existing);
+            throw new CryptographicException("External machine salt file is corrupted or has invalid length.");
         }
         if (!createIfMissing)
         {
@@ -24,12 +27,21 @@ internal static class ExternalMachineSalt
         {
             FileAclHelper.EnsureOwnerOnlyDirectory(dir);
         }
-        var fresh = RandomNumberGenerator.GetBytes(32);
-        var tmp = path + ".tmp";
-        FileAclHelper.WriteAllBytesOwnerOnly(tmp, fresh);
-        File.Move(tmp, path, overwrite: true);
-        FileAclHelper.RestrictFileToCurrentUser(path);
-        return fresh;
+        var fresh = RandomNumberGenerator.GetBytes(SecurityProtocol.MasterKeyLength);
+        var tmp = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            FileAclHelper.WriteAllBytesOwnerOnly(tmp, fresh);
+            File.Move(tmp, path, overwrite: true);
+            FileAclHelper.RestrictFileToCurrentUser(path);
+            return fresh;
+        }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(fresh);
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { /* Best-effort temp cleanup. */ }
+            throw;
+        }
     }
 }
 
@@ -124,9 +136,20 @@ public sealed class MasterKeyStore
 
     private byte[] CreateAndPersist()
     {
+        var db = Path.Combine(Path.GetDirectoryName(_keyFilePath)!, "guiNDB.db");
+        if (File.Exists(db) && new FileInfo(db).Length > 0 && !SqlCipherMigrator.IsPlaintextSqliteFile(db))
+            throw new CryptographicException("Existing encrypted database requires its original key file.");
         var protector = SelectHighestAvailableProtector();
         var masterKey = RandomNumberGenerator.GetBytes(SecurityProtocol.MasterKeyLength);
-        SaveEnvelope(masterKey, protector);
+        try
+        {
+            SaveEnvelope(masterKey, protector);
+        }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(masterKey);
+            throw;
+        }
         ActiveTier = protector.Tier;
         return masterKey;
     }
@@ -140,6 +163,10 @@ public sealed class MasterKeyStore
         {
             throw new CryptographicException("Unsupported v2flux.key envelope format.");
         }
+        if (!string.Equals(envelope.AppBindingHash, SecurityProtocol.ComputeAppBindingHash(), StringComparison.Ordinal))
+        {
+            throw new CryptographicException("Master key application binding is missing or does not match.");
+        }
         if (!Enum.TryParse<KeyProtectionTier>(envelope.Tier, ignoreCase: false, out var envelopeTier))
         {
             throw new CryptographicException($"Unknown key protection tier '{envelope.Tier}'.");
@@ -151,23 +178,30 @@ public sealed class MasterKeyStore
         var masterKey = envelopeProtector.Unprotect(wrapped);
         if (masterKey.Length != SecurityProtocol.MasterKeyLength)
         {
+            CryptographicOperations.ZeroMemory(masterKey);
             throw new CryptographicException("Unwrapped master key has unexpected length.");
         }
         ActiveTier = envelopeTier;
 
-        // Upgrade silently if a stronger protector (e.g., App-Bound broker) is now available.
+        // Upgrade silently if a stronger protector (e.g., App-Bound broker) is now available,
+        // or re-wrap on the same tier when the envelope uses a legacy format (e.g., without SID binding).
         var highest = SelectHighestAvailableProtector();
-        if (highest.Tier != envelopeTier && IsHigherPriority(highest.Tier, envelopeTier))
+        var shouldUpgradeTier = highest.Tier != envelopeTier && IsHigherPriority(highest.Tier, envelopeTier);
+        var shouldRewrapSameTier = !shouldUpgradeTier && highest.Tier == envelopeTier && envelopeProtector.NeedsRewrap(wrapped);
+        if (shouldUpgradeTier || shouldRewrapSameTier)
         {
+            var target = shouldUpgradeTier ? highest : envelopeProtector;
             try
             {
-                SaveEnvelope(masterKey, highest);
-                ActiveTier = highest.Tier;
-                Logging.SaveLog($"{Tag}: upgraded master key envelope {envelopeTier} -> {highest.Tier}");
+                SaveEnvelope(masterKey, target);
+                ActiveTier = target.Tier;
+                Logging.SaveLog(shouldUpgradeTier
+                    ? $"{Tag}: upgraded master key envelope {envelopeTier} -> {target.Tier}"
+                    : $"{Tag}: rewrapped master key envelope on tier {target.Tier}");
             }
             catch (Exception ex)
             {
-                Logging.SaveLog($"{Tag}: skipped master key upgrade to {highest.Tier}: {ex.GetType().Name}");
+                Logging.SaveLog($"{Tag}: skipped master key upgrade to {target.Tier}: {ex.GetType().Name}");
             }
         }
         return masterKey;
@@ -220,11 +254,20 @@ public sealed class MasterKeyStore
             WrappedKeyBase64: Convert.ToBase64String(wrapped),
             AppBindingHash: SecurityProtocol.ComputeAppBindingHash());
         var json = JsonSerializer.Serialize(envelope, SecurityJsonContext.Default.KeyEnvelope);
-        var tmp = _keyFilePath + ".tmp";
-        File.WriteAllText(tmp, json);
-        FileAclHelper.RestrictFileToCurrentUser(tmp);
-        File.Move(tmp, _keyFilePath, overwrite: true);
-        FileAclHelper.RestrictFileToCurrentUser(_keyFilePath);
+        var tmp = $"{_keyFilePath}.{Guid.NewGuid():N}.tmp";
+        var jsonBytes = Encoding.UTF8.GetBytes(json);
+        using var wipeJson = new BufferWiper(jsonBytes);
+        try
+        {
+            FileAclHelper.WriteAllBytesOwnerOnly(tmp, jsonBytes);
+            File.Move(tmp, _keyFilePath, overwrite: true);
+            FileAclHelper.RestrictFileToCurrentUser(_keyFilePath);
+        }
+        catch
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { /* Best-effort temp cleanup. */ }
+            throw;
+        }
     }
 
     private static IReadOnlyList<IMasterKeyProtector> BuildPlatformProtectors()

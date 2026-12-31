@@ -270,9 +270,12 @@ public sealed class WindowsWfpGuard : IEgressGuard
         }
     }
 
+    internal static int CountDhcpPermits(EgressGuardOptions options)
+        => BuildDhcpPermits(options).Length;
+
     private static (Guid Layer, string Address, byte Prefix, FwpmFilterCondition0[] Conditions)[] BuildDhcpPermits(EgressGuardOptions options)
     {
-        if (!options.AllowLan || !options.AllowDhcp)
+        if (!options.AllowDhcp)
         {
             return [];
         }

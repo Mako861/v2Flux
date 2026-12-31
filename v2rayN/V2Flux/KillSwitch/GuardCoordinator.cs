@@ -222,8 +222,8 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
 
     private async Task ArmEgressGuardUnderGateAsync(long? armRevision)
     {
-        var options = new EgressGuardOptions(V2FluxConstants.TunDeviceName, ResolveMihomoPath() ?? string.Empty,
-            AllowLan: true, AllowDhcp: true, XrayPath: ResolveXrayPath());
+        var options = new EgressGuardOptions(ServiceLib.Common.TunInterfaceProbe.GetActiveTunDeviceName(), ResolveMihomoPath() ?? string.Empty,
+            AllowLan: Settings.KillSwitchAllowLan, AllowDhcp: true, XrayPath: ResolveXrayPath());
         try
         {
             Task<EgressGuardResult> arm;
@@ -368,9 +368,10 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // ignored: guard refuses to arm without the exact core path
+            ServiceLib.Common.Logging.SaveLog($"v2Flux core path lookup failed: {ex.GetType().Name}");
+            // The guard refuses to arm without the exact core path
         }
         return null;
     }

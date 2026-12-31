@@ -1,3 +1,4 @@
+#nullable enable
 using System.Text.RegularExpressions;
 
 namespace ServiceLib.V2Flux;
@@ -8,7 +9,7 @@ public static class LogRedactor
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(150);
     private const RegexOptions Options = RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
     private static readonly Regex Assignments = new(
-        @"(?<![\w-])(?<key>[""']?(?:authorization|proxy[_-]?authorization|password|passwd|pass|secret|token|key|api[_-]?key|public[_-]?key|private[_-]?key|pre[_-]?shared[_-]?key|short[_-]?id|sid|pbk|serverName|uuid|id|auth|cookie|user(?:name)?|subscription[_-]?url|address|server|endpoint|sni|host)[""']?[^\S\r\n]*[:=][^\S\r\n]*)(?:""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|[^\r\n]*)", Options, MatchTimeout);
+        @"(?<![\w-])(?<key>[""']?(?:authorization|proxy[_-]?authorization|password|passwd|pass|secret|token|key|api[_-]?key|public[_-]?key|private[_-]?key|pre[_-]?shared[_-]?key|short[_-]?ids?|sid|pbk|serverName|uuid|id|auth|cookie|user(?:name)?|subscription[_-]?url|address|server|endpoint|sni|host)[""']?[^\S\r\n]*[:=][^\S\r\n]*)(?:""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|[^\r\n]*)", Options, MatchTimeout);
     private static readonly Regex CliSecretFlag = new(
         @"(?<flag>(?:^|\s)--(?:password|passwd|pass|secret|token|api[_-]?key)\s+)(?:""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|\S+)", Options, MatchTimeout);
     private static readonly Regex Url = new(@"\b[a-z][a-z0-9+.-]*://[^\s#]*(?:#[^\r\n]*)?", Options, MatchTimeout);
@@ -21,7 +22,7 @@ public static class LogRedactor
     private static readonly Regex Ip = new(@"(?<![\w.:%-])(?:\[[0-9a-f:.]+(?:%[0-9a-z_.~-]+)?\](?::[0-9]+)?|[0-9a-f:.]+(?:%[0-9a-z_.~-]+)?)(?![\w.:%-])", Options, MatchTimeout);
     private static readonly Regex HostPort = new(@"(?<![\w.-])(?=[a-z0-9.-]*[a-z])[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?:[0-9]+(?![\w:])", Options, MatchTimeout);
     private static readonly Regex Domain = new(@"(?<![\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})(?![\w.-])", Options, MatchTimeout);
-    private static readonly Regex UserPath = new(@"(?i)(?:[a-z]:[\\/](?:Users)[\\/][^\\/\r\n]+|/(?:home|Users)/[^\\/\r\n]+|/root(?:/[^\\/\s""'<>|\r\n]+)?)", Options, MatchTimeout);
+    private static readonly Regex UserPath = new(@"(?i)(?:[a-z]:[\\/](?:Users)[\\/][^\\/\r\n]+|/(?:home|Users)/[^\\/\r\n]+|/root(?:/[^\s""'<>|\r\n]+)?)", Options, MatchTimeout);
     private static readonly Regex Configuration = new(@"(?:\b(?:outbounds|inbounds|proxies|proxy-groups)\b)[\\""']*\s*:", Options, MatchTimeout);
     private static readonly HashSet<string> LogFileExtensions = new(StringComparer.OrdinalIgnoreCase)
         { ".exe", ".dll", ".json", ".yaml", ".yml", ".txt", ".log", ".db", ".cs", ".config" };

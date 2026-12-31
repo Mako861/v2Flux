@@ -116,7 +116,7 @@ public sealed class LinuxNftablesGuard : IEgressGuard
             || message.Contains("a terminal is required", StringComparison.OrdinalIgnoreCase)
             || message.Contains("authentication", StringComparison.OrdinalIgnoreCase)
             || message.Contains("no tty present", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("sudo:", StringComparison.OrdinalIgnoreCase);
+            || message.Contains("sorry, try again", StringComparison.OrdinalIgnoreCase);
 
     private static EgressGuardResult RedactPassword(EgressGuardResult result, string? password)
     {

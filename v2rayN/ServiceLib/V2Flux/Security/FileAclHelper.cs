@@ -1,3 +1,4 @@
+#nullable enable
 using System.Security.AccessControl;
 using System.Security.Principal;
 
@@ -62,7 +63,14 @@ public static class FileAclHelper
         {
             return;
         }
-        Directory.CreateDirectory(path);
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(path);
+        }
+        else
+        {
+            Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
         RestrictDirectoryToCurrentUser(path);
     }
 
@@ -134,7 +142,8 @@ public static class FileAclHelper
     [SupportedOSPlatform("windows")]
     private static void RestrictFileWindows(string path)
     {
-        var currentUser = WindowsIdentity.GetCurrent().User;
+        using var identity = WindowsIdentity.GetCurrent();
+        var currentUser = identity.User;
         if (currentUser is null)
         {
             return;
@@ -155,7 +164,8 @@ public static class FileAclHelper
     [SupportedOSPlatform("windows")]
     private static void RestrictDirectoryWindows(string path)
     {
-        var currentUser = WindowsIdentity.GetCurrent().User;
+        using var identity = WindowsIdentity.GetCurrent();
+        var currentUser = identity.User;
         if (currentUser is null)
         {
             return;

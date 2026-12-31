@@ -45,7 +45,7 @@ public static class EgressGuardFactory
 internal static class FirewallCommand
 {
     public static async Task<EgressGuardResult> RunAsync(string fileName, string arguments, string? stdin = null,
-        TimeSpan? timeout = null, int maxOutputChars = 200)
+        TimeSpan? timeout = null, int maxOutputChars = 200, bool includeStderrOnSuccess = false)
     {
         try
         {
@@ -80,7 +80,7 @@ internal static class FirewallCommand
             }
             catch (OperationCanceledException)
             {
-                try { process.Kill(entireProcessTree: true); } catch { }
+                try { process.Kill(entireProcessTree: true); } catch (Exception cleanup) { ServiceLib.Common.Logging.SaveLog($"v2Flux EgressGuard cleanup failed: {cleanup.GetType().Name}"); }
                 return EgressGuardResult.Failure($"{fileName}: timeout");
             }
             var output = (await outputTask).Trim();
@@ -88,6 +88,10 @@ internal static class FirewallCommand
             if (process.ExitCode != 0)
             {
                 return EgressGuardResult.Failure($"{fileName}: exit {process.ExitCode} {Truncate(error, maxOutputChars)}");
+            }
+            if (includeStderrOnSuccess && error.Length > 0)
+            {
+                output = error + Environment.NewLine + output;
             }
             return EgressGuardResult.Success(string.IsNullOrEmpty(output) ? "ok" : Truncate(output, maxOutputChars));
         }
@@ -131,10 +135,8 @@ public static class KillSwitchRuleBuilder
         builder.AppendLine("    type filter hook output priority 0; policy drop;");
         builder.AppendLine("    oifname \"lo\" accept");
         builder.AppendLine($"    oifname \"{SanitizeIfName(options.TunDeviceName)}\" accept");
-        // The privileged core creates the protected egress (SS2022 protect listener
-        // dials the server). It runs as root because TUN requires it; this permits
-        // root egress only while the guard is armed.
-        builder.AppendLine("    meta skuid 0 accept");
+        // A root socket alone is insufficient. Require the managed core mark too.
+        builder.AppendLine($"    meta skuid 0 meta mark {Core.LinuxEgress.SocketMark} accept");
         if (options.AllowLan)
         {
             // Block DNS/DoT to LAN routers before allowing general LAN traffic so DNS cannot leak past VPN.
@@ -163,11 +165,13 @@ public static class KillSwitchRuleBuilder
         // anchor result is final and cannot be overridden by later main rules
         // (pf uses last-match semantics).
         builder.AppendLine("pass out quick on lo0 all");
+        // macOS pf has no per-binary or fwmark filter, so root covers the tunnel core.
         builder.AppendLine("pass out quick user root all");
-        // Application traffic is routed into the utun device before policy routing.
-        for (var i = 0; i < 16; i++)
+        // Allow only the active utun<N> device created for this session; never open utun0..15 broadly.
+        var tunName = SanitizeIfName(options.TunDeviceName);
+        if (ServiceLib.Common.TunInterfaceProbe.IsUtunName(tunName))
         {
-            builder.AppendLine($"pass out quick on utun{i} all");
+            builder.AppendLine($"pass out quick on {tunName} all");
         }
         if (options.AllowLan)
         {
@@ -210,9 +214,10 @@ public static class KillSwitchRuleBuilder
             {
                 continue;
             }
-            // A quick rule before the anchor point bypasses the anchor.
-            if (line.StartsWith("pass ", StringComparison.Ordinal)
-                && line.Contains(" quick", StringComparison.Ordinal))
+            // Only a broad outbound quick pass (e.g. `pass out quick all` or `pass quick all`)
+            // bypasses the anchor. Scoped rules like `pass quick on lo0 all` or `pass in quick ...`
+            // leave general outbound traffic to be evaluated by the anchor.
+            if (IsBroadOutboundQuickPass(line))
             {
                 return false;
             }
@@ -233,6 +238,29 @@ public static class KillSwitchRuleBuilder
             }
         }
         return false;
+    }
+
+    private static bool IsBroadOutboundQuickPass(string line)
+    {
+        if (!line.StartsWith("pass ", StringComparison.Ordinal))
+        {
+            return false;
+        }
+        var tokens = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var hasQuick = false;
+        for (var i = 1; i < tokens.Length; i++)
+        {
+            var token = tokens[i];
+            if (token.Equals("quick", StringComparison.Ordinal))
+            {
+                hasQuick = true;
+            }
+            else if (token is "in" or "on" or "to" or "from" or "proto" or "port" or "user")
+            {
+                return false;
+            }
+        }
+        return hasQuick;
     }
 
     private static bool MatchesPfAnchorPattern(string pattern, string anchorName)

@@ -1,3 +1,4 @@
+#nullable enable
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
@@ -66,7 +67,7 @@ internal sealed class WindowsAppBoundBrokerClient : IMasterKeyProtector
         {
             try
             {
-                using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+                using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
                 pipe.Connect(150);
                 return pipe.IsConnected && IsPipeOwnedByLocalSystem(pipe);
             }
@@ -80,18 +81,23 @@ internal sealed class WindowsAppBoundBrokerClient : IMasterKeyProtector
     public byte[] Protect(byte[] plaintextKey)
     {
         var userWrapped = _userDpapi.Protect(plaintextKey);
-        return InvokeBroker("protect", userWrapped);
+        using var wipe = new BufferWiper(userWrapped);
+        return InvokeBroker("protect-v2", userWrapped);
     }
+
+    public bool NeedsRewrap(byte[] wrappedKey)
+        => !wrappedKey.AsSpan().StartsWith("V2FXSID2"u8);
 
     public byte[] Unprotect(byte[] wrappedKey)
     {
         var userWrapped = InvokeBroker("unprotect", wrappedKey);
+        using var wipe = new BufferWiper(userWrapped);
         return _userDpapi.Unprotect(userWrapped);
     }
 
     private byte[] InvokeBroker(string op, byte[] payload)
     {
-        using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
         pipe.Connect(2000);
         if (!IsPipeOwnedByLocalSystem(pipe))
         {
@@ -183,17 +189,42 @@ internal static class WindowsAppBoundBrokerServer
             listeningPipe = CreateServerPipe(pipeSecurity, firstInstance: true);
             while (!cancellationToken.IsCancellationRequested)
             {
-                await listeningPipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await listeningPipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (IOException ex)
+                {
+                    SecurityProtocol.ReportBrokerFailure("accept", ex);
+                    await Task.Delay(50, cancellationToken).ConfigureAwait(false);
+                    var replacement = await CreateNextListeningPipeAsync(pipeSecurity, cancellationToken).ConfigureAwait(false);
+                    listeningPipe.Dispose();
+                    listeningPipe = replacement;
+                    continue;
+                }
                 var connectedPipe = listeningPipe;
                 listeningPipe = null;
-
-                // Keep a listener alive continuously so there is no 0-instance squatting window.
-                listeningPipe = CreateServerPipe(pipeSecurity, firstInstance: false);
 
                 activeClients.RemoveAll(t => t.IsCompleted);
                 if (!await semaphore.WaitAsync(0, cancellationToken).ConfigureAwait(false))
                 {
                     connectedPipe.Dispose();
+                    listeningPipe = await CreateNextListeningPipeAsync(pipeSecurity, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                // Keep a listener alive continuously so there is no 0-instance squatting window.
+                try
+                {
+                    listeningPipe = CreateServerPipe(pipeSecurity, firstInstance: false);
+                }
+                catch (IOException ex)
+                {
+                    SecurityProtocol.ReportBrokerFailure("listen", ex);
+                    connectedPipe.Dispose();
+                    semaphore.Release();
+                    await Task.Delay(50, cancellationToken).ConfigureAwait(false);
+                    listeningPipe = await CreateNextListeningPipeAsync(pipeSecurity, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
 
@@ -219,6 +250,23 @@ internal static class WindowsAppBoundBrokerServer
         return 0;
     }
 
+    private static async Task<NamedPipeServerStream> CreateNextListeningPipeAsync(PipeSecurity pipeSecurity, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                return CreateServerPipe(pipeSecurity, firstInstance: false);
+            }
+            catch (IOException ex)
+            {
+                SecurityProtocol.ReportBrokerFailure("listen", ex);
+                await Task.Delay(50, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
     private static PipeSecurity CreatePipeSecurity()
     {
         var pipeSecurity = new PipeSecurity();
@@ -232,10 +280,11 @@ internal static class WindowsAppBoundBrokerServer
     private static NamedPipeServerStream CreateServerPipe(PipeSecurity pipeSecurity, bool firstInstance)
     {
         var options = PipeOptions.Asynchronous | (firstInstance ? PipeOptions.FirstPipeInstance : PipeOptions.None);
+        // Allow one listening pipe in addition to MaxConcurrentClients active handlers.
         return NamedPipeServerStreamAcl.Create(
             SecurityProtocol.WindowsPipeName,
             PipeDirection.InOut,
-            MaxConcurrentClients,
+            MaxConcurrentClients + 1,
             PipeTransmissionMode.Byte,
             options,
             0,
@@ -255,9 +304,13 @@ internal static class WindowsAppBoundBrokerServer
             ioCts.CancelAfter(BrokerIoTimeout);
             await HandleClientCoreAsync(pipe, allowedExePath, ioCts.Token).ConfigureAwait(false);
         }
-        catch
+        catch (OperationCanceledException) when (serverToken.IsCancellationRequested)
         {
-            // Keep broker alive on malformed or timed-out client connection.
+            // Expected on service shutdown.
+        }
+        catch (Exception ex)
+        {
+            SecurityProtocol.ReportBrokerFailure("client", ex);
         }
         finally
         {
@@ -286,16 +339,40 @@ internal static class WindowsAppBoundBrokerServer
         }
 
         var payload = Convert.FromBase64String(req.PayloadBase64);
-        var entropy = SHA256.HashData(Encoding.UTF8.GetBytes($"v2Flux.WinBroker.v1|{NormalizePath(callerPath)}"));
-        byte[] result = req.Op switch
+        using var wipePayload = new BufferWiper(payload);
+        // Read the identity from the accepted pipe, never from request data.
+        string? sid = null;
+        pipe.RunAsClient(() =>
         {
-            "protect" => ProtectedData.Protect(payload, entropy, DataProtectionScope.CurrentUser),
-            "unprotect" => ProtectedData.Unprotect(payload, entropy, DataProtectionScope.CurrentUser),
-            _ => throw new CryptographicException("Unsupported broker operation."),
-        };
+            using var caller = WindowsIdentity.GetCurrent(ifImpersonating: true);
+            sid = caller?.User?.Value;
+        });
+        if (string.IsNullOrEmpty(sid)) throw new CryptographicException("Missing broker client identity.");
+        // The impersonation scope has ended. DPAPI runs under the service identity.
+        var result = Transform(req.Op, payload, NormalizePath(callerPath), sid);
 
+        using var wipeResult = new BufferWiper(result);
         var ok = JsonSerializer.Serialize(new BrokerResponse(true, Convert.ToBase64String(result)), SecurityJsonContext.Default.BrokerResponse);
         await SecurityProtocol.WriteFrameAsync(pipe, ok, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static byte[] Transform(string op, byte[] payload, string path, string sid)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sid);
+        var entropy = SecurityProtocol.WindowsBrokerEntropy(path, sid);
+        ReadOnlySpan<byte> prefix = "V2FXSID2"u8;
+        if (op is "protect" or "protect-v2")
+        {
+            var blob = ProtectedData.Protect(payload, entropy, DataProtectionScope.CurrentUser);
+            return [.. prefix, .. blob];
+        }
+        if (op != "unprotect") throw new CryptographicException("Unsupported broker operation.");
+        if (payload.AsSpan().StartsWith(prefix))
+        {
+            return ProtectedData.Unprotect(payload[prefix.Length..], entropy, DataProtectionScope.CurrentUser);
+        }
+        // Only unversioned DPAPI blobs use the legacy application-only binding.
+        return ProtectedData.Unprotect(payload, SecurityProtocol.WindowsBrokerEntropy(path, null), DataProtectionScope.CurrentUser);
     }
 
     private static string? TryGetClientImagePath(NamedPipeServerStream pipe)

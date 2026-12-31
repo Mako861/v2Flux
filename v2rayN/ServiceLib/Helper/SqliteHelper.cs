@@ -45,6 +45,25 @@ public sealed class SQLiteHelper
 
     internal Task RunInTransactionAsync(Action<SQLiteConnection> action) => _dbAsync.RunInTransactionAsync(action);
 
+    internal void EnsureSubscriptionSchema()
+    {
+        _db.RunInTransaction(() =>
+        {
+            // 0.1.9 did not distinguish custom names from titles obtained from headers.
+            // Preserve existing labels until the user explicitly resets a name.
+            var hasSubTable = _db.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_table_info('SubItem')") > 0;
+            var legacyRemarks = hasSubTable
+                && _db.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_table_info('SubItem') WHERE name = 'RemarksUserSet' COLLATE NOCASE") == 0;
+            var legacyInterval = hasSubTable
+                && _db.ExecuteScalar<int>("SELECT COUNT(*) FROM pragma_table_info('SubItem') WHERE name = 'AutoUpdateIntervalUserSet' COLLATE NOCASE") == 0;
+            _db.CreateTable<SubItem>();
+            if (legacyRemarks)
+                _db.Execute("UPDATE SubItem SET RemarksUserSet = CASE WHEN length(trim(Remarks)) > 0 THEN 1 ELSE 0 END");
+            if (legacyInterval)
+                _db.Execute("UPDATE SubItem SET AutoUpdateIntervalUserSet = CASE WHEN AutoUpdateInterval > 0 THEN 1 ELSE 0 END");
+        });
+    }
+
     public void MigrateV2FluxManagedFlag()
     {
         _db.RunInTransaction(() =>
@@ -53,6 +72,9 @@ public sealed class SQLiteHelper
             _db.Execute("UPDATE ProfileItem SET IsV2FluxManaged = 1, PreSocksPort = NULL WHERE PreSocksPort = ?", ServiceLib.V2Flux.V2FluxConstants.PreSocksSentinel);
         });
     }
+
+    internal int MigrateProfilesOnce(string configDir, byte[]? key = null)
+        => V2FluxSecretFiles.MigrateLegacyProfileFiles(_db, GetCustomProfileAddresses, configDir, key);
 
     public List<string> GetCustomProfileAddresses()
     {

@@ -1,3 +1,4 @@
+#nullable enable
 namespace ServiceLib.V2Flux.Application;
 
 // The saved preference may already be OFF while the OS still has rules.
