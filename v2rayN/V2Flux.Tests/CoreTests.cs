@@ -1028,5 +1028,57 @@ public class CoreTests
         await Assert.That(section).DoesNotContain("other.test");
     }
 
+    [Test]
+    public async Task ServerDomainRoutesDirectAndResolvesViaDirectNameserverPolicy()
+    {
+        var source = JsonNode.Parse("""
+        {
+          "outbounds": [
+            { "tag": "proxy", "protocol": "vless", "settings": { "vnext": [{ "address": "vpn.example.com", "port": 443 }] } },
+            { "tag": "backup", "protocol": "trojan", "settings": { "servers": [{ "address": "backup.example.org", "port": 443 }] } },
+            { "tag": "direct", "protocol": "freedom", "settings": { "address": "ignore-freedom.test" } },
+            { "tag": "block", "protocol": "blackhole" },
+            { "tag": "v2fl-protect", "protocol": "socks", "settings": { "servers": [{ "address": "127.0.0.1", "port": 10808 }] } }
+          ]
+        }
+        """)!.AsObject();
+
+        var servers = V2Flux.Integration.ManagedConfigInputs.CollectServerDomainsOrIps(source);
+        await Assert.That(servers).Contains("vpn.example.com");
+        await Assert.That(servers).Contains("backup.example.org");
+        await Assert.That(servers).DoesNotContain("ignore-freedom.test");
+        await Assert.That(servers).DoesNotContain("127.0.0.1");
+
+        foreach (var mode in new[] { MihomoMode.Rule, MihomoMode.Global })
+        {
+            foreach (var directDns in new[] { true, false })
+            {
+                var yaml = MihomoConfigGenerator.Generate(new(
+                    Plan(),
+                    new ConvertedRules([], new ConversionReport()),
+                    Mode: mode,
+                    Tun: new TunSettings(DirectDnsForDirectRules: directDns),
+                    ServerDomainsOrIps: ["vpn.example.com", "VPN.EXAMPLE.COM", "203.0.113.10"]));
+
+                await Assert.That(MihomoConfigGenerator.ValidateYaml(yaml)).IsGreaterThan(0);
+
+                var sysStart = yaml.IndexOf("#region v2Flux system rules", StringComparison.Ordinal);
+                var sysEnd = yaml.IndexOf("#endregion v2Flux system rules", StringComparison.Ordinal);
+                var sysSection = yaml[sysStart..sysEnd];
+                await Assert.That(sysSection).Contains("DOMAIN,vpn.example.com,DIRECT");
+                await Assert.That(sysSection).DoesNotContain("DOMAIN,203.0.113.10,DIRECT");
+
+                await Assert.That(yaml).Contains("cache-algorithm: arc");
+                await Assert.That(yaml).Contains("fake-ip-filter:");
+                await Assert.That(yaml).Contains("nameserver-policy:");
+                await Assert.That(yaml).Contains("'vpn.example.com':");
+                await Assert.That(yaml).Contains("'https://1.1.1.1/dns-query#DIRECT'");
+                await Assert.That(yaml).Contains("'https://8.8.8.8/dns-query#DIRECT'");
+                // Server domains must never leak to plaintext system/ISP DNS, even when DirectDnsForDirectRules is enabled.
+                await Assert.That(yaml).DoesNotContain("'vpn.example.com':\n      - 'system'");
+            }
+        }
+    }
+
     private static AdapterOptions Options(string hash) => new(2080, "bridge-user", "bridge-pass", 2081, Enumerable.Range(1, 16).Select(x => (byte)x).ToArray(), hash);
 }

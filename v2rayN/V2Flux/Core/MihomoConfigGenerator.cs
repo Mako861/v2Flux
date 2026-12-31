@@ -138,6 +138,7 @@ public static class MihomoConfigGenerator
     {
         builder.AppendLine("dns:");
         builder.AppendLine("  enable: true");
+        builder.AppendLine("  cache-algorithm: arc");
         builder.AppendLine($"  ipv6: {Bool(tun.IPv6)}");
         builder.AppendLine($"  enhanced-mode: {tun.DnsMode}");
         builder.AppendLine($"  fake-ip-range: {Quote(tun.FakeIpRange)}");
@@ -201,21 +202,49 @@ public static class MihomoConfigGenerator
         builder.AppendLine("    - '+.msftncsi.com'");
         builder.AppendLine("    - 'connectivitycheck.gstatic.com'");
         builder.AppendLine("    - 'captive.apple.com'");
-        foreach (var value in serverValues.Where(x => !IsIp(x))) builder.AppendLine($"    - {Quote(value)}");
-        if (guard is { DnsPolicies.Count: > 0 })
+        var serverDomains = serverValues
+            .Where(x => !string.IsNullOrWhiteSpace(x) && !IsIp(x.Trim()))
+            .Select(x => x.Trim())
+            .Where(x => !XrayRuleConverter.HasUnsafeLineCharacters(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        foreach (var value in serverDomains) builder.AppendLine($"    - {Quote(value)}");
+        var hasGuardPolicies = guard is { DnsPolicies.Count: > 0 };
+        if (serverDomains.Count > 0 || hasGuardPolicies)
         {
             var directTarget = tun.DirectDnsForDirectRules ? "system" : "https://1.1.1.1/dns-query";
+            var seenPolicyKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             builder.AppendLine("  nameserver-policy:");
-            foreach (var policy in guard.DnsPolicies)
+            foreach (var domain in serverDomains)
             {
-                if (string.IsNullOrWhiteSpace(policy.Match) || string.IsNullOrWhiteSpace(policy.Target))
+                if (!seenPolicyKeys.Add(domain))
                 {
                     continue;
                 }
-                var target = string.Equals(policy.Target, GuardDnsTargets.DirectDnsSentinel, StringComparison.Ordinal)
-                    ? directTarget
-                    : policy.Target;
-                builder.AppendLine($"    {Quote(policy.Match)}: {Quote(target)}");
+                // Always resolve VPN server domains directly via DoH (never via v2fl-xray
+                // and never leaking to ISP/system DNS) to prevent both circular DNS deadlocks
+                // and plaintext DNS leaks.
+                builder.AppendLine($"    {Quote(domain)}:");
+                builder.AppendLine("      - 'https://1.1.1.1/dns-query#DIRECT'");
+                builder.AppendLine("      - 'https://8.8.8.8/dns-query#DIRECT'");
+            }
+            if (guard is { DnsPolicies.Count: > 0 })
+            {
+                foreach (var policy in guard.DnsPolicies)
+                {
+                    if (string.IsNullOrWhiteSpace(policy.Match) || string.IsNullOrWhiteSpace(policy.Target))
+                    {
+                        continue;
+                    }
+                    if (!seenPolicyKeys.Add(policy.Match))
+                    {
+                        continue;
+                    }
+                    var target = string.Equals(policy.Target, GuardDnsTargets.DirectDnsSentinel, StringComparison.Ordinal)
+                        ? directTarget
+                        : policy.Target;
+                    builder.AppendLine($"    {Quote(policy.Match)}: {Quote(target)}");
+                }
             }
         }
     }
@@ -249,6 +278,15 @@ public static class MihomoConfigGenerator
         expected.Add(new("GEOSITE", "private", "DIRECT"));
         builder.AppendLine("  - 'GEOIP,private,DIRECT,no-resolve'");
         expected.Add(new("GEOIP", "private", "DIRECT"));
+        foreach (var serverDomain in (input.ServerDomainsOrIps ?? [])
+            .Where(x => !string.IsNullOrWhiteSpace(x) && !IsIp(x.Trim()))
+            .Select(x => x.Trim())
+            .Where(x => !XrayRuleConverter.HasUnsafeLineCharacters(x) && !x.Contains(','))
+            .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            builder.AppendLine($"  - {Quote($"DOMAIN,{serverDomain},DIRECT")}");
+            expected.Add(new("DOMAIN", serverDomain, "DIRECT"));
+        }
         builder.AppendLine("  #endregion v2Flux system rules");
         AppendMandatoryGuardRules(builder, input.Guard, expected);
         if (input.Mode == MihomoMode.Global)
