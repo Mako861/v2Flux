@@ -324,30 +324,68 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- Inline Undo strip -->
-                <Border
-                    x:Name="barUndo"
-                    Grid.Row="2"
-                    Classes="v2f-announce"
-                    Padding="12,7"
-                    IsVisible="False">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                        <TextBlock
-                            x:Name="txtUndoMessage"
-                            Grid.Column="0"
-                            VerticalAlignment="Center"
-                            FontSize="13"
-                            Foreground="{DynamicResource V2FluxTextBrush}"
-                            TextTrimming="CharacterEllipsis" />
-                        <Button
-                            x:Name="btnUndoLast"
-                            Grid.Column="1"
-                            Padding="10,4"
-                            Classes="v2f-btn-accent"
-                            FontSize="12.5"
-                            Content="{DynamicResource V2F_S131}" />
-                    </Grid>
-                </Border>
+                <!-- Locked Mandatory Guard Banner + Inline Undo strip -->
+                <StackPanel x:Name="panelRulesBanners" Grid.Row="2" Spacing="8">
+                    <Border
+                        x:Name="barMandatoryGuard"
+                        Classes="v2f-announce"
+                        Padding="12,8">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <PathIcon
+                                Grid.Column="0"
+                                Width="15"
+                                Height="15"
+                                VerticalAlignment="Center"
+                                Data="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 0 1 6 0v3H9z"
+                                Foreground="{DynamicResource V2FluxAccentBrush}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock
+                                    FontSize="12.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                    Text="{DynamicResource V2F_GuardLockedTitle}"
+                                    TextWrapping="Wrap" />
+                                <TextBlock
+                                    x:Name="txtGuardLockedSummary"
+                                    FontSize="12"
+                                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button
+                                x:Name="btnViewGuardRules"
+                                Grid.Column="2"
+                                Padding="12,5"
+                                VerticalAlignment="Center"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                Classes="v2f-btn-ghost"
+                                FontSize="12"
+                                Content="{DynamicResource V2F_GuardViewBtn}" />
+                        </Grid>
+                    </Border>
+                    <Border
+                        x:Name="barUndo"
+                        Classes="v2f-announce"
+                        Padding="12,7"
+                        IsVisible="False">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <TextBlock
+                                x:Name="txtUndoMessage"
+                                Grid.Column="0"
+                                VerticalAlignment="Center"
+                                FontSize="13"
+                                Foreground="{DynamicResource V2FluxTextBrush}"
+                                TextTrimming="CharacterEllipsis" />
+                            <Button
+                                x:Name="btnUndoLast"
+                                Grid.Column="1"
+                                Padding="10,4"
+                                Classes="v2f-btn-accent"
+                                FontSize="12.5"
+                                Content="{DynamicResource V2F_S131}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
 
                 <!-- Content area: Inline Table OR Raw Editor -->
                 <Panel x:Name="panelEditorContent" Grid.Row="3">

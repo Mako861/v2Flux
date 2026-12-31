@@ -1,5 +1,6 @@
 #nullable enable
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using ServiceLib.V2Flux;
 using v2rayN.Desktop.Common;
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
@@ -8,7 +9,10 @@ namespace v2rayN.Desktop.Views.V2Flux;
 
 public partial class V2FluxRulesView
 {
+    private const string MandatoryGuardSection = "v2Flux mandatory guard rules";
+
     private bool _showingActiveRules;
+    private bool _guardRulesExpanded;
     private ActiveProfileRulesSnapshot? _activeSnapshot;
     private IReadOnlyList<ProfileRuleRow> _activeAllRows = [];
     private List<ProfileRuleRow> _activeVisibleRows = [];
@@ -21,7 +25,26 @@ public partial class V2FluxRulesView
         btnRefreshActiveRules.Click += (_, _) => V2FluxUiAction.Dispatch(RefreshActiveRulesSubPageAsync);
         btnAutofitActiveRules.Click += (_, _) => V2FluxGridUtils.AutofitColumns(gridActiveRules);
         btnCopyActiveRules.Click += (_, _) => V2FluxUiAction.Dispatch(CopyActiveRulesAsync);
+        gridActiveRules.Tapped += OnActiveRulesGridTapped;
         RefreshActiveRulesPolicyChoices();
+    }
+
+    private void OnActiveRulesGridTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (e.Source is not Visual source || source.FindAncestorOfType<DataGridCell>() is null)
+        {
+            return;
+        }
+        if (gridActiveRules.SelectedItem is ProfileRuleRow { IsGuardGroupHeader: true })
+        {
+            ToggleGuardRulesGroup();
+        }
+    }
+
+    internal void ToggleGuardRulesGroup()
+    {
+        _guardRulesExpanded = !_guardRulesExpanded;
+        ApplyActiveRulesFilter();
     }
 
     private void RefreshActiveRulesPolicyChoices()
@@ -45,6 +68,7 @@ public partial class V2FluxRulesView
         btnSetActiveRules.Classes.Set("active", show);
 
         rowEditorToolbar.IsVisible = !show;
+        panelRulesBanners.IsVisible = !show;
         panelEditorContent.IsVisible = !show;
         rowEditorFooter.IsVisible = !show;
         btnToggleRaw.IsVisible = !show;
@@ -164,8 +188,58 @@ public partial class V2FluxRulesView
         }).ToList();
 
         _activeVisibleRows = filtered;
-        gridActiveRules.ItemsSource = _activeVisibleRows;
+
+        var guardRows = filtered
+            .Where(r => string.Equals(r.Section, MandatoryGuardSection, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var displayRows = new List<ProfileRuleRow>(filtered.Count);
+        var expanded = _guardRulesExpanded || query.Length > 0;
+        var guardHeaderInserted = false;
+        var guardPolicyLabel = BuildGuardGroupPolicyLabel(guardRows);
+        foreach (var row in filtered)
+        {
+            if (string.Equals(row.Section, MandatoryGuardSection, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!guardHeaderInserted)
+                {
+                    guardHeaderInserted = true;
+                    var detailText = query.Length > 0
+                        ? guardRows.Count.ToString()
+                        : Loc.Format(expanded ? "V2F_GuardActiveGroupCollapse" : "V2F_GuardActiveGroupExpand", guardRows.Count);
+                    displayRows.Add(new ProfileRuleRow(
+                        expanded ? "▾" : "▸",
+                        Loc.Get("V2F_GuardActiveGroupSection"),
+                        "GUARD",
+                        detailText,
+                        guardPolicyLabel,
+                        string.Empty,
+                        IsMarker: true,
+                        IsGuardGroupHeader: true));
+                    if (expanded)
+                    {
+                        displayRows.AddRange(guardRows);
+                    }
+                }
+                continue;
+            }
+            displayRows.Add(row);
+        }
+
+        gridActiveRules.ItemsSource = displayRows;
         txtActiveRulesCount.Text = Loc.Format("V2F_ActiveProfileRulesShown", filtered.Count, _activeAllRows.Count);
+    }
+
+    internal static string BuildGuardGroupPolicyLabel(IReadOnlyList<ProfileRuleRow> guardRows)
+    {
+        var hasReject = guardRows.Any(r => string.Equals(r.Policy, "REJECT", StringComparison.OrdinalIgnoreCase));
+        var hasDirect = guardRows.Any(r => string.Equals(r.Policy, "DIRECT", StringComparison.OrdinalIgnoreCase));
+        return (hasReject, hasDirect) switch
+        {
+            (true, true) => "REJECT / DIRECT",
+            (true, false) => "REJECT",
+            (false, true) => "DIRECT",
+            _ => string.Empty
+        };
     }
 
     internal string ActiveRulesClipboardText()

@@ -517,6 +517,14 @@
     <sys:String x:Key="V2F_Timeout">Таймаут</sys:String>
     <sys:String x:Key="V2F_About">Модификация клиента v2RayN {0} ({1}, {2}, GPL-3.0). Схема работы: Mihomo (TUN + правила) → Xray (соединения).</sys:String>
     <sys:String x:Key="V2F_KillOnHint">Включён. При сбое ядер или TUN прямой выход трафика блокируется.</sys:String>
+    <sys:String x:Key="V2F_KsModeOff">Выкл</sys:String>
+    <sys:String x:Key="V2F_KsModeTunnel">Туннель</sys:String>
+    <sys:String x:Key="V2F_KsModeStrict">Строгий</sys:String>
+    <sys:String x:Key="V2F_KsModeOffDesc">Системный файрвол выключен. При остановке или сбое VPN трафик пойдёт напрямую.</sys:String>
+    <sys:String x:Key="V2F_KsModeTunnelDesc">Пока VPN работает, блокирует выход программ мимо TUN. При остановке или сбое снимается.</sys:String>
+    <sys:String x:Key="V2F_KsModeStrictDesc">Блокирует обход TUN и полностью перекрывает сеть при сбое VPN до восстановления или снятия.</sys:String>
+    <sys:String x:Key="V2F_AntiBypassTitle">Защита от обхода TUN (WFP / nftables)</sys:String>
+    <sys:String x:Key="V2F_AntiBypassDesc">Пока VPN включён, блокирует выход программ в сеть мимо TUN (кроме Xray/Mihomo и WSL2/Docker/Hyper-V). При остановке VPN снимается.</sys:String>
     <sys:String x:Key="V2F_VpnOn">ВКЛЮЧЁН</sys:String>
     <sys:String x:Key="V2F_TurnOff">Нажмите для выкл.</sys:String>
     <sys:String x:Key="V2F_Connecting">ПОДКЛЮЧЕНИЕ…</sys:String>
@@ -762,4 +770,32 @@
     <sys:String x:Key="V2F_ConnsActiveTab">Активные ({0})</sys:String>
     <sys:String x:Key="V2F_ConnsClosedTab">Закрытые ({0})</sys:String>
     <sys:String x:Key="V2F_ConnsClearClosed">Очистить закрытые</sys:String>
+    <sys:String x:Key="V2F_GuardLockedTitle">Системная защита туннеля активна</sys:String>
+    <sys:String x:Key="V2F_GuardLockedSummary">Телеметрия блокируется, отдельные приложения изолированы от туннеля ({0} правил). Невозможно отключить.</sys:String>
+    <sys:String x:Key="V2F_GuardViewBtn">Список</sys:String>
+    <sys:String x:Key="V2F_GuardIndicatorActive">Изоляция приложений: активна ({0})</sys:String>
+    <sys:String x:Key="V2F_GuardHitLogTitle">Последние перехваты защиты</sys:String>
+    <sys:String x:Key="V2F_GuardHitLogEmpty">Динамических срабатываний по подписям пока нет. Базовые правила защиты активны.</sys:String>
+    <sys:String x:Key="V2F_GuardHitLogClear">Очистить журнал</sys:String>
+    <sys:String x:Key="V2F_ServiceMenuKicker">СЕРВИСНОЕ МЕНЮ</sys:String>
+    <sys:String x:Key="V2F_ServiceMenuTitle">Диагностика защиты туннеля</sys:String>
+    <sys:String x:Key="V2F_ServiceMenuWarning">Изменение параметров влияет на автоматическую защиту. Базовые обязательные правила остаются активными всегда.</sys:String>
+    <sys:String x:Key="V2F_ServiceSigToggle">Авто-детект по цифровой подписи (Authenticode / codesign)</sys:String>
+    <sys:String x:Key="V2F_ServiceSigHint">Проверяет каждый исполняемый файл один раз по (путь, размер, дата). Минимальная нагрузка на CPU.</sys:String>
+    <sys:String x:Key="V2F_ServiceManifestTitle">Подписанный манифест правил</sys:String>
+    <sys:String x:Key="V2F_ServiceManifestStatus">Версия: {0} • Дельта-правил: {1} • Источник: {2}</sys:String>
+    <sys:String x:Key="V2F_ServiceManifestUpdate">Обновить сейчас</sys:String>
+    <sys:String x:Key="V2F_ServiceManifestUpdated">Манифест успешно обновлён.</sys:String>
+    <sys:String x:Key="V2F_ServiceManifestFailed">Обновление не удалось – используется база/кэш. ({0})</sys:String>
+    <sys:String x:Key="V2F_ServiceCacheTitle">Кэш подписей</sys:String>
+    <sys:String x:Key="V2F_ServiceCacheStatus">Файлов в кэше: {0} • Найдено путей: {1}</sys:String>
+    <sys:String x:Key="V2F_ServiceCacheClear">Очистить кэш</sys:String>
+    <sys:String x:Key="V2F_GuardActiveGroupSection">Системная защита</sys:String>
+    <sys:String x:Key="V2F_GuardActiveGroupExpand">Правила системной защиты ({0}) – нажмите, чтобы развернуть</sys:String>
+    <sys:String x:Key="V2F_GuardActiveGroupCollapse">Правила системной защиты ({0}) – нажмите, чтобы свернуть</sys:String>
+    <sys:String x:Key="V2F_HelpSectionQuickStart">БЫСТРЫЙ СТАРТ И РАЗДЕЛЫ</sys:String>
+    <sys:String x:Key="V2F_HelpSectionFaq">КАК ЭТО РАБОТАЕТ</sys:String>
+    <sys:String x:Key="V2F_HelpSectionAbout">О ПРОГРАММЕ</sys:String>
+    <sys:String x:Key="V2F_HelpAntiBypassTitle">Защита от обхода TUN (Anti-Bypass)</sys:String>
+    <sys:String x:Key="V2F_HelpAntiBypassBody" xml:space="preserve">• Пока VPN активен, системный фильтр (WFP / nftables) блокирует попытки программ выйти в сеть мимо туннеля.&#10;&#10;• В первые ~15 секунд после запуска ПК или включения VPN программы, стартовавшие раньше туннеля (Steam, службы Windows, Store-приложения), могут доигрывать старые сокеты через физический адаптер. WFP отсекает их тихо (без всплывающих тостов, с записью в «Мониторинг»), чтобы программы безопасно переподключились внутри VPN – это нормально и не вредит приложениям.&#10;&#10;• После прогрева любая попытка обхода показывает уведомление и фиксируется в «Мониторинг → Изоляция приложений».</sys:String>
 </ResourceDictionary>

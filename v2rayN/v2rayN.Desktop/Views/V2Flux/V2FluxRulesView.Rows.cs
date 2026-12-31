@@ -300,7 +300,7 @@ public partial class V2FluxRulesView
         txtCount.Text = Loc.Format("V2F_RuleCount", enabled, total);
         txtErrors.Text = errors == 0 ? Loc.Get("V2F_NoErrors") : Loc.Format("V2F_Errors", errors);
         txtErrors.Foreground = errors == 0 ? ThemeBrush("V2FluxMutedBrush") : ThemeBrush("V2FluxDangerBrush");
-        if (errors == 0)
+        if (errors == 0 && string.IsNullOrEmpty(_bannerErrorText))
         {
             txtError.Text = string.Empty;
         }

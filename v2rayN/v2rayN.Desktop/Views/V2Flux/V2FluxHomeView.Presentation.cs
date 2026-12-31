@@ -105,6 +105,19 @@ public partial class V2FluxHomeView
         }
     }
 
+    private void ApplyKillSwitchModeVisual(KillSwitchMode mode)
+    {
+        btnKsOff.Classes.Set("active", mode == KillSwitchMode.Off);
+        btnKsTunnel.Classes.Set("active", mode == KillSwitchMode.TunnelOnly);
+        btnKsStrict.Classes.Set("active", mode == KillSwitchMode.Strict);
+        txtKillSwitchDesc.Text = mode switch
+        {
+            KillSwitchMode.Strict => Loc.Get("V2F_KsModeStrictDesc"),
+            KillSwitchMode.TunnelOnly => Loc.Get("V2F_KsModeTunnelDesc"),
+            _ => Loc.Get("V2F_KsModeOffDesc"),
+        };
+    }
+
     private void UpdateHeroAndBanner()
     {
         var status = StatusBarViewModel.Instance;
@@ -113,13 +126,10 @@ public partial class V2FluxHomeView
         try { btnVpnPower.IsChecked = status.EnableTun; }
         finally { _updatingOrb = false; }
 
-        _updatingKillSwitch = true;
-        try { tglKillSwitch.IsChecked = status.KillSwitchOn; }
-        finally { _updatingKillSwitch = false; }
-
-        txtKillSwitchDesc.Text = status.KillSwitchOn
-            ? Loc.Get("V2F_KillOnHint")
-            : Loc.Get("V2F_S061");
+        if (!_updatingKillSwitch)
+        {
+            ApplyKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode);
+        }
 
         var isConnected = status.EnableTun && status.HealthState == ClientHealthState.Success && !status.IsHealthBusy;
         _home.UpdateConnection(

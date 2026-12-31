@@ -265,19 +265,10 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         };
         btnSaveSettings.Click += (_, _) => V2FluxUiAction.Dispatch(() => SaveCoreSettingsAsync());
 
-        togKillSwitchSettings.IsCheckedChanged += (_, _) =>
-        {
-            if (_syncingKs)
-            {
-                return;
-            }
-            var target = togKillSwitchSettings.IsChecked == true;
-            if (target == StatusBarViewModel.Instance.KillSwitchOn)
-            {
-                return;
-            }
-            StatusBarViewModel.Instance.ToggleKillSwitchCmd.ExecuteSafe("Settings.ToggleKillSwitch");
-        };
+        btnSettingsKsOff.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetSettingsKillSwitchModeAsync(KillSwitchMode.Off));
+        btnSettingsKsTunnel.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetSettingsKillSwitchModeAsync(KillSwitchMode.TunnelOnly));
+        btnSettingsKsStrict.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetSettingsKillSwitchModeAsync(KillSwitchMode.Strict));
+        ApplySettingsKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode);
 
         Loc.Watch(this, RefreshLanguage);
         RegisterSettings();
@@ -316,16 +307,24 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             }).DisposeWith(disposables);
             RefreshSubRows();
 
+            Action onGuardChanged = () => Dispatcher.UIThread.Post(() =>
+            {
+                if (!_syncingKs)
+                {
+                    ApplySettingsKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode);
+                }
+            });
+            V2FluxHost.GuardChanged += onGuardChanged;
+            new ActionDisposable(() => V2FluxHost.GuardChanged -= onGuardChanged).DisposeWith(disposables);
+
             StatusBarViewModel.Instance.WhenAnyValue(x => x.KillSwitchOn)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
-                .Subscribe(on =>
+                .Subscribe(_ =>
                 {
-                    _syncingKs = true;
-                    try { togKillSwitchSettings.IsChecked = on; }
-                    finally { _syncingKs = false; }
-                    txtKsSummary.Text = on
-                        ? Loc.Get("V2F_KillOnHint")
-                        : Loc.Get("V2F_S061");
+                    if (!_syncingKs)
+                    {
+                        ApplySettingsKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode);
+                    }
                 })
                 .DisposeWith(disposables);
 
@@ -368,7 +367,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         {
             _loadingConfig = false;
         }
-        txtKsSummary.Text = Loc.Get(togKillSwitchSettings.IsChecked == true ? "V2F_KillOnHint" : "V2F_S061");
+        ApplySettingsKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode);
         SetCoreDirty(HasPendingCoreChanges);
         RefreshSubRows();
     }
@@ -477,7 +476,10 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         BindImmediateToggle(togKeepOlderDedupl, () => _config.GuiItem.KeepOlderDedupl, static (c, v) => c.GuiItem.KeepOlderDedupl = v);
         BindImmediateToggle(togEnableDragDropSort, () => _config.UiItem.EnableDragDropSort, static (c, v) => c.UiItem.EnableDragDropSort = v);
         BindImmediateToggle(togConfirmTunDisable, () => _config.V2FluxItem.ConfirmTunDisable, static (c, v) => c.V2FluxItem.ConfirmTunDisable = v);
-        BindImmediateToggle(togKillSwitchAllowLan, () => _config.V2FluxItem.KillSwitchAllowLan, static (c, v) => c.V2FluxItem.KillSwitchAllowLan = v);
+        BindImmediateToggle(togKillSwitchAllowLan, () => _config.V2FluxItem.KillSwitchAllowLan, static (c, v) => c.V2FluxItem.KillSwitchAllowLan = v, async () =>
+        {
+            await V2FluxHost.Guard.RefreshIfArmedAsync();
+        });
         BindImmediateToggle(togGuiLogEnabled, () => _config.GuiItem.EnableLog, static (c, v) => c.GuiItem.EnableLog = v, () =>
         {
             Logging.LoggingEnabled(_config.GuiItem.EnableLog);
@@ -1040,6 +1042,54 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             _savingCore = false;
             btnDiscardCoreChanges.IsEnabled = true;
             btnSaveSettings.IsEnabled = HasPendingCoreChanges;
+        }
+    }
+
+    private void ApplySettingsKillSwitchModeVisual(KillSwitchMode mode)
+    {
+        btnSettingsKsOff.Classes.Set("active", mode == KillSwitchMode.Off);
+        btnSettingsKsTunnel.Classes.Set("active", mode == KillSwitchMode.TunnelOnly);
+        btnSettingsKsStrict.Classes.Set("active", mode == KillSwitchMode.Strict);
+        var desc = mode switch
+        {
+            KillSwitchMode.Strict => Loc.Get("V2F_KsModeStrictDesc"),
+            KillSwitchMode.TunnelOnly => Loc.Get("V2F_KsModeTunnelDesc"),
+            _ => Loc.Get("V2F_KsModeOffDesc"),
+        };
+        txtKsModeDesc.Text = desc;
+        txtKsSummary.Text = desc;
+    }
+
+    private async Task SetSettingsKillSwitchModeAsync(KillSwitchMode target)
+    {
+        if (_syncingKs)
+        {
+            return;
+        }
+        if (target == V2FluxHost.Guard.KillSwitchMode)
+        {
+            return;
+        }
+        _syncingKs = true;
+        ApplySettingsKillSwitchModeVisual(target);
+        try
+        {
+            var result = await V2FluxHost.Guard.SetKillSwitchModeAsync(target);
+            StatusBarViewModel.Instance.RefreshKillSwitchStatus();
+            if (!result.Success && !string.IsNullOrWhiteSpace(result.Msg))
+            {
+                NoticeManager.Instance.SendMessageEx(result.Msg);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("Settings.SetKillSwitchMode", ex);
+            NoticeManager.Instance.SendMessageEx(ex.Message);
+        }
+        finally
+        {
+            _syncingKs = false;
+            ApplySettingsKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode);
         }
     }
 }

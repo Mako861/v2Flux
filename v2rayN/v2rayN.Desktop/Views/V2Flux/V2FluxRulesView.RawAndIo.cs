@@ -175,7 +175,7 @@ public partial class V2FluxRulesView
         }
         catch (Exception ex)
         {
-            txtError.Text = Loc.Format("V2F_ExportFailed", ex.GetType().Name);
+            SetBannerError(Loc.Format("V2F_ExportFailed", ex.GetType().Name));
         }
     }
 
@@ -215,12 +215,12 @@ public partial class V2FluxRulesView
             LoadFromText(content);
             SetRawText(SerializeDocument());
             ClearUndo();
-            txtError.Text = Loc.Get("V2F_CheckImport");
+            SetBannerError(Loc.Get("V2F_CheckImport"));
             NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_ImportDone"));
         }
         catch (Exception ex)
         {
-            txtError.Text = Loc.Format("V2F_ImportFailed", ex.GetType().Name);
+            SetBannerError(Loc.Format("V2F_ImportFailed", ex.GetType().Name));
         }
     }
 
@@ -295,7 +295,8 @@ public partial class V2FluxRulesView
         }
         _saving = true;
         btnSave.IsEnabled = false;
-        txtError.Text = string.Empty;
+        SetBannerError(string.Empty);
+        var saveFailed = false;
         try
         {
             var text = CurrentDocumentText();
@@ -303,7 +304,8 @@ public partial class V2FluxRulesView
             var result = await SaveDraftAsync(text, globalRules);
             if (result.Outcome == RuleSaveOutcome.Conflict)
             {
-                if (_globalRules == globalRules) txtError.Text = Loc.Get("V2F_RulesConflict");
+                saveFailed = true;
+                if (_globalRules == globalRules) SetBannerError(Loc.Get("V2F_RulesConflict"));
                 return;
             }
             if (result.Outcome is RuleSaveOutcome.Applied or RuleSaveOutcome.Unconfirmed or RuleSaveOutcome.RestartRequired or RuleSaveOutcome.Inactive or RuleSaveOutcome.ApplyFailed)
@@ -313,7 +315,8 @@ public partial class V2FluxRulesView
             var error = RuleSaveFeedback.Show(result, globalRules);
             if (error is not null)
             {
-                if (_globalRules == globalRules) txtError.Text = error;
+                saveFailed = true;
+                if (_globalRules == globalRules) SetBannerError(error);
                 return;
             }
 
@@ -327,13 +330,14 @@ public partial class V2FluxRulesView
         }
         catch (Exception ex)
         {
-            txtError.Text = Loc.Format("V2F_SaveException", ex.GetType().Name);
+            saveFailed = true;
+            SetBannerError(Loc.Format("V2F_SaveException", ex.GetType().Name));
         }
         finally
         {
             _saving = false;
             btnSave.IsEnabled = true;
-            SyncDraft();
+            SyncDraft(preserveError: saveFailed);
         }
     });
 }

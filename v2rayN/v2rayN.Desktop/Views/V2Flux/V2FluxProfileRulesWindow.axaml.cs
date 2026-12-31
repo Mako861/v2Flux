@@ -15,7 +15,8 @@ public sealed record ProfileRuleRow(
     string Value,
     string Policy,
     string Flags,
-    bool IsMarker);
+    bool IsMarker,
+    bool IsGuardGroupHeader = false);
 
 public partial class V2FluxProfileRulesWindow : Window
 {

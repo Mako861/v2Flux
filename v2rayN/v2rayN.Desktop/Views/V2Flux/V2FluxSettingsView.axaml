@@ -290,9 +290,15 @@
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
                                     <StackPanel Grid.Column="0" Spacing="2">
                                         <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="Kill Switch (WFP / nftables / pf)" />
-                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S238}" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="txtKsModeDesc" FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_KsModeTunnelDesc}" TextWrapping="Wrap" />
                                     </StackPanel>
-                                    <ToggleSwitch x:Name="togKillSwitchSettings" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                    <Border Grid.Column="1" VerticalAlignment="Center" Classes="v2f-seg">
+                                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                                            <Button x:Name="btnSettingsKsOff" Grid.Column="0" MinWidth="74" HorizontalContentAlignment="Center" Classes="v2f-seg" Content="{DynamicResource V2F_KsModeOff}" />
+                                            <Button x:Name="btnSettingsKsTunnel" Grid.Column="1" MinWidth="82" HorizontalContentAlignment="Center" Classes="v2f-seg" Content="{DynamicResource V2F_KsModeTunnel}" />
+                                            <Button x:Name="btnSettingsKsStrict" Grid.Column="2" MinWidth="82" HorizontalContentAlignment="Center" Classes="v2f-seg" Content="{DynamicResource V2F_KsModeStrict}" />
+                                        </Grid>
+                                    </Border>
                                 </Grid>
                             </Border>
 

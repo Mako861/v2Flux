@@ -25,12 +25,45 @@
                         Foreground="{DynamicResource V2FluxMutedBrush}"
                         Text="{DynamicResource V2F_S089}" />
                 </StackPanel>
-                <Button
-                    x:Name="btnExportDiag"
+                <StackPanel
                     Grid.Column="1"
-                    VerticalAlignment="Center"
-                    Classes="v2f-btn-accent"
-                    Content="{DynamicResource V2F_S037}" />
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    VerticalAlignment="Center">
+                    <Button
+                        x:Name="btnGuardStatus"
+                        Padding="12,6"
+                        VerticalAlignment="Center"
+                        Classes="v2f-btn-ghost">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <PathIcon
+                                Width="13"
+                                Height="13"
+                                VerticalAlignment="Center"
+                                Data="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"
+                                Foreground="{DynamicResource V2FluxSuccessBrush}" />
+                            <TextBlock
+                                x:Name="txtGuardStatus"
+                                VerticalAlignment="Center" />
+                            <Border
+                                x:Name="badgeGuardHits"
+                                Classes="v2f-pill"
+                                Padding="6,1"
+                                IsVisible="False">
+                                <TextBlock
+                                    x:Name="txtGuardHitCount"
+                                    FontSize="11"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxDangerBrush}" />
+                            </Border>
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        x:Name="btnExportDiag"
+                        VerticalAlignment="Center"
+                        Classes="v2f-btn-accent"
+                        Content="{DynamicResource V2F_S037}" />
+                </StackPanel>
             </Grid>
 
             <Border Classes="v2f-seg" HorizontalAlignment="Left">

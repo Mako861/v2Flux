@@ -73,7 +73,9 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
 
         btnVpnPower.IsCheckedChanged += BtnVpnPower_IsCheckedChanged;
-        tglKillSwitch.IsCheckedChanged += TglKillSwitch_IsCheckedChanged;
+        btnKsOff.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetKillSwitchModeAsync(KillSwitchMode.Off));
+        btnKsTunnel.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetKillSwitchModeAsync(KillSwitchMode.TunnelOnly));
+        btnKsStrict.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetKillSwitchModeAsync(KillSwitchMode.Strict));
         btnBannerDisarmKs.Click += BtnDisarmKs_Click;
         btnDisarmKs.Click += BtnDisarmKs_Click;
         btnCheckConn.Click += BtnCheckConn_Click;
@@ -239,6 +241,9 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         this.WhenActivated(disposables =>
         {
             new ActionDisposable(ClearRowSubscriptions).DisposeWith(disposables);
+            Action onGuardChanged = () => Dispatcher.UIThread.Post(UpdateHeroAndBanner);
+            V2FluxHost.GuardChanged += onGuardChanged;
+            new ActionDisposable(() => V2FluxHost.GuardChanged -= onGuardChanged).DisposeWith(disposables);
             var mainViewModel = ViewModel;
             if (mainViewModel is null)
             {
@@ -775,23 +780,40 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         }
     }
 
-    private void TglKillSwitch_IsCheckedChanged(object? sender, RoutedEventArgs e)
+    private async Task SetKillSwitchModeAsync(KillSwitchMode target)
     {
         if (_updatingKillSwitch)
         {
             return;
         }
-        var target = tglKillSwitch.IsChecked == true;
-        if (target == StatusBarViewModel.Instance.KillSwitchOn)
+        var current = V2FluxHost.Guard.KillSwitchMode;
+        if (target == current)
         {
             return;
         }
-        StatusBarViewModel.Instance.ToggleKillSwitchCmd.ExecuteSafe(
-            "Home.ToggleKillSwitch",
-            _ => Dispatcher.UIThread.Post(UpdateHeroAndBanner));
+        _updatingKillSwitch = true;
+        ApplyKillSwitchModeVisual(target);
+        try
+        {
+            var result = await V2FluxHost.Guard.SetKillSwitchModeAsync(target);
+            StatusBarViewModel.Instance.RefreshKillSwitchStatus();
+            if (!result.Success && !string.IsNullOrWhiteSpace(result.Msg))
+            {
+                NoticeManager.Instance.SendMessageEx(result.Msg);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("Home.SetKillSwitchMode", ex);
+            NoticeManager.Instance.SendMessageEx(ex.Message);
+        }
+        finally
+        {
+            _updatingKillSwitch = false;
+            UpdateHeroAndBanner();
+        }
     }
 
     private void BtnDisarmKs_Click(object? sender, RoutedEventArgs e) => V2FluxUiAction.Dispatch(() =>
         V2FluxKillSwitchUiActions.DisarmAsync([btnBannerDisarmKs, btnDisarmKs]));
-
 }

@@ -72,14 +72,94 @@ internal class Program
             }
         }
 
-        if (!AppManager.Instance.InitApp())
+        if (Utils.IsWindows() && !ServiceLib.V2Flux.Security.FileAclHelper.IsCurrentProcessAdministrator() && IsConfigAccessDenied())
         {
+            ShowElevationRequiredMessage();
+            return false;
+        }
+
+        try
+        {
+            if (!AppManager.Instance.InitApp())
+            {
+                return false;
+            }
+        }
+        catch (UnauthorizedAccessException) when (Utils.IsWindows() && !ServiceLib.V2Flux.Security.FileAclHelper.IsCurrentProcessAdministrator())
+        {
+            ShowElevationRequiredMessage();
             return false;
         }
 
         AppManager.Instance.WindowDialog = new WindowDialog();
         return true;
     }
+
+    private static bool IsConfigAccessDenied()
+    {
+        try
+        {
+            var configDir = Utils.GetConfigPath();
+            if (Directory.Exists(configDir))
+            {
+                try
+                {
+                    using var enumerator = Directory.EnumerateFileSystemEntries(configDir).GetEnumerator();
+                    _ = enumerator.MoveNext();
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return true;
+                }
+            }
+
+            foreach (var name in new[] { "guiNConfig.json", "guiNDB.db", "v2flux.key" })
+            {
+                var path = Path.Combine(configDir, name);
+                try
+                {
+                    // Do not gate on File.Exists: on Windows File.Exists swallows ERROR_ACCESS_DENIED
+                    // and returns false when guiConfigs/ is protected by High MIC or Admin-only ACL.
+                    using var _ = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return true;
+                }
+                catch (FileNotFoundException)
+                {
+                }
+                catch (DirectoryNotFoundException)
+                {
+                }
+            }
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void ShowElevationRequiredMessage()
+    {
+        const string title = "v2Flux";
+        var isRu = string.Equals(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "ru", StringComparison.OrdinalIgnoreCase);
+        var message = isRu
+            ? "Файлы конфигурации v2Flux защищены от доступа без прав Администратора.\n\nЗапустите v2Flux от имени Администратора."
+            : "v2Flux configuration files are protected from non-administrator access.\n\nPlease run v2Flux as Administrator.";
+        if (OperatingSystem.IsWindows())
+        {
+            _ = MessageBoxW(IntPtr.Zero, message, title, 0x00000030u); // MB_OK | MB_ICONWARNING
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int MessageBoxW(IntPtr hWnd, string lpText, string lpCaption, uint uType);
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()

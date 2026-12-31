@@ -218,14 +218,21 @@ public partial class App : Application
 
     private async void MenuExit_Click(object? sender, EventArgs e)
     {
-        Views.V2Flux.V2FluxTrayMenuBuilder.ClosePopup();
-        if (V2FluxHost.Guard.IsHardKillSwitchArmed)
+        try
         {
-            NoticeManager.Instance.SendMessageEx("Kill Switch снимается. После закрытия v2Flux трафик пойдёт через сеть пользователя.");
-            await V2FluxHost.Guard.OnAppClosingAsync();
+            Views.V2Flux.V2FluxTrayMenuBuilder.ClosePopup();
+            if (V2FluxHost.Guard.IsHardKillSwitchArmed)
+            {
+                NoticeManager.Instance.SendMessageEx(v2rayN.Desktop.Common.V2FluxLocalization.Get("V2F_KillExiting"));
+                await V2FluxHost.Guard.OnAppClosingAsync();
+            }
+            await AppManager.Instance.AppExitAsync(false);
+            AppManager.Instance.Shutdown(true);
         }
-        await AppManager.Instance.AppExitAsync(false);
-        AppManager.Instance.Shutdown(true);
+        catch (Exception ex)
+        {
+            Logging.SaveLog("MenuExit_Click", ex);
+        }
     }
 
     #endregion App Event

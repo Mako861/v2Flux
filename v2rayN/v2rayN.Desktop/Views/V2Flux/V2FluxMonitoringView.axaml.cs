@@ -2,6 +2,10 @@
 using System.Collections.Specialized;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using V2Flux.Guard;
+using v2rayN.Desktop.Common;
+using v2rayN.Desktop.Views;
+using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 
 namespace v2rayN.Desktop.Views.V2Flux;
 
@@ -28,17 +32,27 @@ public partial class V2FluxMonitoringView : UserControl
         btnTabConnections.Click += (_, _) => SelectTab(1);
         btnTabProxies.Click += (_, _) => SelectTab(2);
         btnExportDiag.Click += (_, _) => ExportDiagLogRequested?.Invoke();
+        btnGuardStatus.Click += (_, _) => V2FluxUiAction.Dispatch(ShowGuardHitLogAsync);
+        RefreshGuardIndicator();
+        Loc.Watch(this, RefreshGuardIndicator);
 
         AttachedToVisualTree += (_, _) =>
         {
             _attached = true;
             SubscribeConnections();
             UpdateCountImmediate();
+            GuardRegistry.Default.Changed -= OnGuardStateChanged;
+            GuardRegistry.Default.Changed += OnGuardStateChanged;
+            GuardHitLog.Default.Changed -= OnGuardStateChanged;
+            GuardHitLog.Default.Changed += OnGuardStateChanged;
+            RefreshGuardIndicator();
         };
         DetachedFromVisualTree += (_, _) =>
         {
             _attached = false;
             UnsubscribeConnections();
+            GuardRegistry.Default.Changed -= OnGuardStateChanged;
+            GuardHitLog.Default.Changed -= OnGuardStateChanged;
         };
     }
 
@@ -126,5 +140,30 @@ public partial class V2FluxMonitoringView : UserControl
         {
             ActiveTabChanged?.Invoke(index);
         }
+    }
+
+    private void OnGuardStateChanged() => Dispatcher.UIThread.Post(RefreshGuardIndicator);
+
+    private void RefreshGuardIndicator()
+    {
+        var ruleCount = GuardRegistry.Default.GetSnapshot().Rules.Count;
+        txtGuardStatus.Text = Loc.Format("V2F_GuardIndicatorActive", ruleCount);
+        var hitCount = GuardHitLog.Default.GetRecent(GuardHitLog.DefaultCapacity).Count;
+        badgeGuardHits.IsVisible = hitCount > 0;
+        txtGuardHitCount.Text = hitCount.ToString();
+    }
+
+    private async Task ShowGuardHitLogAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+        var entries = GuardHitLog.Default.GetRecent(50);
+        var body = entries.Count == 0
+            ? Loc.Get("V2F_GuardHitLogEmpty")
+            : string.Join('\n', entries.Select(e =>
+                $"- {e.TimestampUtc:HH:mm:ss} [{e.Action}] {e.Target} ({e.Source} / {e.Category})"));
+        await new V2FluxDocWindow(Loc.Get("V2F_GuardHitLogTitle"), body).ShowDialog(owner);
     }
 }

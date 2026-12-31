@@ -517,6 +517,14 @@
     <sys:String x:Key="V2F_Timeout">Timeout</sys:String>
     <sys:String x:Key="V2F_About">Based on v2RayN {0} ({1}, {2}, GPL-3.0). Mihomo (TUN and rules) → Xray (connections).</sys:String>
     <sys:String x:Key="V2F_KillOnHint">On. Direct traffic is blocked if a core or TUN fails.</sys:String>
+    <sys:String x:Key="V2F_KsModeOff">Off</sys:String>
+    <sys:String x:Key="V2F_KsModeTunnel">Tunnel</sys:String>
+    <sys:String x:Key="V2F_KsModeStrict">Strict</sys:String>
+    <sys:String x:Key="V2F_KsModeOffDesc">OS firewall protection is off. If VPN stops or fails, traffic goes directly over your network.</sys:String>
+    <sys:String x:Key="V2F_KsModeTunnelDesc">While VPN is active, blocks apps from bypassing TUN. Released when VPN stops or fails.</sys:String>
+    <sys:String x:Key="V2F_KsModeStrictDesc">Blocks TUN bypass and keeps the network blocked if VPN fails until restored or disarmed.</sys:String>
+    <sys:String x:Key="V2F_AntiBypassTitle">TUN bypass protection (WFP / nftables)</sys:String>
+    <sys:String x:Key="V2F_AntiBypassDesc">While VPN is active, blocks apps from bypassing TUN (except Xray/Mihomo and WSL2/Docker/Hyper-V). Released when VPN stops.</sys:String>
     <sys:String x:Key="V2F_VpnOn">ON</sys:String>
     <sys:String x:Key="V2F_TurnOff">Tap to turn off</sys:String>
     <sys:String x:Key="V2F_Connecting">CONNECTING…</sys:String>
@@ -762,4 +770,32 @@
     <sys:String x:Key="V2F_ConnsActiveTab">Active ({0})</sys:String>
     <sys:String x:Key="V2F_ConnsClosedTab">Closed ({0})</sys:String>
     <sys:String x:Key="V2F_ConnsClearClosed">Clear closed</sys:String>
+    <sys:String x:Key="V2F_GuardLockedTitle">System tunnel guard active</sys:String>
+    <sys:String x:Key="V2F_GuardLockedSummary">Telemetry is blocked and selected apps are isolated from the tunnel ({0} rules). Cannot be disabled.</sys:String>
+    <sys:String x:Key="V2F_GuardViewBtn">View</sys:String>
+    <sys:String x:Key="V2F_GuardIndicatorActive">App isolation: active ({0})</sys:String>
+    <sys:String x:Key="V2F_GuardHitLogTitle">Recent guard detections</sys:String>
+    <sys:String x:Key="V2F_GuardHitLogEmpty">No dynamic signature detections recorded yet. Mandatory baseline rules remain active.</sys:String>
+    <sys:String x:Key="V2F_GuardHitLogClear">Clear log</sys:String>
+    <sys:String x:Key="V2F_ServiceMenuKicker">SERVICE MENU</sys:String>
+    <sys:String x:Key="V2F_ServiceMenuTitle">Tunnel guard diagnostics</sys:String>
+    <sys:String x:Key="V2F_ServiceMenuWarning">Changing these parameters affects automatic protection. Mandatory baseline rules always remain active.</sys:String>
+    <sys:String x:Key="V2F_ServiceSigToggle">Auto-detect by digital signature (Authenticode / codesign)</sys:String>
+    <sys:String x:Key="V2F_ServiceSigHint">Checks each running executable once per (path, size, mtime). Minimal CPU overhead.</sys:String>
+    <sys:String x:Key="V2F_ServiceManifestTitle">Signed rules manifest</sys:String>
+    <sys:String x:Key="V2F_ServiceManifestStatus">Version: {0} • Delta rules: {1} • Source: {2}</sys:String>
+    <sys:String x:Key="V2F_ServiceManifestUpdate">Update now</sys:String>
+    <sys:String x:Key="V2F_ServiceManifestUpdated">Manifest updated successfully.</sys:String>
+    <sys:String x:Key="V2F_ServiceManifestFailed">Update failed – staying on baseline/cache. ({0})</sys:String>
+    <sys:String x:Key="V2F_ServiceCacheTitle">Signature cache</sys:String>
+    <sys:String x:Key="V2F_ServiceCacheStatus">Cached files: {0} • Detected paths: {1}</sys:String>
+    <sys:String x:Key="V2F_ServiceCacheClear">Clear cache</sys:String>
+    <sys:String x:Key="V2F_GuardActiveGroupSection">System Guard</sys:String>
+    <sys:String x:Key="V2F_GuardActiveGroupExpand">System guard rules ({0}) – click to expand</sys:String>
+    <sys:String x:Key="V2F_GuardActiveGroupCollapse">System guard rules ({0}) – click to collapse</sys:String>
+    <sys:String x:Key="V2F_HelpSectionQuickStart">QUICK START &amp; SECTIONS</sys:String>
+    <sys:String x:Key="V2F_HelpSectionFaq">HOW IT WORKS</sys:String>
+    <sys:String x:Key="V2F_HelpSectionAbout">ABOUT</sys:String>
+    <sys:String x:Key="V2F_HelpAntiBypassTitle">TUN Anti-Bypass Protection</sys:String>
+    <sys:String x:Key="V2F_HelpAntiBypassBody" xml:space="preserve">• While VPN is active, the OS firewall (WFP / nftables) blocks apps from bypassing the tunnel over your physical adapter.&#10;&#10;• During the first ~15 seconds after OS boot or VPN start, apps launched before TUN (Steam, Windows services, Store apps) may retry sockets bound to the physical adapter. WFP blocks them silently (logged to Monitoring without toast spam) so they reconnect cleanly inside VPN – this is normal and harmless.&#10;&#10;• After warm-up, any bypass attempt shows a notification and is recorded in Monitoring → App isolation.</sys:String>
 </ResourceDictionary>

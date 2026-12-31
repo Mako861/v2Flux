@@ -561,13 +561,6 @@
                         OpacityMask="{DynamicResource V2FluxHeroPatternMaskBrush}"
                         IsHitTestVisible="False" />
 
-                    <!-- Subtle orbit rings background -->
-                    <Grid Grid.RowSpan="3" IsHitTestVisible="False" Opacity="0.22">
-                        <Ellipse Width="260" Height="260" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource V2FluxBorderStrongBrush}" StrokeThickness="1" />
-                        <Ellipse Width="380" Height="380" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource V2FluxBorderBrush}" StrokeDashArray="4,6" StrokeThickness="1" />
-                        <Ellipse Width="500" Height="500" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource V2FluxBorderBrush}" StrokeThickness="1" />
-                    </Grid>
-
                     <!-- Status Banner right above large Power Orb -->
                     <Border
                         x:Name="statusBanner"
@@ -648,17 +641,24 @@
                                     Text="{DynamicResource V2F_MinimalMode}" />
                             </StackPanel>
                         </Button>
-                        <StackPanel
+                        <Grid
                             x:Name="heroPowerZone"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            Spacing="10">
+                            RowDefinitions="Auto,Auto"
+                            RowSpacing="0"
+                            ClipToBounds="False">
                         <Grid
+                            Grid.Row="0"
                             Width="226"
                             Height="226"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             ClipToBounds="False">
+                            <!-- Concentric subtle orbit rings anchored directly to btnVpnPower center -->
+                            <Ellipse Width="500" Height="500" Margin="-137" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0.22" Stroke="{DynamicResource V2FluxBorderBrush}" StrokeThickness="1" />
+                            <Ellipse Width="380" Height="380" Margin="-77" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0.22" Stroke="{DynamicResource V2FluxBorderBrush}" StrokeDashArray="4,6" StrokeThickness="1" />
+                            <Ellipse Width="260" Height="260" Margin="-17" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0.22" Stroke="{DynamicResource V2FluxBorderStrongBrush}" StrokeThickness="1" />
                             <Ellipse
                                 x:Name="orbGlowAura"
                                 Width="256"
@@ -688,6 +688,8 @@
                                 x:Name="btnVpnPower"
                                 Width="180"
                                 Height="180"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
                                 Classes="v2f-orb"
                                 CornerRadius="90">
                                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
@@ -718,36 +720,30 @@
 
                         <Border
                             x:Name="pillConnTimer"
+                            Grid.Row="1"
                             Width="136"
                             Height="32"
+                            Margin="0,-3,0,0"
+                            ZIndex="2"
                             HorizontalAlignment="Center"
-                            Padding="12,0"
+                            VerticalAlignment="Center"
+                            Padding="0"
                             Background="{DynamicResource V2FluxPanel2Brush}"
                             BorderBrush="{DynamicResource V2FluxBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="999">
-                            <StackPanel
+                            <TextBlock
+                                x:Name="txtConnTimer"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
-                                Orientation="Horizontal"
-                                Spacing="6">
-                                <TextBlock
-                                    FontSize="13"
-                                    Foreground="{DynamicResource V2FluxDimBrush}"
-                                    Text="◷"
-                                    VerticalAlignment="Center" />
-                                <TextBlock
-                                    x:Name="txtConnTimer"
-                                    FontFamily="Cascadia Mono, Consolas, SF Mono, Menlo, DejaVu Sans Mono, Monospace"
-                                    FontSize="14.5"
-                                    FontWeight="SemiBold"
-                                    Foreground="{DynamicResource V2FluxTextStrongBrush}"
-                                    Text="00:00:00"
-                                    TextAlignment="Center"
-                                    VerticalAlignment="Center" />
-                            </StackPanel>
+                                FontFamily="Cascadia Mono, Consolas, SF Mono, Menlo, DejaVu Sans Mono, Monospace"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                Text="00:00:00"
+                                TextAlignment="Center" />
                         </Border>
-                    </StackPanel>
+                    </Grid>
 
                     <StackPanel
                         x:Name="panelHeroEmpty"
@@ -903,7 +899,7 @@
 
                     <!-- Left Half: Kill Switch -->
                     <StackPanel Grid.Column="0" Spacing="10">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                             <Border Grid.Column="0" Classes="v2f-prot-ico">
                                 <PathIcon
                                     Width="18"
@@ -919,18 +915,19 @@
                                     Foreground="{DynamicResource V2FluxTextStrongBrush}"
                                     Text="Kill Switch" />
                             </StackPanel>
-                            <ToggleSwitch
-                                x:Name="tglKillSwitch"
-                                Grid.Column="2"
-                                VerticalAlignment="Center"
-                                OffContent=""
-                                OnContent="" />
                         </Grid>
+                        <Border x:Name="panelKillSwitchMode" Classes="v2f-seg">
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                                <Button x:Name="btnKsOff" Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="v2f-seg" Content="{DynamicResource V2F_KsModeOff}" />
+                                <Button x:Name="btnKsTunnel" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="v2f-seg" Content="{DynamicResource V2F_KsModeTunnel}" />
+                                <Button x:Name="btnKsStrict" Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="v2f-seg" Content="{DynamicResource V2F_KsModeStrict}" />
+                            </Grid>
+                        </Border>
                         <TextBlock
                             x:Name="txtKillSwitchDesc"
                             FontSize="12.5"
                             Foreground="{DynamicResource V2FluxMutedBrush}"
-                            Text="{DynamicResource V2F_S061}"
+                            Text="{DynamicResource V2F_KsModeTunnelDesc}"
                             TextWrapping="Wrap" />
                         <Button
                             x:Name="btnDisarmKs"

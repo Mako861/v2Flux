@@ -1,0 +1,140 @@
+<Window
+    x:Class="v2rayN.Desktop.Views.V2Flux.V2FluxServiceSettingsWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="{DynamicResource V2F_ServiceMenuTitle}"
+    Width="620"
+    Height="520"
+    MinWidth="520"
+    MinHeight="460"
+    Background="{DynamicResource V2FluxBgBrush}"
+    CanResize="True"
+    WindowStartupLocation="CenterOwner"
+    x:CompileBindings="False">
+    <DockPanel Margin="20" LastChildFill="True">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14" Spacing="4">
+            <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_ServiceMenuKicker}" />
+            <TextBlock
+                FontSize="20"
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                Text="{DynamicResource V2F_ServiceMenuTitle}" />
+            <TextBlock
+                FontSize="12.5"
+                Foreground="{DynamicResource V2FluxMutedBrush}"
+                Text="{DynamicResource V2F_ServiceMenuWarning}"
+                TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Grid
+            DockPanel.Dock="Bottom"
+            Margin="0,14,0,0"
+            ColumnDefinitions="Auto,*,Auto">
+            <Button
+                x:Name="btnClearHitLog"
+                Grid.Column="0"
+                Padding="14,7"
+                HorizontalContentAlignment="Center"
+                VerticalContentAlignment="Center"
+                Classes="v2f-btn-ghost"
+                Content="{DynamicResource V2F_GuardHitLogClear}" />
+            <Button
+                x:Name="btnClose"
+                Grid.Column="2"
+                MinWidth="110"
+                Padding="16,7"
+                HorizontalContentAlignment="Center"
+                VerticalContentAlignment="Center"
+                Classes="v2f-btn-ghost"
+                Content="{DynamicResource V2F_S104}" />
+        </Grid>
+
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12" Margin="0,0,4,0">
+                <Border Classes="v2f-card" Padding="16">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                        <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock
+                                FontSize="13.5"
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                Text="{DynamicResource V2F_ServiceSigToggle}"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                Text="{DynamicResource V2F_ServiceSigHint}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            x:Name="tglSignatureGuard"
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            OffContent=""
+                            OnContent="" />
+                    </Grid>
+                </Border>
+
+                <Border Classes="v2f-card" Padding="16">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                        <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock
+                                FontSize="13.5"
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                Text="{DynamicResource V2F_ServiceManifestTitle}" />
+                            <TextBlock
+                                x:Name="txtManifestStatus"
+                                FontSize="12.5"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                x:Name="txtManifestResult"
+                                FontSize="12"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                IsVisible="False"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button
+                            x:Name="btnUpdateManifest"
+                            Grid.Column="1"
+                            MinWidth="136"
+                            Padding="14,7"
+                            VerticalAlignment="Center"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            Classes="v2f-btn-accent"
+                            Content="{DynamicResource V2F_ServiceManifestUpdate}" />
+                    </Grid>
+                </Border>
+
+                <Border Classes="v2f-card" Padding="16">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                        <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock
+                                FontSize="13.5"
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                Text="{DynamicResource V2F_ServiceCacheTitle}" />
+                            <TextBlock
+                                x:Name="txtCacheStatus"
+                                FontSize="12.5"
+                                Foreground="{DynamicResource V2FluxMutedBrush}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button
+                            x:Name="btnClearCache"
+                            Grid.Column="1"
+                            MinWidth="136"
+                            Padding="14,7"
+                            VerticalAlignment="Center"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            Classes="v2f-btn-ghost"
+                            Content="{DynamicResource V2F_ServiceCacheClear}" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

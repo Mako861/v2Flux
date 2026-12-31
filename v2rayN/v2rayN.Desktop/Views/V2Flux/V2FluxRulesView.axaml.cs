@@ -7,6 +7,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using ServiceLib.V2Flux;
 using V2Flux.Core;
+using V2Flux.Guard;
 using V2Flux.Integration;
 using v2rayN.Desktop.Common;
 using v2rayN.Desktop.Views;
@@ -22,6 +23,7 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
     private bool _globalRules => _rules.Global;
     private bool _rawMode => Draft.Raw;
     private bool _saving;
+    private string _bannerErrorText = string.Empty;
     private bool _forceShowV2Flux;
     private bool _forceShowV2RayN;
     private bool _updatingRoutingCombo;
@@ -84,6 +86,16 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
         };
 
         btnAddRule.Click += (_, _) => V2FluxUiAction.Dispatch(() => OpenAddRuleDialogAsync());
+        btnViewGuardRules.Click += (_, _) => V2FluxUiAction.Dispatch(ShowMandatoryGuardDialogAsync);
+        RefreshMandatoryGuardBanner();
+        Loc.Watch(this, RefreshMandatoryGuardBanner);
+        AttachedToVisualTree += (_, _) =>
+        {
+            GuardRegistry.Default.Changed -= OnGuardRegistryChanged;
+            GuardRegistry.Default.Changed += OnGuardRegistryChanged;
+            RefreshMandatoryGuardBanner();
+        };
+        DetachedFromVisualTree += (_, _) => GuardRegistry.Default.Changed -= OnGuardRegistryChanged;
         btnRulesHelp.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (TopLevel.GetTopLevel(this) is Window owner)
@@ -262,7 +274,7 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
         ShowEditorMode();
         RebuildRows();
         RefreshUndo();
-        txtError.Text = string.Empty;
+        SetBannerError(string.Empty);
         SyncDraft();
         RefreshRawStatus();
     }
@@ -304,13 +316,19 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
         return (globalRules ? settings?.GlobalRulesText : settings?.UserRulesText) ?? string.Empty;
     }
 
-    private void SyncDraft()
+    private void SetBannerError(string text)
+    {
+        _bannerErrorText = text ?? string.Empty;
+        txtError.Text = _bannerErrorText;
+    }
+
+    private void SyncDraft(bool preserveError = false)
     {
         var persisted = Persisted(_globalRules);
         if (Draft.ShouldReload(persisted))
             ReloadCurrentRuleSet();
-        else if (Draft.Baseline != persisted)
-            txtError.Text = Loc.Get("V2F_RulesConflict");
+        else if (Draft.Baseline != persisted && (!preserveError || string.IsNullOrEmpty(_bannerErrorText)))
+            SetBannerError(Loc.Get("V2F_RulesConflict"));
     }
 
     private void ReloadCurrentRuleSet()
@@ -318,7 +336,7 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
         Draft.Reset(Persisted(_globalRules));
         RebuildRows();
         ClearUndo();
-        txtError.Text = string.Empty;
+        SetBannerError(string.Empty);
         RefreshRawStatus();
     }
 
@@ -351,4 +369,31 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
 
     private string SerializeDocument() => UserRulesDocument.Serialize(_entries);
 
+    private void OnGuardRegistryChanged() => Dispatcher.UIThread.Post(RefreshMandatoryGuardBanner);
+
+    private void RefreshMandatoryGuardBanner()
+    {
+        var count = GuardRegistry.Default.GetSnapshot().Rules.Count;
+        txtGuardLockedSummary.Text = Loc.Format("V2F_GuardLockedSummary", count);
+    }
+
+    private async Task ShowMandatoryGuardDialogAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+        var snapshot = GuardRegistry.Default.GetSnapshot();
+        var sb = new StringBuilder();
+        foreach (var group in snapshot.Rules.GroupBy(r => (r.Action, r.Category)))
+        {
+            sb.AppendLine($"## {group.Key.Action} – {group.Key.Category} ({group.Count()})");
+            foreach (var r in group)
+            {
+                sb.AppendLine($"- {r.Kind}: {r.Pattern}");
+            }
+            sb.AppendLine();
+        }
+        await new V2FluxDocWindow(Loc.Get("V2F_GuardLockedTitle"), sb.ToString()).ShowDialog(owner);
+    }
 }
