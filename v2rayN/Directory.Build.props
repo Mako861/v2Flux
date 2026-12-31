@@ -1,7 +1,7 @@
 <Project>
 
     <PropertyGroup>
-        <Version>0.1.10</Version>
+        <Version>0.1.11</Version>
         <CoreVersion>8.0.6</CoreVersion>
         <CoreRevision>c7d410653685b9a656335ac69690d40bf219d141</CoreRevision>
         <!-- Make the product/file version visible in Windows Explorer too; the
@@ -36,7 +36,7 @@
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <DebugType>embedded</DebugType>
         <EventSourceSupport>false</EventSourceSupport>
-        <StackTraceSupport>false</StackTraceSupport>
+        <StackTraceSupport>true</StackTraceSupport>
         <MetricsSupport>false</MetricsSupport>
         <MetadataUpdaterSupport>false</MetadataUpdaterSupport>
         <EnableUnsafeBinaryFormatterSerialization>false</EnableUnsafeBinaryFormatterSerialization>
