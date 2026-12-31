@@ -92,11 +92,8 @@
 | Windows arm64 | [Download v2Flux for Windows arm64](https://github.com/Mako861/v2Flux/releases/download/<tag>/<windows-arm64.zip>) |
 | Linux x64 | [Download v2Flux for Linux x64](https://github.com/Mako861/v2Flux/releases/download/<tag>/<linux-x64.zip>) |
 | Linux arm64 | [Download v2Flux for Linux arm64](https://github.com/Mako861/v2Flux/releases/download/<tag>/<linux-arm64.zip>) |
-| macOS Apple Silicon (DMG) | [Download v2Flux for macOS arm64 (DMG)](https://github.com/Mako861/v2Flux/releases/download/<tag>/v2Flux-macos-arm64.dmg) |
-| macOS Intel (DMG) | [Download v2Flux for macOS x64 (DMG)](https://github.com/Mako861/v2Flux/releases/download/<tag>/v2Flux-macos-64.dmg) |
-| macOS Apple Silicon (ZIP) | [Download v2Flux for macOS arm64 (ZIP)](https://github.com/Mako861/v2Flux/releases/download/<tag>/v2Flux-macos-arm64.zip) |
-| macOS Intel (ZIP) | [Download v2Flux for macOS x64 (ZIP)](https://github.com/Mako861/v2Flux/releases/download/<tag>/v2Flux-macos-64.zip) |
-| Контрольные суммы / Checksums | [SHA256SUMS.txt](https://github.com/Mako861/v2Flux/releases/download/<tag>/SHA256SUMS.txt) · [SHA256SUMS-macos.txt](https://github.com/Mako861/v2Flux/releases/download/<tag>/SHA256SUMS-macos.txt) |
+| macOS (DMG / ZIP) | *Сборки для macOS появятся автоматически, как только завершится сборка GitHub Actions / macOS builds will appear automatically once GitHub Actions finishes* |
+| Контрольные суммы / Checksums | [SHA256SUMS.txt](https://github.com/Mako861/v2Flux/releases/download/<tag>/SHA256SUMS.txt) |
 
 ## Патч-ноты
 
@@ -112,7 +109,7 @@
 - ...
 
 ### Обновление
-- **macOS:** инструкция по установке, снятию карантина (`xattr -cr`) и разрешениям macOS 15+ – в [docs/MACOS.md](https://github.com/Mako861/v2Flux/blob/<tag>/docs/MACOS.md). Ассеты macOS собирает и прикрепляет к релизу workflow `.github/workflows/release-macos.yml` (автоматически на `release: published`, либо вручную через `workflow_dispatch`).
+- **macOS:** инструкция по установке, снятию карантина (`xattr -cr`) и разрешениям macOS 15+ – в [docs/MACOS.md](https://github.com/Mako861/v2Flux/blob/<tag>/docs/MACOS.md). В исходный `RELEASE_NOTES.md` ссылки на macOS **не** добавляются – вместо них ставится строка ожидания. После успешной загрузки всех 6 macOS-ассетов (4 пакета, `SHA256SUMS-macos.txt`, `release-manifest-macos.json`) workflow `.github/workflows/release-macos.yml` (`scripts/release/update_release_notes_macos.py`) автоматически заменяет её на рабочие ссылки и дописывает `SHA256SUMS-macos.txt`.
 
 ### Подпись
 - Если релиз не подписан, укажите это явно (REL-4).

@@ -13,6 +13,14 @@ on:
         description: Attach built macOS assets to the GitHub Release (off = Actions artifact only)
         default: true
         type: boolean
+      runner:
+        description: macOS GitHub-hosted runner label
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-15
+          - macos-26
 
 permissions:
   contents: read
@@ -23,12 +31,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        rid: [osx-arm64, osx-x64]
     env:
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
       MSBUILDDISABLENODEREUSE: 1
@@ -54,16 +58,16 @@ jobs:
       - name: Build macOS DMG and ZIP
         run: |
           python3 scripts/release/build_macos.py \
-            --targets "${{ matrix.rid }}" \
+            --targets osx-arm64 osx-x64 \
             --expect-tag "$RELEASE_TAG" \
-            --dist "artifacts/macos-${{ matrix.rid }}"
+            --dist artifacts/macos
 
       - uses: actions/upload-artifact@v7
         with:
-          name: v2Flux-macos-${{ matrix.rid }}
+          name: v2Flux-macos
           path: |
-            artifacts/macos-${{ matrix.rid }}/*.dmg
-            artifacts/macos-${{ matrix.rid }}/*.zip
+            artifacts/macos/*.dmg
+            artifacts/macos/*.zip
           if-no-files-found: error
 
   attach:
@@ -76,14 +80,15 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@v7
         with:
-          name: v2Flux-macos-osx-arm64
-          path: artifacts/macos
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts/release
+          persist-credentials: false
 
       - uses: actions/download-artifact@v8
         with:
-          name: v2Flux-macos-osx-x64
+          name: v2Flux-macos
           path: artifacts/macos
 
       - name: Generate macOS SHA-256 checksums and manifest
@@ -133,3 +138,12 @@ jobs:
             artifacts/macos/SHA256SUMS-macos.txt \
             artifacts/macos/release-manifest-macos.json \
             --clobber
+
+      - name: Update GitHub Release notes with macOS links
+        run: |
+          gh release view "$RELEASE_TAG" --json body -q .body > artifacts/macos/body.md
+          python3 scripts/release/update_release_notes_macos.py \
+            --tag "$RELEASE_TAG" \
+            --in artifacts/macos/body.md \
+            --out artifacts/macos/body-updated.md
+          gh release edit "$RELEASE_TAG" --notes-file artifacts/macos/body-updated.md

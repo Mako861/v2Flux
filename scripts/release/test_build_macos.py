@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 
 import build_macos as bm
 import prepare_inputs as inputs
+import update_release_notes_macos as notes
 
 
 class MacOsReleaseTests(unittest.TestCase):
@@ -81,6 +82,39 @@ class MacOsReleaseTests(unittest.TestCase):
             bm.check_macho_arch(io.BytesIO(b"\x7fELF\x02\x01" + b"\x00" * 58), "x64", "elf")
         with self.assertRaises(ValueError):
             bm.check_macho_arch(io.BytesIO(b"MZ" + b"\x00" * 62), "x64", "pe")
+
+
+class MacOsReleaseNotesPatchTests(unittest.TestCase):
+    SAMPLE_BODY = (
+        "| Платформа / Platform | Скачать / Download |\n"
+        "| --- | --- |\n"
+        "| Windows x64 | [Download v2Flux for Windows x64](https://github.com/Mako861/v2Flux/releases/download/v0.1.12/v2Flux-windows-64-desktop.zip) |\n"
+        "| Linux x64 | [Download v2Flux for Linux x64](https://github.com/Mako861/v2Flux/releases/download/v0.1.12/v2Flux-linux-64.zip) |\n"
+        "| macOS (DMG / ZIP) | *Сборки для macOS появятся автоматически, как только завершится сборка GitHub Actions / macOS builds will appear automatically once GitHub Actions finishes* |\n"
+        "| Контрольные суммы / Checksums | [SHA256SUMS.txt](https://github.com/Mako861/v2Flux/releases/download/v0.1.12/SHA256SUMS.txt) |\n"
+        "\n"
+        "## Патч-ноты\n"
+        "\n"
+        "**v2Flux 0.1.12**. База: v2RayN 8.0.6.\n"
+    )
+
+    def test_replaces_pending_row_and_adds_macos_checksums(self):
+        updated = notes.patch_release_notes(self.SAMPLE_BODY, "v0.1.12")
+        self.assertNotIn("появятся автоматически", updated)
+        self.assertIn("v2Flux-macos-arm64.dmg", updated)
+        self.assertIn("v2Flux-macos-64.dmg", updated)
+        self.assertIn("v2Flux-macos-arm64.zip", updated)
+        self.assertIn("v2Flux-macos-64.zip", updated)
+        self.assertIn("SHA256SUMS.txt", updated)
+        self.assertIn("SHA256SUMS-macos.txt", updated)
+        self.assertTrue(updated.endswith("\n## Патч-ноты\n\n**v2Flux 0.1.12**. База: v2RayN 8.0.6.\n"))
+
+    def test_patch_is_idempotent(self):
+        once = notes.patch_release_notes(self.SAMPLE_BODY, "v0.1.12")
+        twice = notes.patch_release_notes(once, "v0.1.12")
+        self.assertEqual(once, twice)
+        self.assertEqual(twice.count("v2Flux-macos-arm64.dmg"), 1)
+        self.assertEqual(twice.count("SHA256SUMS-macos.txt"), 2)  # link label + URL
 
     def test_readme_macos_uses_recursive_dot_xattr_command(self):
         source = Path(bm.__file__).read_text(encoding="utf-8")
