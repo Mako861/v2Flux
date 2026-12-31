@@ -1080,5 +1080,18 @@ public class CoreTests
         }
     }
 
+    [Test]
+    public async Task GetFreeLoopbackPort_FindsNearbyPortWhenPreferredIsExcluded()
+    {
+        const int preferred = 24100;
+        var excluded = new HashSet<int> { preferred, preferred + 1, preferred + 2 };
+
+        var allocated = ServiceLib.Common.PortUtils.GetFreeLoopbackPort(preferred, excluded);
+
+        await Assert.That(excluded.Contains(allocated)).IsFalse();
+        await Assert.That(allocated).IsGreaterThanOrEqualTo(preferred + 3);
+        await Assert.That(allocated).IsLessThanOrEqualTo(preferred + 64);
+    }
+
     private static AdapterOptions Options(string hash) => new(2080, "bridge-user", "bridge-pass", 2081, Enumerable.Range(1, 16).Select(x => (byte)x).ToArray(), hash);
 }

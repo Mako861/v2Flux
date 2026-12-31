@@ -202,9 +202,28 @@ public static class PortUtils
             return preferredPort;
         }
 
+        // Scan a small non-ephemeral range right above preferredPort first to avoid
+        // Windows excluded port ranges (Hyper-V/WSL2/VMware) in 49152..65535.
+        var localMax = Math.Min(MaxPort, preferredPort + 64);
+        for (var candidate = preferredPort + 1; candidate <= localMax; candidate++)
+        {
+            if (IsAvailable(candidate))
+            {
+                return candidate;
+            }
+        }
+
         for (var attempt = 0; attempt < 32; attempt++)
         {
             var candidate = AllocateEphemeralTcpPort();
+            if (IsAvailable(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        for (var candidate = 20000; candidate <= 25000; candidate++)
+        {
             if (IsAvailable(candidate))
             {
                 return candidate;
