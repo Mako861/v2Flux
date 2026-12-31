@@ -14,6 +14,7 @@ on:
       - 'v2rayN/v2rayN.Desktop/**'
       - 'scripts/release/**'
       - '.github/workflows/build-all.yml'
+      - '.github/workflows/release-macos.yml'
       - 'v2rayN/Directory.Build.*'
       - 'v2rayN/Directory.Packages.props'
       - 'global.json'
@@ -31,12 +32,14 @@ on:
       - 'v2rayN/v2rayN.Desktop/**'
       - 'scripts/release/**'
       - '.github/workflows/build-all.yml'
+      - '.github/workflows/release-macos.yml'
       - 'v2rayN/Directory.Build.*'
       - 'v2rayN/Directory.Packages.props'
       - 'global.json'
       - '.github/workflows/test.yml'
 
 permissions:
+  contents: read
   checks: write
   pull-requests: write
 
@@ -60,7 +63,7 @@ jobs:
       run: |
         dotnet test --project ./v2rayN/ServiceLib.Tests -c Release --results-directory ./TestResults -- --report-trx
         dotnet test --project ./v2rayN/V2Flux.Tests -c Release --results-directory ./TestResults -- --report-trx
-        dotnet test --project ./v2rayN/V2Flux.UiTests -c Release --results-directory ./TestResults -- --report-trx
+        dotnet test --project ./v2rayN/V2Flux.UiTests -c Release --results-directory ./TestResults -- --report-trx --fail-on-unobserved-task-exceptions
 
     - name: Comment PR with results
       if: always()
@@ -68,3 +71,50 @@ jobs:
       with:
         files: ./TestResults/*.trx
         comment_mode: failures
+
+  macos-smoke:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        submodules: recursive
+        persist-credentials: false
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: '10.x'
+        dotnet-quality: 'ga'
+
+    - name: Test release scripts (macOS)
+      run: python3 -m unittest discover -s scripts/release -p 'test_*.py'
+
+    - name: Test .NET suites (macOS)
+      run: |
+        dotnet test --project ./v2rayN/V2Flux.Tests -c Release
+        dotnet test --project ./v2rayN/V2Flux.UiTests -c Release -- --fail-on-unobserved-task-exceptions
+
+    - name: Build and verify macOS disk image
+      shell: bash
+      run: |
+        set -euo pipefail
+        python3 scripts/release/build_macos.py --targets osx-arm64 --dist artifacts/smoke
+        image=artifacts/smoke/v2Flux-macos-arm64.dmg
+        hdiutil verify "$image"
+        mountpoint=$(mktemp -d)
+        hdiutil attach -readonly -nobrowse -mountpoint "$mountpoint" "$image"
+        trap 'hdiutil detach "$mountpoint"' EXIT
+        app="$mountpoint/v2Flux.app"
+        plist="$app/Contents/Info.plist"
+        plutil -lint "$plist"
+        test "$(plutil -extract CFBundleIdentifier raw "$plist")" = com.v2flux.desktop
+        test -x "$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$plist")"
+        test -s "$app/Contents/Resources/AppIcon.icns"
+        codesign --verify --deep --strict --verbose=2 "$app"
+        attributes=$(xattr -lr "$app")
+        if grep -Eq 'com.apple.(quarantine|ResourceFork|FinderInfo)' <<<"$attributes"; then
+          echo "Unexpected extended attributes in app bundle" >&2
+          exit 1
+        fi

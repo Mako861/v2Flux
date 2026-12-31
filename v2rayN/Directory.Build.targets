@@ -1,0 +1,44 @@
+<Project>
+    <PropertyGroup>
+        <_V2FluxKeepOsxRuntimes>$([MSBuild]::IsOSPlatform('OSX'))</_V2FluxKeepOsxRuntimes>
+    </PropertyGroup>
+
+    <!--
+      Prune native debug symbols (*.pdb) from NuGet runtimes/ (e.g. SkiaSharp and
+      HarfBuzzSharp ship ~378 MB of C++ PDBs across win-* RIDs that are unused by
+      the app, tests, or release archives). When RuntimeIdentifier is empty
+      (RID-less local dotnet build / dotnet test), also keep only our active dev
+      and CI runtime folders instead of copying every exotic architecture.
+      Explicit -r <rid> publishes are left untouched for the target RID.
+    -->
+    <Target Name="_V2FluxPruneCopyLocalRuntimeAssets" AfterTargets="ResolveReferences">
+        <ItemGroup>
+            <ReferenceCopyLocalPaths
+                Remove="@(ReferenceCopyLocalPaths)"
+                Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.pdb' and $([System.String]::Copy('%(ReferenceCopyLocalPaths.Identity)').Replace('\', '/').ToLowerInvariant().Contains('/runtimes/'))" />
+        </ItemGroup>
+
+        <ItemGroup Condition="'$(RuntimeIdentifier)' == ''">
+            <ReferenceCopyLocalPaths
+                Remove="@(ReferenceCopyLocalPaths)"
+                Condition="$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/'))
+                    and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/linux-x64/'))
+                    and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/win-x64/'))
+                    and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/unix/'))
+                    and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/win/'))
+                    and !('$(_V2FluxKeepOsxRuntimes)' == 'true' and (
+                        $([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/osx/'))
+                        or $([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/osx-x64/'))
+                        or $([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').Replace('\', '/').ToLowerInvariant().StartsWith('runtimes/osx-arm64/'))
+                    ))" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="_V2FluxPrunePublishNativePdbs" AfterTargets="ComputeFilesToPublish">
+        <ItemGroup>
+            <ResolvedFileToPublish
+                Remove="@(ResolvedFileToPublish)"
+                Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb' and $([System.String]::Copy('%(ResolvedFileToPublish.Identity)').Replace('\', '/').ToLowerInvariant().Contains('/runtimes/'))" />
+        </ItemGroup>
+    </Target>
+</Project>
