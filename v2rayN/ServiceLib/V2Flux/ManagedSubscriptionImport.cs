@@ -99,9 +99,14 @@ internal static class ManagedSubscriptionImport
                     }
                 }
                 activeReplacement ??= replacement[0];
+                var retainedIds = replacement.Select(p => p.IndexId).ToHashSet(StringComparer.Ordinal);
                 foreach (var profile in previous)
                 {
                     db.Delete(profile);
+                    if (!retainedIds.Contains(profile.IndexId))
+                    {
+                        db.Delete<ProfileExItem>(profile.IndexId);
+                    }
                 }
                 foreach (var profile in replacement)
                 {

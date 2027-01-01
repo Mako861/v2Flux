@@ -27,6 +27,27 @@ public class ProcessService : IDisposable
 
     public int Id => _pid >= 0 ? _pid : _process.Id;
     public IntPtr Handle => _process.Handle;
+    public string FileName { get; }
+
+    /// <summary>
+    /// Reads current working set / RSS bytes via O(1) OS call without enumerating processes.
+    /// </summary>
+    public long? TryGetWorkingSetBytes()
+    {
+        if (Volatile.Read(ref _processDisposed) != 0 || HasExited)
+        {
+            return null;
+        }
+        try
+        {
+            var handle = OperatingSystem.IsWindows() ? _process.Handle : 0;
+            return ServiceLib.V2Flux.ProcessMemoryMonitor.TryReadWorkingSetBytes(Id, handle);
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Exit code captured when the process exited unexpectedly.</summary>
     public int? ExitCode
@@ -90,6 +111,7 @@ public class ProcessService : IDisposable
         Func<bool, string, Task>? updateFunc)
     {
         _updateFunc = updateFunc;
+        FileName = Path.GetFileName(fileName);
 
         _process = new Process
         {

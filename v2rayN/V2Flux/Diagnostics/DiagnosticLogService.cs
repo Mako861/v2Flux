@@ -33,37 +33,38 @@ public static partial class DiagnosticSanitizer
     private static readonly HashSet<string> AssignmentKeys = new(SensitiveKeys.Split('|'), StringComparer.OrdinalIgnoreCase);
 
     // Free-form share-link names can contain literal spaces after '#'. Drop the rest of that line.
-    [GeneratedRegex(@"\b[a-zA-Z][a-zA-Z0-9+.-]*://[^#\s]*(?:#[^\r\n]*)?")]
+    [GeneratedRegex(@"\b[a-zA-Z][a-zA-Z0-9+.-]*://[^#\s]*(?:#[^\r\n]*)?", RegexOptions.None, matchTimeoutMilliseconds: 150)]
     private static partial Regex UrlRegex();
 
-    [GeneratedRegex(@"(?i)\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b")]
+    [GeneratedRegex(@"(?i)\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", RegexOptions.None, matchTimeoutMilliseconds: 150)]
     private static partial Regex UuidRegex();
 
-    [GeneratedRegex(@"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")]
+    [GeneratedRegex(@"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", RegexOptions.None, matchTimeoutMilliseconds: 150)]
     private static partial Regex EmailRegex();
 
     // Paths can contain spaces. For unstructured input, discard the rest of the line.
-    [GeneratedRegex(@"(?<![\w+./\\-])(?:[A-Za-z]:[\\/]|\\\\|/(?!/))[^\r\n]*")]
+    [GeneratedRegex(@"(?<![\w+./\\-])(?:[A-Za-z]:[\\/]|\\\\|/(?!/))[^\r\n]*", RegexOptions.None, matchTimeoutMilliseconds: 150)]
     private static partial Regex PathRegex();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9+/=_-])(?=[A-Za-z0-9+/_-]*[A-Za-z])[A-Za-z0-9+/_-]{20,}={0,2}(?![A-Za-z0-9+/=_-])")]
+    [GeneratedRegex(@"(?<![A-Za-z0-9+/=_-])(?=[A-Za-z0-9+/_-]*[A-Za-z])[A-Za-z0-9+/_-]{20,}={0,2}(?![A-Za-z0-9+/=_-])", RegexOptions.None, matchTimeoutMilliseconds: 150)]
     private static partial Regex KeyRegex();
 
-    [GeneratedRegex(@"(?<![\w.-])eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*(?![\w.-])")]
+    [GeneratedRegex(@"(?<![\w.-])eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*(?![\w.-])", RegexOptions.None, matchTimeoutMilliseconds: 150)]
     private static partial Regex JwtRegex();
 
-    [GeneratedRegex(@"(?i)(?<![\w.:%-])(?:\[[0-9a-f:.]+(?:%[0-9a-z_.~-]+)?\](?::[0-9]+)?|[0-9a-f:.]+(?:%[0-9a-z_.~-]+)?)(?![\w.:%-])")]
+    [GeneratedRegex(@"(?i)(?<![\w.:%-])(?:\[[0-9a-f:.]+(?:%[0-9a-z_.~-]+)?\](?::[0-9]+)?|[0-9a-f:.]+(?:%[0-9a-z_.~-]+)?)(?![\w.:%-])", RegexOptions.None, matchTimeoutMilliseconds: 150)]
     private static partial Regex IpCandidateRegex();
 
-    [GeneratedRegex(@"(?i)\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})\b")]
+    [GeneratedRegex(@"(?i)\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})\b", RegexOptions.None, matchTimeoutMilliseconds: 150)]
     private static partial Regex DomainRegex();
 
-    [GeneratedRegex(@"(?i)(?<![\w.-])(?=[a-z0-9.-]*[a-z])[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?:[0-9]+(?![\w:])")]
+    [GeneratedRegex(@"(?i)(?<![\w.-])(?=[a-z0-9.-]*[a-z])[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?:[0-9]+(?![\w:])", RegexOptions.None, matchTimeoutMilliseconds: 150)]
     private static partial Regex HostPortRegex();
 
     private static readonly Regex SensitiveAssignmentRegex = new(
         @"(?i)(?<![\w-])(?<prefix>[""']?(?:" + SensitiveKeys + @")[""']?[^\S\r\n]*[:=][^\S\r\n]*)(?:""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|[^\r\n]*)",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromMilliseconds(150));
 
     public static DiagnosticSanitizationResult Sanitize(string? input)
     {

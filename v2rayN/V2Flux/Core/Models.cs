@@ -84,7 +84,8 @@ public sealed record TunSettings(
     bool IPv6 = false,
     string? TunDnsMode = null,
     bool DirectDnsForDirectRules = true,
-    int UdpTimeoutSeconds = 60);
+    int UdpTimeoutSeconds = 60,
+    bool EndpointIndependentNat = false);
 
 public enum UserRulePlacement
 {

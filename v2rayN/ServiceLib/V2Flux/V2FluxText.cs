@@ -43,4 +43,7 @@ public static class V2FluxText
     public static string TunEnableRestoreFailed => Get(nameof(TunEnableRestoreFailed));
     public static string TunEnablePrivilegesDenied => Get(nameof(TunEnablePrivilegesDenied));
     public static string TunStartupPrivilegesDenied => Get(nameof(TunStartupPrivilegesDenied));
+
+    public static string WfpBypassBlocked => Get(nameof(WfpBypassBlocked));
+    public static string WfpBypassBlockedWarmup => Get(nameof(WfpBypassBlockedWarmup));
 }

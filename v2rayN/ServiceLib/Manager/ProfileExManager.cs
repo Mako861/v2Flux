@@ -176,6 +176,24 @@ public class ProfileExManager
         await SaveTo();
     }
 
+    public async Task ClearAllTestResultsAsync()
+    {
+        lock (_profileExLock)
+        {
+            foreach (var kv in _dicProfileEx)
+            {
+                var profileEx = kv.Value;
+                profileEx.Delay = 0;
+                profileEx.UdpDelay = 0;
+                profileEx.Speed = 0;
+                profileEx.Message = string.Empty;
+                profileEx.IpInfo = string.Empty;
+                IndexIdEnqueue(kv.Key);
+            }
+        }
+        await SaveTo();
+    }
+
     public void SetTestMessage(string indexId, string message)
     {
         var profileEx = GetProfileExItem(indexId);

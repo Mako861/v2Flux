@@ -118,6 +118,63 @@ public partial class CoreManager
     public bool IsTunInterfacePresent
         => _runningPairUsesTun && ServiceLib.Common.TunInterfaceProbe.IsUp(ServiceLib.Common.TunInterfaceProbe.GetActiveTunDeviceName());
 
+    /// <summary>Captures O(1) working-set / RSS snapshot for the UI process and active core pair.</summary>
+    public ServiceLib.V2Flux.ProcessMemorySnapshot CaptureProcessMemorySnapshot()
+    {
+        var uiName = Path.GetFileName(Environment.ProcessPath) ?? "v2Flux";
+        var uiBytes = ServiceLib.V2Flux.ProcessMemoryMonitor.TryReadWorkingSetBytes(Environment.ProcessId);
+
+        var main = _processService;
+        var mainName = ResolveCoreFileName(main, ECoreType.Xray);
+        var mainBytes = main?.TryGetWorkingSetBytes();
+
+        var pre = _processPreService;
+        var preName = ResolveCoreFileName(pre, ECoreType.mihomo);
+        var preBytes = pre?.TryGetWorkingSetBytes();
+
+        var total = (uiBytes ?? 0) + (mainBytes ?? 0) + (preBytes ?? 0);
+        return new ServiceLib.V2Flux.ProcessMemorySnapshot(
+            new ServiceLib.V2Flux.ProcessMemoryEntry(uiName, uiBytes),
+            new ServiceLib.V2Flux.ProcessMemoryEntry(mainName, mainBytes),
+            new ServiceLib.V2Flux.ProcessMemoryEntry(preName, preBytes),
+            total);
+    }
+
+    private static string ResolveCoreFileName(ProcessService? proc, ECoreType fallbackCoreType)
+    {
+        var runningName = proc?.FileName;
+        if (!string.IsNullOrWhiteSpace(runningName)
+            && !runningName.Equals("sudo", StringComparison.OrdinalIgnoreCase)
+            && !runningName.Equals("sh", StringComparison.OrdinalIgnoreCase)
+            && !runningName.Equals("bash", StringComparison.OrdinalIgnoreCase)
+            && !runningName.Equals("osascript", StringComparison.OrdinalIgnoreCase))
+        {
+            return runningName;
+        }
+
+        var coreInfo = CoreInfoManager.Instance.GetCoreInfo(fallbackCoreType);
+        if (coreInfo?.CoreExes is { Count: > 0 })
+        {
+            var coreDir = coreInfo.CoreType.ToString();
+            foreach (var name in coreInfo.CoreExes)
+            {
+                var exePath = Utils.GetBinPath(Utils.GetExeName(name), coreDir);
+                if (File.Exists(exePath))
+                {
+                    return Path.GetFileName(exePath);
+                }
+            }
+
+            var firstExe = coreInfo.CoreExes.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(firstExe))
+            {
+                return Utils.GetExeName(firstExe);
+            }
+        }
+
+        return fallbackCoreType.ToString();
+    }
+
     /// <summary>Invalidates queued and in-flight loads without stopping the current pair.</summary>
     public void CancelPendingLoad() => _lifecycle.CancelPendingLoad();
 

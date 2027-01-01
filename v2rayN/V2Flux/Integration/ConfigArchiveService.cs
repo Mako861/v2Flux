@@ -12,13 +12,13 @@ internal static class ConfigArchiveService
     private static string? _migratedArchiveDir;
     private static int _archiveWindowsModeLogged;
 
-    private static readonly ArchiveQueue Writer = new(WriteSnapshot);
+    private static readonly ArchiveQueue Writer = new(WriteSnapshot, SanitizeArchiveContent);
 
     internal static void ArchiveConfig(string kind, string content, string sourceHash)
     {
         try
         {
-            Writer.Submit(kind, SanitizeArchiveContent(kind, content), sourceHash);
+            Writer.Submit(kind, content, sourceHash);
         }
         catch (Exception ex)
         {
@@ -28,22 +28,22 @@ internal static class ConfigArchiveService
 
     internal static Task WaitForArchiveIdleAsync() => Writer.WaitForIdleAsync();
 
-    // One pending sanitized snapshot per kind. Draining runs on a background
-    // thread so callers (including core startup) never block on archive disk I/O.
-    internal sealed class ArchiveQueue(Action<string, string, string> write)
+    // One pending snapshot per kind. Sanitization and disk I/O run on a background
+    // thread so callers (including core startup) never block on regex/JSON masking.
+    internal sealed class ArchiveQueue(Action<string, string, string> write, Func<string, string, string>? transform = null)
     {
         private readonly Queue<string> _order = new();
         private readonly Dictionary<string, (string Text, string Hash)> _pending = new();
         private bool _writing;
         private Task _drainTask = Task.CompletedTask;
 
-        internal void Submit(string kind, string sanitized, string hash)
+        internal void Submit(string kind, string content, string hash)
         {
             if (kind is not ("config" or "configPre")) throw new ArgumentOutOfRangeException(nameof(kind));
             lock (_order)
             {
                 if (!_pending.ContainsKey(kind)) _order.Enqueue(kind);
-                _pending[kind] = (sanitized, hash);
+                _pending[kind] = (content, hash);
                 if (_writing) return;
                 _writing = true;
                 _drainTask = Task.Run(DrainLoop);
@@ -63,7 +63,7 @@ internal static class ConfigArchiveService
             while (true)
             {
                 string kind;
-                string sanitized;
+                string content;
                 string hash;
                 lock (_order)
                 {
@@ -73,11 +73,15 @@ internal static class ConfigArchiveService
                         return;
                     }
                     kind = _order.Dequeue();
-                    (sanitized, hash) = _pending[kind];
+                    (content, hash) = _pending[kind];
                     _pending.Remove(kind);
                 }
 
-                try { write(kind, sanitized, hash); }
+                try
+                {
+                    var sanitized = transform is null ? content : transform(kind, content);
+                    write(kind, sanitized, hash);
+                }
                 catch (Exception ex) { Logging.SaveLog($"v2Flux archive failed: {ex.GetType().Name}"); }
             }
         }

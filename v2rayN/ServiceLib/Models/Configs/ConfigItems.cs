@@ -238,6 +238,7 @@ public class V2FluxItem
     public bool TunOnly { get; set; } = true;
     public bool DirectDnsForDirectRules { get; set; } = true;
     public bool DirectXrayEgress { get; set; } = true;
+    public bool EndpointIndependentNat { get; set; }
     public bool SignatureGuardEnabled { get; set; } = true;
     public bool GlobalIncludeSubscriptionReject { get; set; } = true;
     public DateTime? KillSwitchPausedUntil { get; set; }
@@ -248,9 +249,18 @@ public class V2FluxItem
     public bool ConfirmTunDisable { get; set; } = true;
     public bool HideHomeTraffic { get; set; }
     public bool MinimalHomeMode { get; set; }
+    public string SubscriptionTrafficDisplayMode { get; set; } = "sub_card";
     public string DefaultSubscriptionMode { get; set; } = "v2flux";
     public Dictionary<string, string>? ExpiryReminderShownBucket { get; set; }
     public Dictionary<string, SubHeaderMetadata>? SubMetadata { get; set; }
+
+    public string GetEffectiveSubscriptionTrafficDisplayMode()
+    {
+        var mode = SubscriptionTrafficDisplayMode?.Trim().ToLowerInvariant();
+        return mode is ("under_button" or "sub_card" or "both" or "hide_if_unlimited")
+            ? mode
+            : "sub_card";
+    }
 
     public bool NormalizeKillSwitch()
     {

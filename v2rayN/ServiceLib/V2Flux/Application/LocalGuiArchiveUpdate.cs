@@ -48,6 +48,7 @@ public static class LocalGuiArchiveUpdate
 
             var hasPayload = false;
             long expandedBytes = 0;
+            var buffer = new byte[81920];
             foreach (var entry in archive.Entries)
             {
                 var normalized = entry.FullName.Replace('\\', '/');
@@ -55,19 +56,32 @@ public static class LocalGuiArchiveUpdate
                 {
                     return new(false, $"Архив содержит небезопасный путь: {entry.FullName}");
                 }
-                if (entry.Length < 0 || entry.Length > maxExpandedBytes - expandedBytes)
-                {
-                    return new(false, "Размер распакованных файлов превышает допустимый предел.");
-                }
-                expandedBytes += entry.Length;
                 if (IsSymbolicLink(entry))
                 {
                     return new(false, $"Архив содержит ссылку, извлечение которой запрещено: {entry.FullName}");
+                }
+                if (entry.Length < 0 || entry.Length > maxExpandedBytes - expandedBytes)
+                {
+                    return new(false, "Размер распакованных файлов превышает допустимый предел.");
                 }
 
                 if (string.IsNullOrEmpty(entry.Name))
                 {
                     continue;
+                }
+
+                // Verify actual decompressed byte count rather than trusting only the ZIP header length.
+                using (var stream = entry.Open())
+                {
+                    int read;
+                    while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        if (read > maxExpandedBytes - expandedBytes)
+                        {
+                            return new(false, "Размер распакованных файлов превышает допустимый предел.");
+                        }
+                        expandedBytes += read;
+                    }
                 }
 
                 var segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
@@ -140,8 +154,12 @@ public static class LocalGuiArchiveUpdate
                         if (TryDeleteFile(recordedPath))
                         {
                             deleted++;
+                            TryDeleteFile(markerPath);
                         }
-                        TryDeleteFile(markerPath);
+                        else if (!File.Exists(recordedPath))
+                        {
+                            TryDeleteFile(markerPath);
+                        }
                     }
                 }
                 else

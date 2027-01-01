@@ -18,7 +18,22 @@ public static class XrayConfigAdapter
         {
             throw new InvalidOperationException("Main outbound tag must be a string.");
         }
-        if (string.IsNullOrWhiteSpace(mainTag)) main["tag"] = mainTag = "proxy";
+        if (string.IsNullOrWhiteSpace(mainTag))
+        {
+            var existingTags = outbounds
+                .Skip(1)
+                .OfType<JsonObject>()
+                .Select(o => JsonSupport.StrictString(o["tag"]))
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            mainTag = existingTags.Contains("proxy") ? "v2fl-main" : "proxy";
+            var suffix = 2;
+            while (existingTags.Contains(mainTag))
+            {
+                mainTag = $"v2fl-main-{suffix++}";
+            }
+            main["tag"] = mainTag;
+        }
         var protocols = ReadOutboundProtocols(outbounds);
         NormalizeLegacyOutbounds(outbounds, report);
         var mainProtocol = JsonSupport.StrictString(main["protocol"]);
@@ -71,6 +86,10 @@ public static class XrayConfigAdapter
                 || string.Equals(protocol, "loopback", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
+            }
+            if (outbound.Any(pair => pair.Key.Equals("proxySettings", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new InvalidOperationException($"Secondary outbound '{tag ?? "<unnamed>"}' has legacy proxySettings; adaptation refused to avoid protect bypass.");
             }
             ApplyEgressProtection(outbound, directInterface, report, isMain: false);
         }
@@ -139,7 +158,7 @@ public static class XrayConfigAdapter
             {
                 continue;
             }
-            if (tag == "v2fl-protect")
+            if (string.Equals(tag, "v2fl-protect", StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException("Reserved protect outbound tag.");
             }
@@ -181,6 +200,10 @@ public static class XrayConfigAdapter
         var stream = outbound["streamSettings"] as JsonObject ?? new JsonObject();
         outbound["streamSettings"] = stream;
         RequireCanonicalKeys(stream, "sockopt");
+        if (stream["sockopt"] is not null && stream["sockopt"] is not JsonObject)
+        {
+            throw new InvalidOperationException("Xray outbound streamSettings.sockopt must be an object.");
+        }
         var sockopt = stream["sockopt"] as JsonObject ?? new JsonObject();
         stream["sockopt"] = sockopt;
         RequireCanonicalKeys(sockopt, "dialerProxy", "domainStrategy", "interface");
@@ -253,60 +276,11 @@ public static class XrayConfigAdapter
             {
                 continue;
             }
-            var protocol = JsonSupport.StrictString(outbound["protocol"])?.ToLowerInvariant();
-            if (outbound["settings"] is not JsonObject settings)
-            {
-                continue;
-            }
-
-            if (protocol is "vless" or "vmess"
-                && settings["vnext"] is JsonArray vnext
-                && vnext.Count > 0
-                && vnext[0] is JsonObject v0)
-            {
-                outbound["settings"] = FlattenLegacyEntry(settings, "vnext", v0, report);
-                report.Converted.Add($"Migrated legacy '{protocol}' settings.vnext to flat settings for Xray 26.12+ compatibility.");
-            }
-            else if (protocol is "trojan" or "shadowsocks" or "socks" or "http"
-                && settings["servers"] is JsonArray servers
-                && servers.Count > 0
-                && servers[0] is JsonObject s0)
-            {
-                outbound["settings"] = FlattenLegacyEntry(settings, "servers", s0, report);
-                report.Converted.Add($"Migrated legacy '{protocol}' settings.servers to flat settings for Xray 26.12+ compatibility.");
-            }
+            ServiceLib.V2Flux.XrayOutboundJsonHelper.FlattenLegacyOutbound(
+                outbound,
+                report.Converted.Add,
+                report.Warnings.Add);
         }
-    }
-
-    private static JsonObject FlattenLegacyEntry(JsonObject settings, string arrayKey, JsonObject entry, ConversionReport report)
-    {
-        if (settings[arrayKey] is JsonArray { Count: > 1 } alternatives)
-            report.Warnings.Add($"Legacy settings.{arrayKey}: kept first entry, omitted {alternatives.Count - 1} additional entries.");
-        if (entry["users"] is JsonArray { Count: > 1 } accounts)
-            report.Warnings.Add($"Legacy settings.{arrayKey}[0].users: kept first user, omitted {accounts.Count - 1} additional users.");
-        var flat = new JsonObject();
-        foreach (var (k, v) in settings)
-        {
-            if (!k.Equals(arrayKey, StringComparison.OrdinalIgnoreCase))
-            {
-                flat[k] = v?.DeepClone();
-            }
-        }
-        foreach (var (k, v) in entry)
-        {
-            if (!k.Equals("users", StringComparison.OrdinalIgnoreCase))
-            {
-                flat[k] = v?.DeepClone();
-            }
-        }
-        if (entry["users"] is JsonArray users && users.Count > 0 && users[0] is JsonObject u0)
-        {
-            foreach (var (k, v) in u0)
-            {
-                flat[k] = v?.DeepClone();
-            }
-        }
-        return flat;
     }
 
     private static JsonObject CreateProtectOutbound(AdapterOptions options) => new()

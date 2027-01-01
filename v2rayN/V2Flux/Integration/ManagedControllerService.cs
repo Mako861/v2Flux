@@ -288,10 +288,10 @@ internal sealed class ManagedControllerService
         }
 
         Logging.SaveLog("v2Flux: could not confirm active Mihomo rules after reload");
-        return Failure(V2FluxText.HotReloadRulesNotConfirmed);
+        return new RetResult(false, V2FluxText.HotReloadRulesNotConfirmed, ReloadVerifyStatus.Unconfirmed);
     }
 
-    private enum ReloadVerifyStatus
+    internal enum ReloadVerifyStatus
     {
         Unconfirmed,
         ConfirmedNew,
@@ -305,12 +305,13 @@ internal sealed class ManagedControllerService
         MihomoRuleCheck? oldCheck)
     {
         var sawOld = false;
-        for (var attempt = 0; attempt < 2; attempt++)
+        const int maxAttempts = 4;
+        for (var attempt = 0; attempt < maxAttempts; attempt++)
         {
             sawOld = false;
             if (attempt > 0 && _verifyRetryDelay > TimeSpan.Zero)
             {
-                await Task.Delay(_verifyRetryDelay);
+                await Task.Delay(TimeSpan.FromTicks(_verifyRetryDelay.Ticks * attempt));
             }
             try
             {
@@ -337,24 +338,41 @@ internal sealed class ManagedControllerService
         return sawOld ? ReloadVerifyStatus.ConfirmedOld : ReloadVerifyStatus.Unconfirmed;
     }
 
+    private static readonly HttpClient ControllerPatchClient = CreateControllerPatchClient();
+
+    private static HttpClient CreateControllerPatchClient()
+    {
+        var handler = new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false };
+        return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
+    }
+
     public async Task<bool> SetFindProcessModeAsync(string mode)
     {
         if (mode is not ("strict" or "always" or "off"))
         {
             return false;
         }
+        int port;
+        string secret;
         lock (planStore.SyncRoot)
         {
             if (!planStore.TryGetRunning(out var state) || state.ControllerPort <= 0 || string.IsNullOrEmpty(state.ControllerSecret))
             {
                 return false;
             }
+            port = state.ControllerPort;
+            secret = state.ControllerSecret;
         }
         try
         {
-            var result = await ClashApiManager.Instance.UpdateConfig(
-                new JsonObject { ["find-process-mode"] = mode });
-            return result.Success;
+            var payload = new JsonObject { ["find-process-mode"] = mode }.ToJsonString();
+            using var request = new HttpRequestMessage(HttpMethod.Patch, $"http://127.0.0.1:{port}/configs")
+            {
+                Content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json")
+            };
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", secret);
+            using var response = await ControllerPatchClient.SendAsync(request).ConfigureAwait(false);
+            return response.IsSuccessStatusCode;
         }
         catch (Exception ex)
         {

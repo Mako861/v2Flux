@@ -43,7 +43,7 @@ internal static class ManagedConfigInputs
             sourceInboundTags: RoutingInput.ReadSourceInboundTags(source),
             domainStrategy: routing.DomainStrategy, routingScriptPresent: routing.ScriptPresent,
             routingBalancersPresent: routing.BalancersPresent, routingShapeError: routing.ShapeError);
-        return (converted, CollectServerDomainsOrIps(source));
+        return (converted, ServiceLib.V2Flux.XrayOutboundJsonHelper.CollectOutboundHosts(source));
     }
 
     /// <summary>
@@ -72,14 +72,15 @@ internal static class ManagedConfigInputs
             IPv6: item.EnableIPv6Address,
             TunDnsMode: "hijack",
             DirectDnsForDirectRules: v2flux?.DirectDnsForDirectRules ?? true,
-            UdpTimeoutSeconds: 60);
+            UdpTimeoutSeconds: 60,
+            EndpointIndependentNat: v2flux?.EndpointIndependentNat ?? false);
     }
 
     internal static string TunFingerprint(TunSettings tun)
         => string.Join('|',
             tun.Stack, tun.StrictRoute, tun.Mtu, tun.DnsMode, tun.TunDnsMode ?? string.Empty,
             tun.RouteExcludeAddress is null ? string.Empty : string.Join(",", tun.RouteExcludeAddress),
-            tun.Device, tun.FakeIpRange, tun.AutoRoute, tun.IPv6, tun.DirectDnsForDirectRules, tun.UdpTimeoutSeconds);
+            tun.Device, tun.FakeIpRange, tun.AutoRoute, tun.IPv6, tun.DirectDnsForDirectRules, tun.UdpTimeoutSeconds, tun.EndpointIndependentNat);
 
     internal static string ResolveXrayProcessPath()
     {
@@ -90,52 +91,6 @@ internal static class ManagedConfigInputs
 
     internal static string ResolveSourcePath(string address)
         => File.Exists(address) ? address : Utils.GetConfigPath(address);
-
-    internal static List<string> CollectServerDomainsOrIps(JsonObject source)
-    {
-        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (source["outbounds"] is not JsonArray outbounds)
-        {
-            return [];
-        }
-
-        foreach (var outbound in outbounds.OfType<JsonObject>())
-        {
-            var tag = outbound["tag"] is JsonValue tagVal && tagVal.TryGetValue<string>(out var t) ? t : null;
-            var protocol = outbound["protocol"] is JsonValue protoVal && protoVal.TryGetValue<string>(out var p) ? p : null;
-            if (string.Equals(tag, "v2fl-protect", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(protocol, "freedom", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(protocol, "blackhole", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(protocol, "dns", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(protocol, "loopback", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            AddString(outbound["settings"]?["address"], result);
-            foreach (var key in new[] { "servers", "vnext" })
-            {
-                if (outbound["settings"]?[key] is JsonArray servers)
-                    foreach (var server in servers.OfType<JsonObject>()) AddString(server["address"], result);
-            }
-            if (outbound["settings"]?["peers"] is JsonArray peers)
-            {
-                foreach (var peer in peers.OfType<JsonObject>())
-                    if (peer["endpoint"] is JsonValue endpoint && endpoint.TryGetValue<string>(out var text) &&
-                        Uri.TryCreate("udp://" + text, UriKind.Absolute, out var uri) && uri.Port > 0)
-                        result.Add(uri.IdnHost);
-            }
-        }
-        return result.ToList();
-    }
-
-    private static void AddString(JsonNode? node, HashSet<string> result)
-    {
-        if (node is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text))
-        {
-            result.Add(text.Trim());
-        }
-    }
 
     internal static string NewControllerSecret()
         => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))

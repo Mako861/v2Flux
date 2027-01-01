@@ -50,6 +50,7 @@ internal sealed class TunWatchdog : IDisposable
     private static readonly TimeSpan StartupGrace = TimeSpan.FromSeconds(10);
     private const int MissLimit = 5;
     private readonly PeriodicTimer _timer = new(Interval);
+    private readonly CancellationTokenSource _disposeCts = new();
     private int _misses;
     private const int PortCheckTicks = 10; // 20 seconds at the normal TUN cadence.
     private int _ticksUntilCheck = PortCheckTicks;
@@ -117,7 +118,14 @@ internal sealed class TunWatchdog : IDisposable
 
                 // Wait outside the lifecycle gate. A concurrent stop or reload can
                 // dispose this timer immediately. The owner rechecks under the gate.
-                await Task.Delay(Interval);
+                try
+                {
+                    await Task.Delay(Interval, _disposeCts.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
                 if (enabled()) await confirmLoss();
             }
             catch (Exception ex)
@@ -138,5 +146,10 @@ internal sealed class TunWatchdog : IDisposable
         return true;
     }
 
-    public void Dispose() => _timer.Dispose();
+    public void Dispose()
+    {
+        try { _disposeCts.Cancel(); } catch { }
+        _timer.Dispose();
+        _disposeCts.Dispose();
+    }
 }

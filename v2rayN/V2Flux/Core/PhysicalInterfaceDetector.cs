@@ -136,7 +136,13 @@ public static class PhysicalInterfaceDetector
                 var hasGateway = props.GatewayAddresses.Any(g =>
                     g.Address.AddressFamily == AddressFamily.InterNetwork
                     && !g.Address.Equals(System.Net.IPAddress.Any));
-                var hasUsableIpv4 = props.UnicastAddresses.Any(u =>
+                if (!hasGateway)
+                {
+                    hasGateway = props.GatewayAddresses.Any(g =>
+                        g.Address.AddressFamily == AddressFamily.InterNetworkV6
+                        && !g.Address.Equals(System.Net.IPAddress.IPv6Any));
+                }
+                var hasUsableAddress = props.UnicastAddresses.Any(u =>
                 {
                     if (u.Address.AddressFamily != AddressFamily.InterNetwork)
                     {
@@ -145,6 +151,14 @@ public static class PhysicalInterfaceDetector
                     var bytes = u.Address.GetAddressBytes();
                     return bytes[0] != 127 && !(bytes[0] == 169 && bytes[1] == 254);
                 });
+                if (!hasUsableAddress)
+                {
+                    hasUsableAddress = props.UnicastAddresses.Any(u =>
+                        u.Address.AddressFamily == AddressFamily.InterNetworkV6
+                        && !System.Net.IPAddress.IsLoopback(u.Address)
+                        && !u.Address.IsIPv6LinkLocal
+                        && !u.Address.IsIPv6Multicast);
+                }
                 int? index = null;
                 try
                 {
@@ -161,7 +175,7 @@ public static class PhysicalInterfaceDetector
                     nic.NetworkInterfaceType,
                     nic.OperationalStatus,
                     hasGateway,
-                    hasUsableIpv4,
+                    hasUsableAddress,
                     nic.Speed,
                     index));
             }

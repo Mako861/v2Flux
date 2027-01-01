@@ -1072,4 +1072,18 @@ public partial class ProfilesViewModel : MyReactiveObject
             item.SpeedVal = string.Empty;
         }
     }
+
+    public async Task ClearAllTestResultsAsync()
+    {
+        await ProfileExManager.Instance.ClearAllTestResultsAsync();
+        foreach (var item in ProfileItems)
+        {
+            item.Delay = 0;
+            item.DelayVal = string.Empty;
+            item.UdpDelay = 0;
+            item.Speed = 0;
+            item.SpeedVal = string.Empty;
+            item.IpInfo = string.Empty;
+        }
+    }
 }

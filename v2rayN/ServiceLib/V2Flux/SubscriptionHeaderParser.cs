@@ -14,6 +14,7 @@ public sealed class SubHeaderMetadata
     public long DownloadBytes { get; set; }
     public long TotalBytes { get; set; }
     public long ExpireUnixSeconds { get; set; }
+    public bool HasUserInfo { get; set; }
     public int? UpdateIntervalHours { get; set; }
 }
 
@@ -83,7 +84,42 @@ public static class SubscriptionHeaderParser
             || !string.IsNullOrWhiteSpace(meta.SupportUrl)
             || meta.TotalBytes > 0
             || meta.ExpireUnixSeconds > 0
+            || meta.HasUserInfo
+            || meta.UploadBytes > 0
+            || meta.DownloadBytes > 0
             || meta.UpdateIntervalHours is > 0);
+
+    public static bool HasTrafficInfo(SubHeaderMetadata? meta)
+        => meta is not null && (
+            meta.HasUserInfo
+            || meta.TotalBytes > 0
+            || meta.UploadBytes > 0
+            || meta.DownloadBytes > 0);
+
+    public static string FormatBytes(long bytes, string unitB, string unitKb, string unitMb, string unitGb, string unitTb)
+    {
+        if (bytes < 0)
+        {
+            bytes = 0;
+        }
+        if (bytes < 1024L)
+        {
+            return $"{bytes} {unitB}";
+        }
+        if (bytes < 1024L * 1024L)
+        {
+            return $"{(bytes / 1024d).ToString("0.#", CultureInfo.InvariantCulture)} {unitKb}";
+        }
+        if (bytes < 1024L * 1024L * 1024L)
+        {
+            return $"{(bytes / (1024d * 1024d)).ToString("0.#", CultureInfo.InvariantCulture)} {unitMb}";
+        }
+        if (bytes < 1024L * 1024L * 1024L * 1024L)
+        {
+            return $"{(bytes / (1024d * 1024d * 1024d)).ToString("0.##", CultureInfo.InvariantCulture)} {unitGb}";
+        }
+        return $"{(bytes / (1024d * 1024d * 1024d * 1024d)).ToString("0.##", CultureInfo.InvariantCulture)} {unitTb}";
+    }
 
     public static int? ResolveAutoUpdateIntervalMinutes(SubHeaderMetadata? meta)
         => meta?.UpdateIntervalHours is int hours and > 0
@@ -149,9 +185,9 @@ public static class SubscriptionHeaderParser
                 continue;
             }
 
-            if (k.Equals("upload", StringComparison.OrdinalIgnoreCase)) meta.UploadBytes = parsed;
-            else if (k.Equals("download", StringComparison.OrdinalIgnoreCase)) meta.DownloadBytes = parsed;
-            else if (k.Equals("total", StringComparison.OrdinalIgnoreCase)) meta.TotalBytes = parsed;
+            if (k.Equals("upload", StringComparison.OrdinalIgnoreCase)) { meta.UploadBytes = parsed; meta.HasUserInfo = true; }
+            else if (k.Equals("download", StringComparison.OrdinalIgnoreCase)) { meta.DownloadBytes = parsed; meta.HasUserInfo = true; }
+            else if (k.Equals("total", StringComparison.OrdinalIgnoreCase)) { meta.TotalBytes = parsed; meta.HasUserInfo = true; }
             else if (k.Equals("expire", StringComparison.OrdinalIgnoreCase)) meta.ExpireUnixSeconds = parsed;
         }
     }

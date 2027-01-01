@@ -177,7 +177,7 @@ internal sealed class ConfigViewService(PlanStore planStore)
         foreach (var warning in converted.Report.Warnings)
             headerLines.Add($"# warning: {CommentLine(warning)}");
         headerLines.Add(string.Empty);
-        return string.Join('\n', headerLines) + MaskSecrets(yaml);
+        return string.Join('\n', headerLines) + ConfigSecretMasker.MaskYaml(yaml, maskNetworkIdentifiers: false);
     }
 
 
@@ -466,7 +466,7 @@ internal sealed class ConfigViewService(PlanStore planStore)
             }
             return new LoadedCoreConfig(
                 "Mihomo",
-                MaskSecrets(fallbackYaml),
+                ConfigSecretMasker.MaskYaml(fallbackYaml, maskNetworkIdentifiers: false),
                 "файл конфигурации (снимок в памяти недоступен)",
                 fallbackCapturedAt,
                 null,
@@ -501,7 +501,7 @@ internal sealed class ConfigViewService(PlanStore planStore)
         notes.AddRange(BuildConversionNotes(state.Converted, state.Mode));
         return new LoadedCoreConfig(
             "Mihomo",
-            MaskSecrets(yaml),
+            ConfigSecretMasker.MaskYaml(yaml, maskNetworkIdentifiers: false),
             BuildConfigOrigin(state),
             capturedAt,
             state.Mode,
@@ -655,8 +655,5 @@ internal sealed class ConfigViewService(PlanStore planStore)
         }
         return masked;
     }
-
-    private static string MaskSecrets(string text)
-        => ConfigSecretMasker.MaskYaml(text, maskNetworkIdentifiers: false);
 
 }

@@ -41,7 +41,9 @@ public sealed class V2FluxTrafficSampler : IDisposable
         using var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
         var wasActive = false;
 
-        while (!token.IsCancellationRequested)
+        try
+        {
+            while (!token.IsCancellationRequested)
         {
             var port = V2FluxHost.Plan.ClashControllerPort;
             var secret = V2FluxHost.Plan.ClashControllerSecret;
@@ -116,6 +118,18 @@ public sealed class V2FluxTrafficSampler : IDisposable
                     _onSample(0, 0, false);
                 }
                 await DelayQuietly(1500, token).ConfigureAwait(false);
+            }
+        }
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _loopTask = null;
+                if (_disposed)
+                {
+                    try { _cts.Dispose(); } catch { }
+                }
             }
         }
     }
@@ -196,7 +210,10 @@ public sealed class V2FluxTrafficSampler : IDisposable
             try
             {
                 _cts.Cancel();
-                _cts.Dispose();
+                if (_loopTask is null)
+                {
+                    _cts.Dispose();
+                }
             }
             catch
             {

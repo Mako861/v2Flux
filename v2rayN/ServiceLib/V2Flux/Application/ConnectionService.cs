@@ -178,7 +178,14 @@ public sealed class ConnectionService(
                     }
                     if (!ok || !IsCurrentRequest() || startedGeneration <= initialGeneration
                         || manager.LoadGeneration != startedGeneration) return false;
-                    await SysProxyHandler.UpdateSysProxy(config, false);
+                    // For managed TUN-only starts, V2FluxHostImpl.AfterCoreStartedAsync already clears sysproxy.
+                    var alreadyClearedManaged = allResult.PreSocksResult?.Context is not null
+                        && V2FluxHost.Current.IsTunOnlyMode
+                        && config.SystemProxyItem?.SysProxyType == ESysProxyType.ForcedClear;
+                    if (!alreadyClearedManaged)
+                    {
+                        await SysProxyHandler.UpdateSysProxy(config, false);
+                    }
                     return IsCurrentRequest() && manager.LoadGeneration == startedGeneration;
                 });
                 if (coreStarted || !allowPortRetry || !manager.LastLoadCandidatePortBusy ||

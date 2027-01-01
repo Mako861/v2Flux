@@ -279,7 +279,6 @@ internal sealed class ManagedPlanService(PlanStore planStore, Action<string, str
                 $"# user-rules: {(mode == MihomoMode.Global ? globalRules : userRules).Count(x => x.Enabled)}",
                 string.Empty);
             yaml = header + yaml;
-            MihomoConfigGenerator.ValidateYaml(yaml);
             var hash = ManagedConfigInputs.ComputeSemanticHash(state, mode, tun, xrayProcessPath, userRules, globalRules, includeRejectInGlobal, guardSnapshot);
             return (
                 new RetResult(true, "v2Flux Mihomo configuration generated.", yaml),

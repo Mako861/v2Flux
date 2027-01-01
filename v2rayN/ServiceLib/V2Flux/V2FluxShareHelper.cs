@@ -87,14 +87,14 @@ public static class V2FluxShareHelper
         var proxy = outbounds
             .OfType<JsonObject>()
             .FirstOrDefault(o =>
-                o["protocol"]?.GetValue<string>() is string proto
+                GetString(o, "protocol") is string proto
                 && SupportedProtocols.Contains(proto));
         if (proxy is null)
         {
             return null;
         }
 
-        var protocol = proxy["protocol"]!.GetValue<string>().ToLowerInvariant();
+        var protocol = GetString(proxy, "protocol")!.ToLowerInvariant();
         var settings = proxy["settings"] as JsonObject;
         if (settings is null)
         {
@@ -102,7 +102,7 @@ public static class V2FluxShareHelper
         }
 
         var stream = proxy["streamSettings"] as JsonObject;
-        var label = string.IsNullOrWhiteSpace(remarks) ? (root["remarks"]?.GetValue<string>() ?? "v2Flux") : remarks;
+        var label = string.IsNullOrWhiteSpace(remarks) ? (GetString(root as JsonObject, "remarks") ?? "v2Flux") : remarks;
 
         return protocol switch
         {
@@ -281,7 +281,9 @@ public static class V2FluxShareHelper
             AddQuery(query, "fp", GetString(tls, "fingerprint"));
             if (tls["alpn"] is JsonArray alpn && alpn.Count > 0)
             {
-                var values = alpn.Select(x => x?.GetValue<string>()).Where(x => !string.IsNullOrWhiteSpace(x));
+                var values = alpn
+                    .Select(x => x is JsonValue v && v.TryGetValue<string>(out var s) ? s : null)
+                    .Where(x => !string.IsNullOrWhiteSpace(x));
                 AddQuery(query, "alpn", string.Join(',', values));
             }
         }
@@ -295,7 +297,7 @@ public static class V2FluxShareHelper
         {
             AddQuery(query, "serviceName", GetString(grpc, "serviceName"));
             AddQuery(query, "authority", GetString(grpc, "authority"));
-            if (grpc["multiMode"]?.GetValue<bool>() == true)
+            if (GetBool(grpc, "multiMode") == true)
             {
                 AddQuery(query, "mode", "multi");
             }
@@ -331,6 +333,15 @@ public static class V2FluxShareHelper
             return null;
         }
         return node is JsonValue val && val.TryGetValue<string>(out var s) ? s : null;
+    }
+
+    private static bool? GetBool(JsonObject? obj, string key)
+    {
+        if (obj is null || !obj.TryGetPropertyValue(key, out var node) || node is null)
+        {
+            return null;
+        }
+        return node is JsonValue val && val.TryGetValue<bool>(out var b) ? b : null;
     }
 
     private static int? GetInt(JsonObject? obj, string key)

@@ -14,6 +14,15 @@ internal static class V2FluxTunCleanup
         return $@"SWD\Wintun\{guid:B}";
     }
 
+    internal static string[] DeviceIds(string name)
+    {
+        var plain = DeviceId(name);
+        var prefixed = DeviceId("wintun" + name);
+        return string.Equals(plain, prefixed, StringComparison.OrdinalIgnoreCase)
+            ? [plain]
+            : [plain, prefixed];
+    }
+
     [SupportedOSPlatform("windows")]
     internal static async Task<bool> RemoveTunDevicesAsync(CancellationToken cancellationToken = default, TimeSpan? timeout = null)
     {
@@ -33,29 +42,32 @@ internal static class V2FluxTunCleanup
     private static async Task RemoveAsync(string name, CancellationToken cancellationToken, TimeSpan timeout)
     {
         const int noSuchDevice = unchecked((int)0xE000020B);
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutCts.CancelAfter(timeout);
-        try
+        foreach (var deviceId in DeviceIds(name))
         {
-            await Cli.Wrap(Path.Combine(Environment.SystemDirectory, "pnputil.exe"))
-                .WithArguments(["/remove-device", DeviceId(name)])
-                .ExecuteAsync(timeoutCts.Token);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (OperationCanceledException)
-        {
-            Logging.SaveLog($"{nameof(V2FluxTunCleanup)}: pnputil timed out removing {name} after {timeout.TotalSeconds:F0} s");
-        }
-        catch (CommandExecutionException ex) when (ex.ExitCode == noSuchDevice)
-        {
-            // Previous runs may have used a different adapter.
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog(nameof(V2FluxTunCleanup), ex);
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(timeout);
+            try
+            {
+                await Cli.Wrap(Path.Combine(Environment.SystemDirectory, "pnputil.exe"))
+                    .WithArguments(["/remove-device", deviceId])
+                    .ExecuteAsync(timeoutCts.Token);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (OperationCanceledException)
+            {
+                Logging.SaveLog($"{nameof(V2FluxTunCleanup)}: pnputil timed out removing {name} ({deviceId}) after {timeout.TotalSeconds:F0} s");
+            }
+            catch (CommandExecutionException ex) when (ex.ExitCode == noSuchDevice)
+            {
+                // Previous runs may have used a different adapter or naming formula.
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog(nameof(V2FluxTunCleanup), ex);
+            }
         }
     }
 }

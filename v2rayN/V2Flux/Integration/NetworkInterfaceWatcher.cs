@@ -159,6 +159,14 @@ internal sealed class NetworkInterfaceWatcher : IDisposable
     {
         if (_isTransitioning())
         {
+            // Keep the network change queued so we re-check after the active transition finishes.
+            lock (_gate)
+            {
+                if (!_disposed && _subscribed)
+                {
+                    _pendingRecheck = true;
+                }
+            }
             return;
         }
         // Capture a consistent (generation, running state, profileId) tuple before any await.

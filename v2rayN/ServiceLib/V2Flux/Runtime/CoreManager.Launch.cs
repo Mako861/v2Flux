@@ -6,6 +6,7 @@ namespace ServiceLib.Manager;
 public partial class CoreManager
 {
     private bool _transitionGuardPending;
+    private CoreConfigContext? _runningMainContext;
 
     // All mutable state here belongs to one turn in CoreLifecycle.
     private sealed class Launch(CoreConfigContext main, CoreConfigContext? pre, CoreLifecycle.Load load, Config? config) : IDisposable
@@ -149,6 +150,7 @@ public partial class CoreManager
             AppManager.Instance.RunningCoreType = launch.Pre?.RunCoreType ?? launch.Main.RunCoreType;
             IsManagedCoreRunning = launch.Managed;
             _runningPairUsesTun = launch.UsesTun;
+            _runningMainContext = launch.Main;
             _runningMainConfigContent = launch.Files.MainConfigContent;
             _startedAtUtc = DateTime.UtcNow;
             SubscribeExits();

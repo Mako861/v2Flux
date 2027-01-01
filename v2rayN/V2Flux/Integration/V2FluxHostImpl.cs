@@ -138,14 +138,16 @@ public sealed class V2FluxHostImpl : IV2FluxHost
         {
             return;
         }
-        Config.SystemProxyItem ??= new();
-        if (Config.SystemProxyItem.SysProxyType == ESysProxyType.ForcedClear)
+        if (Config.SystemProxyItem?.SysProxyType == ESysProxyType.ForcedClear)
         {
             return;
         }
-        Config.SystemProxyItem.SysProxyType = ESysProxyType.ForcedClear;
+        await ConfigTextHandler.SaveSettingsAsync(c =>
+        {
+            c.SystemProxyItem ??= new();
+            c.SystemProxyItem.SysProxyType = ESysProxyType.ForcedClear;
+        });
         await SysProxyHandler.UpdateSysProxy(Config, true);
-        await ConfigTextHandler.SaveConfig();
     }
 
     public Task OnCoreStoppedAsync()

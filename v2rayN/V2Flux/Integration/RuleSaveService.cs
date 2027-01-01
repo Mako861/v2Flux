@@ -88,7 +88,8 @@ public sealed class RuleSaveService
                     {
                         result = new(RuleSaveOutcome.Applied, count);
                     }
-                    else if (string.Equals(applyResult.Msg, V2FluxText.HotReloadRulesNotConfirmed, StringComparison.Ordinal))
+                    else if (applyResult.Data is ManagedControllerService.ReloadVerifyStatus.Unconfirmed
+                        || string.Equals(applyResult.Msg, V2FluxText.HotReloadRulesNotConfirmed, StringComparison.Ordinal))
                     {
                         result = new(RuleSaveOutcome.Unconfirmed, count, applyResult.Msg);
                     }

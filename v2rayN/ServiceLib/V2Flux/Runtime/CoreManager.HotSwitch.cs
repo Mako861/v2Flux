@@ -131,7 +131,7 @@ public partial class CoreManager
                 return false;
             }
             launch.Check();
-            if (!await CoreStart(launch.Main, launch.Token, oldMainConfig))
+            if (!await CoreStart(_runningMainContext ?? launch.Main, launch.Token, oldMainConfig))
             {
                 return false;
             }

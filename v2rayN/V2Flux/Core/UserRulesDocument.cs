@@ -419,7 +419,7 @@ public static class UserRulesDocument
 
     private static string? ValidateDomain(string value)
     {
-        if (value.Contains(':') || value.Contains('/') || value.Contains(' '))
+        if (value.Contains(':') || value.Contains('/') || value.Contains(' ') || value.Contains('*'))
         {
             return V2FluxText.Get("RuleErrorDomain");
         }

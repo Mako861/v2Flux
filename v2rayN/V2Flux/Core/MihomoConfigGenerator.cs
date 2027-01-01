@@ -88,6 +88,10 @@ public static class MihomoConfigGenerator
         {
             builder.AppendLine($"  udp-timeout: {tun.UdpTimeoutSeconds}");
         }
+        if (tun.EndpointIndependentNat)
+        {
+            builder.AppendLine("  endpoint-independent-nat: true");
+        }
         if (tun.TunDnsMode is { } tunDnsMode)
         {
             // System DNS handling of sing-tun: disabled / native / hijack.
@@ -176,6 +180,7 @@ public static class MihomoConfigGenerator
         builder.AppendLine("    - '+.ip6.arpa'");
         // VoIP / WebRTC / STUN
         builder.AppendLine("    - '+.discord.media'");
+        builder.AppendLine("    - '+.vivox.com'");
         builder.AppendLine("    - '+.stun.*.*'");
         builder.AppendLine("    - '+.stun.*.*.*'");
         builder.AppendLine("    - '+.stun.*.*.*.*'");
@@ -256,8 +261,7 @@ public static class MihomoConfigGenerator
         builder.AppendLine("  #region v2Flux system rules");
         // In direct Xray egress mode, Xray binds to the physical interface via
         // sockopt.interface and bypasses TUN, so no top-level PROCESS-* rule for
-        // Xray is needed (note that mandatory guard rules below still use
-        // PROCESS-*-REGEX under find-process-mode: strict).
+        // Xray is needed.
         if (string.IsNullOrWhiteSpace(input.Plan.DirectInterface))
         {
             if (input.XrayProcessPath.Contains(','))
@@ -420,8 +424,7 @@ public static class MihomoConfigGenerator
                 continue;
             }
             if (XrayRuleConverter.HasUnsafeLineCharacters(rule.Pattern)
-                || (rule.Kind is not (GuardMatchKind.ProcessPathRegex or GuardMatchKind.ProcessNameRegex)
-                    && rule.Pattern.Contains(',')))
+                || rule.Pattern.Contains(','))
             {
                 continue;
             }
