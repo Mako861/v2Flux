@@ -78,6 +78,12 @@
                             <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_S193}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Button>
+                    <Button x:Name="btnClearTestResults" Classes="v2f-action-tile">
+                        <StackPanel Spacing="2">
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_ClearAllTestsTitle}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource V2FluxDimBrush}" Text="{DynamicResource V2F_ClearAllTestsDesc}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="btnRemoveDup" Classes="v2f-action-tile">
                         <StackPanel Spacing="2">
                             <TextBlock FontSize="13.5" FontWeight="SemiBold" Text="{DynamicResource V2F_S194}" />

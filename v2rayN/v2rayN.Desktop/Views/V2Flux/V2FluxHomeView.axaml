@@ -645,7 +645,7 @@
                             x:Name="heroPowerZone"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            RowDefinitions="Auto,Auto"
+                            RowDefinitions="Auto,Auto,Auto"
                             RowSpacing="0"
                             ClipToBounds="False">
                         <Grid
@@ -743,6 +743,68 @@
                                 Text="00:00:00"
                                 TextAlignment="Center" />
                         </Border>
+
+                        <StackPanel
+                            x:Name="panelHeroTrafficQuota"
+                            Grid.Row="2"
+                            Width="256"
+                            Margin="0,12,0,0"
+                            HorizontalAlignment="Center"
+                            Spacing="5"
+                            IsVisible="False">
+                            <Panel>
+                                <TextBlock
+                                    x:Name="txtHeroTrafficUsed"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center"
+                                    FontSize="11.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxTextStrongBrush}" />
+                                <TextBlock
+                                    x:Name="txtHeroTrafficRemaining"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontSize="11.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxSuccessBrush}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <Panel
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                                    <TextBlock
+                                        x:Name="txtHeroTrafficLimit"
+                                        VerticalAlignment="Center"
+                                        FontSize="11.5"
+                                        FontWeight="Medium"
+                                        Foreground="{DynamicResource V2FluxMutedBrush}" />
+                                    <PathIcon
+                                        x:Name="icoHeroTrafficUnlimited"
+                                        Width="16"
+                                        Height="10"
+                                        VerticalAlignment="Center"
+                                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                                        IsVisible="False"
+                                        Data="M18.6 6.62c-1.44 0-2.8.56-3.77 1.53L12 10.66 10.48 12h.01L7.8 14.39c-.64.64-1.49.99-2.4.99-1.87 0-3.39-1.51-3.39-3.38S3.53 8.62 5.4 8.62c.91 0 1.76.35 2.44 1.03l1.13 1 1.51-1.34L9.22 8.2C8.2 7.18 6.84 6.62 5.4 6.62 2.42 6.62 0 9.04 0 12s2.42 5.38 5.4 5.38c1.44 0 2.8-.56 3.77-1.53l2.83-2.5.01.01L13.52 12h-.01l2.69-2.39c.64-.64 1.49-.99 2.4-.99 1.87 0 3.39 1.51 3.39 3.38s-1.52 3.38-3.39 3.38c-.9 0-1.76-.35-2.44-1.03l-1.14-1.01-1.51 1.34 1.27 1.12c1.02 1.01 2.37 1.57 3.82 1.57 2.98 0 5.4-2.41 5.4-5.38s-2.42-5.37-5.4-5.37z" />
+                                </Panel>
+                            </Panel>
+                            <Grid
+                                x:Name="gridHeroTrafficBar"
+                                Height="7"
+                                ColumnDefinitions="0*,1*"
+                                ColumnSpacing="0">
+                                <Border
+                                    x:Name="barHeroTrafficUsed"
+                                    Grid.Column="0"
+                                    Background="{DynamicResource V2FluxAccentBrush}"
+                                    CornerRadius="3.5" />
+                                <Border
+                                    x:Name="barHeroTrafficRemaining"
+                                    Grid.Column="1"
+                                    Background="{DynamicResource V2FluxSuccessBrush}"
+                                    CornerRadius="3.5"
+                                    Opacity="0.85" />
+                            </Grid>
+                        </StackPanel>
                     </Grid>
 
                     <StackPanel
@@ -1010,7 +1072,8 @@
             <!-- Subscription Card -->
             <Border x:Name="cardSubscription" Grid.Row="0" Grid.Column="0" Classes="v2f-card" Padding="16">
                 <ScrollViewer Padding="0,0,6,0" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Spacing="12">
+                    <StackPanel x:Name="panelSubscriptionContent" Spacing="12">
+                        <!-- 1. Название -->
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <StackPanel Grid.Column="0" Spacing="2">
                                 <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S013}" />
@@ -1032,68 +1095,63 @@
                             </Border>
                         </Grid>
 
-                        <!-- Bordered Update Timestamp + Single prominent Refresh button -->
-                        <Border Classes="v2f-announce" Padding="10,9">
-                            <StackPanel Spacing="7">
-                                <TextBlock
-                                    x:Name="txtSubUpdatedAt"
-                                    FontSize="12"
-                                    Foreground="{DynamicResource V2FluxMutedBrush}"
-                                    Text="{DynamicResource V2F_S067}"
-                                    TextWrapping="Wrap" />
-                                <CheckBox
-                                    x:Name="chkUpdateSubViaProxy"
-                                    HorizontalAlignment="Left"
-                                    FontSize="11.5"
-                                    Foreground="{DynamicResource V2FluxMutedBrush}"
-                                    Content="{DynamicResource V2F_S068}"
-                                    ToolTip.Tip="{DynamicResource V2F_UpdateSubProxyTip}" />
-                                <Button
-                                    x:Name="btnUpdateSub"
-                                    HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Center"
-                                    Classes="v2f-btn-accent"
-                                    FontSize="13.5"
-                                    FontWeight="SemiBold"
-                                    Content="{DynamicResource V2F_S069}" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Calm bordered Announce block (no close button) -->
-                        <Border x:Name="boxAnnounce" Classes="v2f-announce" IsVisible="False">
-                            <TextBlock
-                                x:Name="txtAnnounce"
-                                FontSize="12.5"
-                                LineHeight="18"
-                                Foreground="{DynamicResource V2FluxTextBrush}"
-                                TextWrapping="Wrap" />
-                        </Border>
-
-                        <!-- Quota Bar Block -->
-                        <StackPanel x:Name="panelSubQuota" Spacing="6" IsVisible="False">
-                            <Grid ColumnDefinitions="Auto,*">
+                        <!-- 2. Полоса с трафиком (если включена) -->
+                        <StackPanel x:Name="panelSubQuota" Spacing="5" IsVisible="False">
+                            <Panel>
                                 <TextBlock
                                     x:Name="txtSubQuotaUsed"
-                                    Grid.Column="0"
-                                    FontSize="13.5"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center"
+                                    FontSize="11.5"
                                     FontWeight="SemiBold"
                                     Foreground="{DynamicResource V2FluxTextStrongBrush}" />
                                 <TextBlock
-                                    x:Name="txtSubQuotaTotal"
-                                    Grid.Column="1"
+                                    x:Name="txtSubQuotaRemaining"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontSize="11.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource V2FluxSuccessBrush}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <Panel
                                     HorizontalAlignment="Right"
-                                    FontSize="12"
-                                    Foreground="{DynamicResource V2FluxMutedBrush}" />
+                                    VerticalAlignment="Center">
+                                    <TextBlock
+                                        x:Name="txtSubQuotaLimit"
+                                        VerticalAlignment="Center"
+                                        FontSize="11.5"
+                                        FontWeight="Medium"
+                                        Foreground="{DynamicResource V2FluxMutedBrush}" />
+                                    <PathIcon
+                                        x:Name="icoSubQuotaUnlimited"
+                                        Width="16"
+                                        Height="10"
+                                        VerticalAlignment="Center"
+                                        Foreground="{DynamicResource V2FluxMutedBrush}"
+                                        IsVisible="False"
+                                        Data="M18.6 6.62c-1.44 0-2.8.56-3.77 1.53L12 10.66 10.48 12h.01L7.8 14.39c-.64.64-1.49.99-2.4.99-1.87 0-3.39-1.51-3.39-3.38S3.53 8.62 5.4 8.62c.91 0 1.76.35 2.44 1.03l1.13 1 1.51-1.34L9.22 8.2C8.2 7.18 6.84 6.62 5.4 6.62 2.42 6.62 0 9.04 0 12s2.42 5.38 5.4 5.38c1.44 0 2.8-.56 3.77-1.53l2.83-2.5.01.01L13.52 12h-.01l2.69-2.39c.64-.64 1.49-.99 2.4-.99 1.87 0 3.39 1.51 3.39 3.38s-1.52 3.38-3.39 3.38c-.9 0-1.76-.35-2.44-1.03l-1.14-1.01-1.51 1.34 1.27 1.12c1.02 1.01 2.37 1.57 3.82 1.57 2.98 0 5.4-2.41 5.4-5.38s-2.42-5.37-5.4-5.37z" />
+                                </Panel>
+                            </Panel>
+                            <Grid
+                                x:Name="gridSubQuotaBar"
+                                Height="7"
+                                ColumnDefinitions="0*,1*"
+                                ColumnSpacing="0">
+                                <Border
+                                    x:Name="barSubQuotaUsed"
+                                    Grid.Column="0"
+                                    Background="{DynamicResource V2FluxAccentBrush}"
+                                    CornerRadius="3.5" />
+                                <Border
+                                    x:Name="barSubQuotaRemaining"
+                                    Grid.Column="1"
+                                    Background="{DynamicResource V2FluxSuccessBrush}"
+                                    CornerRadius="3.5"
+                                    Opacity="0.85" />
                             </Grid>
-                            <ProgressBar
-                                x:Name="prgSubQuota"
-                                Height="6"
-                                Minimum="0"
-                                Maximum="100"
-                                Value="0" />
                         </StackPanel>
 
-                        <!-- 2-Column Info Tiles (matching v2Flux_web.png) -->
+                        <!-- 3. Срок действия и автообновление -->
                         <UniformGrid x:Name="gridSubTiles" Columns="2" ColumnSpacing="8">
                             <Border Classes="v2f-announce" Padding="10,8">
                                 <StackPanel Spacing="2">
@@ -1126,8 +1184,8 @@
                             </Border>
                         </UniformGrid>
 
-                        <!-- Links -->
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <!-- 4. Кабинет и поддержка -->
+                        <Grid x:Name="panelSubLinks" ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="False">
                             <Button
                                 x:Name="btnSubPortal"
                                 Grid.Column="0"
@@ -1145,6 +1203,43 @@
                                 Content="{DynamicResource V2F_S016}"
                                 IsVisible="False" />
                         </Grid>
+
+                        <!-- 5. Блок информации -->
+                        <Border x:Name="boxAnnounce" Classes="v2f-announce" IsVisible="False">
+                            <TextBlock
+                                x:Name="txtAnnounce"
+                                FontSize="12.5"
+                                LineHeight="18"
+                                Foreground="{DynamicResource V2FluxTextBrush}"
+                                TextWrapping="Wrap" />
+                        </Border>
+
+                        <!-- 6. Блок обновления -->
+                        <Border x:Name="boxSubUpdate" Classes="v2f-announce" Padding="10,9">
+                            <StackPanel Spacing="7">
+                                <TextBlock
+                                    x:Name="txtSubUpdatedAt"
+                                    FontSize="12"
+                                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                                    Text="{DynamicResource V2F_S067}"
+                                    TextWrapping="Wrap" />
+                                <CheckBox
+                                    x:Name="chkUpdateSubViaProxy"
+                                    HorizontalAlignment="Left"
+                                    FontSize="11.5"
+                                    Foreground="{DynamicResource V2FluxMutedBrush}"
+                                    Content="{DynamicResource V2F_S068}"
+                                    ToolTip.Tip="{DynamicResource V2F_UpdateSubProxyTip}" />
+                                <Button
+                                    x:Name="btnUpdateSub"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    Classes="v2f-btn-accent"
+                                    FontSize="13.5"
+                                    FontWeight="SemiBold"
+                                    Content="{DynamicResource V2F_S069}" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </Border>

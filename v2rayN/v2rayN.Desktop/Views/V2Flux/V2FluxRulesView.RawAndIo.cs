@@ -236,9 +236,9 @@ public partial class V2FluxRulesView
             var text = CurrentDocumentText();
             var global = _globalRules;
             var host = V2FluxHost.Current;
-            var yaml = global
+            var yaml = await Task.Run(() => global
                 ? host.BuildPreviewMihomoConfig(userRulesText: null, globalRulesText: text)
-                : host.BuildPreviewMihomoConfig(text);
+                : host.BuildPreviewMihomoConfig(text));
             var beforeStart = false;
             if (yaml is null)
             {
@@ -253,10 +253,10 @@ public partial class V2FluxRulesView
                     NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_ManagedPreview"));
                     return;
                 }
-                yaml = host.BuildPreviewMihomoConfig(
+                yaml = await Task.Run(() => host.BuildPreviewMihomoConfig(
                     activeProfile,
                     userRulesText: global ? null : text,
-                    globalRulesText: global ? text : null);
+                    globalRulesText: global ? text : null));
                 if (yaml is null)
                 {
                     NoticeManager.Instance.SendMessageEx(Loc.Get("V2F_MissingSource"));

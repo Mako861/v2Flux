@@ -122,6 +122,16 @@
                         FontSize="11.5"
                         Foreground="{DynamicResource V2FluxDimBrush}"
                         Text="{DynamicResource V2F_S383}" />
+                    <ScrollViewer
+                        x:Name="svTrayServerPages"
+                        IsVisible="False"
+                        HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Disabled">
+                        <StackPanel
+                            x:Name="pnlTrayServerPages"
+                            Orientation="Horizontal"
+                            Spacing="4" />
+                    </ScrollViewer>
                     <ComboBox
                         x:Name="cmbTrayServer"
                         Height="34"

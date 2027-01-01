@@ -1,17 +1,38 @@
 #nullable enable
 using System.Collections.ObjectModel;
+using ReactiveUI;
 using V2Flux.Core;
 using Loc = v2rayN.Desktop.Common.V2FluxLocalization;
 
 namespace v2rayN.Desktop.Views.V2Flux;
 
-internal sealed class V2FluxRulesState
+internal sealed class V2FluxRulesState : ReactiveObject
 {
     private readonly RuleDraft[] _drafts = [new(), new()];
-    internal bool Global { get; set; }
-    internal RuleDraft Draft => _drafts[Global ? 1 : 0];
+    private bool _global;
+    private string _search = string.Empty;
+
+    internal bool Global
+    {
+        get => _global;
+        set
+        {
+            if (this.RaiseAndSetIfChanged(ref _global, value) == value)
+            {
+                this.RaisePropertyChanged(nameof(Draft));
+            }
+        }
+    }
+
+    internal RuleDraft Draft => _drafts[_global ? 1 : 0];
+    internal bool HasUnsavedChanges => _drafts.Any(d => d.IsDirty);
     internal ObservableCollection<RuleRow> Rows { get; } = [];
-    internal string Search { get; set; } = string.Empty;
+
+    internal string Search
+    {
+        get => _search;
+        set => this.RaiseAndSetIfChanged(ref _search, value);
+    }
 
     internal (int Enabled, int Total, int Errors) CountRules()
     {

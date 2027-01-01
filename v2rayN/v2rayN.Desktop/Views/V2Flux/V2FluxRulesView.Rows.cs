@@ -39,6 +39,10 @@ public partial class V2FluxRulesView
 
     private async Task<(bool Added, string Message)> AddAndSaveProcessRuleAsync(UserRule rule)
     {
+        if (_saving)
+        {
+            return (false, Loc.Get("V2F_SavingWait"));
+        }
         if (_rawMode)
         {
             LoadFromText(GetRawText());

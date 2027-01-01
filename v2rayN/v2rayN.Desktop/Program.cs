@@ -72,7 +72,7 @@ internal class Program
             }
         }
 
-        if (Utils.IsWindows() && !ServiceLib.V2Flux.Security.FileAclHelper.IsCurrentProcessAdministrator() && IsConfigAccessDenied())
+        if (!ServiceLib.V2Flux.Security.FileAclHelper.IsCurrentProcessAdministrator() && IsConfigAccessDenied())
         {
             ShowElevationRequiredMessage();
             return false;
@@ -85,7 +85,7 @@ internal class Program
                 return false;
             }
         }
-        catch (UnauthorizedAccessException) when (Utils.IsWindows() && !ServiceLib.V2Flux.Security.FileAclHelper.IsCurrentProcessAdministrator())
+        catch (UnauthorizedAccessException) when (!ServiceLib.V2Flux.Security.FileAclHelper.IsCurrentProcessAdministrator())
         {
             ShowElevationRequiredMessage();
             return false;
@@ -156,6 +156,11 @@ internal class Program
         {
             _ = MessageBoxW(IntPtr.Zero, message, title, 0x00000030u); // MB_OK | MB_ICONWARNING
         }
+        else
+        {
+            Console.Error.WriteLine(message);
+            Logging.SaveLog($"Program: {message}");
+        }
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -166,7 +171,7 @@ internal class Program
     {
         var builder = AppBuilder.Configure<App>()
            .UsePlatformDetect()
-           .With(new SkiaOptions { MaxGpuResourceSizeBytes = 24 * 1024 * 1024 })
+           .With(new SkiaOptions { MaxGpuResourceSizeBytes = 10 * 1024 * 1024 })
            //.WithInterFont()
            .WithFontByDefault()
 #if DEBUG

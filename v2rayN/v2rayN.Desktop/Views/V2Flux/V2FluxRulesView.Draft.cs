@@ -14,9 +14,11 @@ internal sealed class RuleDraft
     internal string? Baseline { get; set; }
     internal string CleanText { get; set; } = string.Empty;
 
+    internal bool IsDirty => Baseline is not null &&
+        (Raw ? Document.Text : UserRulesDocument.Serialize(Entries)) != CleanText;
+
     internal bool ShouldReload(string persisted)
-        => Baseline is null || (Baseline != persisted &&
-            (Raw ? Document.Text : UserRulesDocument.Serialize(Entries)) == CleanText);
+        => Baseline is null || (Baseline != persisted && !IsDirty);
 
     internal void Reset(string persisted)
     {

@@ -24,6 +24,8 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
     private V2FluxBackupAndRestoreView? _backupAndRestoreView;
     private V2FluxSubscriptionWorkflowView? _subscriptionWorkflowView;
     private bool _blCloseByUser;
+    private bool _shutdownInProgress;
+    private DispatcherTimer? _healthTimer;
 
     private V2FluxMsgView? _msgView;
     private ClashConnectionsView? _clashConnectionsView;
@@ -158,6 +160,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
 
             var healthTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             healthTimer.Tick += (_, _) => status.RefreshHealth();
+            _healthTimer = healthTimer;
             healthTimer.Start();
             new TimerStopDisposable(healthTimer).DisposeWith(disposables);
             status.RefreshHealth();
@@ -169,7 +172,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
             AppEvents.SendSnackMsgRequested
                 .AsObservable()
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
-                .Subscribe(async content => await DelegateSnackMsg(content))
+                .Subscribe(content => V2FluxUiAction.Dispatch(() => DelegateSnackMsg(content)))
                 .DisposeWith(disposables);
 
             AppEvents.AppExitRequested
@@ -244,10 +247,11 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         }
     }
 
-    protected override async void OnClosing(WindowClosingEventArgs e)
+    protected override void OnClosing(WindowClosingEventArgs e)
     {
         if (_blCloseByUser)
         {
+            base.OnClosing(e);
             return;
         }
 
@@ -262,7 +266,12 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
                     break;
 
                 case WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown:
-                    await AppManager.Instance.AppExitAsync(false);
+                    e.Cancel = true;
+                    if (!_shutdownInProgress)
+                    {
+                        _shutdownInProgress = true;
+                        V2FluxUiAction.Dispatch(CompleteGracefulShutdownAsync);
+                    }
                     break;
             }
         }
@@ -274,10 +283,37 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         base.OnClosing(e);
     }
 
+    private async Task CompleteGracefulShutdownAsync()
+    {
+        try
+        {
+            V2FluxTrayMenuBuilder.ClosePopup();
+            await AppManager.Instance.AppExitAsync(false);
+        }
+        catch (Exception ex)
+        {
+            Logging.SaveLog("CompleteGracefulShutdownAsync", ex);
+        }
+        finally
+        {
+            _blCloseByUser = true;
+            AppManager.Instance.Shutdown(true);
+        }
+    }
+
     private void MainWindow_KeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Handled)
+        {
+            return;
+        }
         if (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
         {
+            var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+            if (focused is TextBox or AvaloniaEdit.Editing.TextArea)
+            {
+                return;
+            }
             switch (e.Key)
             {
                 case Key.V:
@@ -335,6 +371,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
 
     private void Shutdown(bool obj)
     {
+        V2FluxTrayMenuBuilder.ClosePopup();
         if (obj)
         {
             V2FluxWindowsRestartManager.Unregister();
@@ -364,15 +401,32 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Activate();
             Focus();
+            _healthTimer?.Start();
+            StatusBarViewModel.Instance.RefreshHealth();
+            _homeView?.SetWindowVisible(true);
+            _monitoringView?.SetWindowVisible(true);
+            if (mainSectionHost.Content is null)
+            {
+                SelectNavTabCore(_activeNavIndex);
+            }
         }
         else
         {
             if (Utils.IsLinux() && _config.UiItem.Hide2TrayWhenClose == false)
             {
                 WindowState = WindowState.Minimized;
+                _healthTimer?.Stop();
+                _homeView?.SetWindowVisible(false);
+                _monitoringView?.SetWindowVisible(false);
+                UnloadSecondaryViewsOnTrayHide();
+                TrimWorkingSetInBackground();
                 return;
             }
             foreach (var ownedWindow in OwnedWindows) ownedWindow.Close();
+            _healthTimer?.Stop();
+            _homeView?.SetWindowVisible(false);
+            _monitoringView?.SetWindowVisible(false);
+            UnloadSecondaryViewsOnTrayHide();
             Hide();
             TrimWorkingSetInBackground();
         }
@@ -383,21 +437,39 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool SetProcessWorkingSetSize(nint hProcess, nint dwMinimumWorkingSetSize, nint dwMaximumWorkingSetSize);
 
+    private static int _trimInFlight;
+
     private static void TrimWorkingSetInBackground()
     {
-        try
+        if (Interlocked.Exchange(ref _trimInFlight, 1) != 0)
         {
-            GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
-            if (Utils.IsWindows())
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            try
             {
-                using var current = System.Diagnostics.Process.GetCurrentProcess();
-                SetProcessWorkingSetSize(current.Handle, -1, -1);
+                System.Runtime.GCSettings.LargeObjectHeapCompactionMode =
+                    System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+                GC.WaitForPendingFinalizers();
+                GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+                if (Utils.IsWindows())
+                {
+                    using var current = System.Diagnostics.Process.GetCurrentProcess();
+                    SetProcessWorkingSetSize(current.Handle, -1, -1);
+                }
             }
-        }
-        catch
-        {
-            // Best-effort trim while hidden in tray.
-        }
+            catch
+            {
+                // Best-effort trim while hidden in tray.
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _trimInFlight, 0);
+            }
+        });
     }
 
     protected override void OnLoaded(object? sender, RoutedEventArgs e)

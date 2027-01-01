@@ -20,7 +20,6 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
     private readonly ObservableCollection<ServerCardRow> _serverRows = [];
     private readonly List<IDisposable> _rowSubscriptions = [];
     private bool _updatingOrb;
-    private bool _updatingKillSwitch;
     private bool _updatingRoutingCombo;
     private bool _updatingSubCombo;
     private bool _syncingSelection;
@@ -32,6 +31,9 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
     private Border? _dragSourceBorder;
     private Border? _dragHighlightBorder;
     private int _responsiveMode = -1;
+    private int _serverCardsRebuildPending;
+    private bool _windowVisible = true;
+    private DispatcherTimer? _durationTimer;
     private readonly V2FluxHomeState _home;
     private readonly Action<string> _reportError;
     private static readonly Cursor DragReorderCursor = new(StandardCursorType.SizeNorthSouth);
@@ -73,9 +75,9 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
 
         btnVpnPower.IsCheckedChanged += BtnVpnPower_IsCheckedChanged;
-        btnKsOff.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetKillSwitchModeAsync(KillSwitchMode.Off));
-        btnKsTunnel.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetKillSwitchModeAsync(KillSwitchMode.TunnelOnly));
-        btnKsStrict.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetKillSwitchModeAsync(KillSwitchMode.Strict));
+        btnKsOff.Click += (_, _) => V2FluxUiAction.Dispatch(() => V2FluxKillSwitchUiActions.SetModeAsync(KillSwitchMode.Off, "Home.SetKillSwitchMode", ApplyKillSwitchModeVisual, UpdateHeroAndBanner));
+        btnKsTunnel.Click += (_, _) => V2FluxUiAction.Dispatch(() => V2FluxKillSwitchUiActions.SetModeAsync(KillSwitchMode.TunnelOnly, "Home.SetKillSwitchMode", ApplyKillSwitchModeVisual, UpdateHeroAndBanner));
+        btnKsStrict.Click += (_, _) => V2FluxUiAction.Dispatch(() => V2FluxKillSwitchUiActions.SetModeAsync(KillSwitchMode.Strict, "Home.SetKillSwitchMode", ApplyKillSwitchModeVisual, UpdateHeroAndBanner));
         btnBannerDisarmKs.Click += BtnDisarmKs_Click;
         btnDisarmKs.Click += BtnDisarmKs_Click;
         btnCheckConn.Click += BtnCheckConn_Click;
@@ -98,7 +100,8 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             var dlg = new V2FluxServerListActionsWindow(
                 ViewModel,
                 onOpenWorkflow: () => OpenSubscriptionWorkflowRequested?.Invoke(),
-                onOpenSubSettings: () => NavigateToSettingsSubsRequested?.Invoke());
+                onOpenSubSettings: () => NavigateToSettingsSubsRequested?.Invoke(),
+                onTestResultsCleared: UpdateActiveServerPill);
             if (TopLevel.GetTopLevel(this) is Window owner)
             {
                 await dlg.ShowDialog(owner);
@@ -441,12 +444,19 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
                 .DisposeWith(disposables);
 
             void OnProfilesChanged(object? sender, NotifyCollectionChangedEventArgs e)
-                => updates.Post(() =>
+            {
+                if (Interlocked.Exchange(ref _serverCardsRebuildPending, 1) != 0)
                 {
+                    return;
+                }
+                updates.Post(() =>
+                {
+                    Interlocked.Exchange(ref _serverCardsRebuildPending, 0);
                     RebuildServerCards();
                     UpdateSubscriptionCard();
                     UpdateActiveServerPill();
                 });
+            }
 
             void OnSubscriptionUpdated(string? updatedSubId)
                 => updates.Post(() =>
@@ -461,17 +471,27 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
             {
                 mainViewModel.SubscriptionUpdated -= OnSubscriptionUpdated;
                 pvm.ProfileItems.CollectionChanged -= OnProfilesChanged;
+                Interlocked.Exchange(ref _serverCardsRebuildPending, 0);
             }).DisposeWith(disposables);
 
-            // Connection duration timer
+            // Connection duration timer (paused while window is hidden in tray;
+            // exact elapsed time is always recomputed from _home.ConnectedSince).
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             void OnTick(object? sender, EventArgs args) => UpdateConnectionTimer();
             timer.Tick += OnTick;
-            timer.Start();
+            _durationTimer = timer;
+            if (_windowVisible)
+            {
+                timer.Start();
+            }
             new ActionDisposable(() =>
             {
                 timer.Stop();
                 timer.Tick -= OnTick;
+                if (ReferenceEquals(_durationTimer, timer))
+                {
+                    _durationTimer = null;
+                }
             }).DisposeWith(disposables);
 
             RebuildServerCards();
@@ -777,40 +797,6 @@ public partial class V2FluxHomeView : ReactiveUserControl<MainWindowViewModel>
         if (StatusBarViewModel.Instance.EnableTun != target)
         {
             StatusBarViewModel.Instance.EnableTun = target;
-        }
-    }
-
-    private async Task SetKillSwitchModeAsync(KillSwitchMode target)
-    {
-        if (_updatingKillSwitch)
-        {
-            return;
-        }
-        var current = V2FluxHost.Guard.KillSwitchMode;
-        if (target == current)
-        {
-            return;
-        }
-        _updatingKillSwitch = true;
-        ApplyKillSwitchModeVisual(target);
-        try
-        {
-            var result = await V2FluxHost.Guard.SetKillSwitchModeAsync(target);
-            StatusBarViewModel.Instance.RefreshKillSwitchStatus();
-            if (!result.Success && !string.IsNullOrWhiteSpace(result.Msg))
-            {
-                NoticeManager.Instance.SendMessageEx(result.Msg);
-            }
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog("Home.SetKillSwitchMode", ex);
-            NoticeManager.Instance.SendMessageEx(ex.Message);
-        }
-        finally
-        {
-            _updatingKillSwitch = false;
-            UpdateHeroAndBanner();
         }
     }
 

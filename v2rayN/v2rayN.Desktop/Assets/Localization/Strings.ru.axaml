@@ -227,7 +227,7 @@
     <sys:String x:Key="V2F_S221">Подписки (режим по умолчанию)</sys:String>
     <sys:String x:Key="V2F_S222">Какой формат и User-Agent использовать для всех новых подписок.</sys:String>
     <sys:String x:Key="V2F_S223">v2Flux (по умолчанию)</sys:String>
-    <sys:String x:Key="V2F_S224">Управляемый режим Mihomo → Xray. Поддерживает правила и заголовки sub-http.txt.</sys:String>
+    <sys:String x:Key="V2F_S224">Управляемый режим Mihomo → Xray.</sys:String>
     <sys:String x:Key="V2F_S225">v2RayN (классический)</sys:String>
     <sys:String x:Key="V2F_S226">Штатная логика v2RayN 8.0.6 с UA v2rayN/8.0.6.</sys:String>
     <sys:String x:Key="V2F_S227">Спрашивать для каждой</sys:String>
@@ -254,7 +254,10 @@
     <sys:String x:Key="V2F_S248">Локальная папка со снимками запусков.</sys:String>
     <sys:String x:Key="V2F_S249">Открыть папку</sys:String>
     <sys:String x:Key="V2F_S250">Настройки приложения</sys:String>
-    <sys:String x:Key="V2F_S251">Поведение окна, автозапуск, внешний вид, язык и региональные пресеты.</sys:String>
+    <sys:String x:Key="V2F_S251">Автозапуск, трей, сбор статистики, обновление Geo-файлов и региональные пресеты.</sys:String>
+    <sys:String x:Key="V2F_SettingsUiTab">Интерфейс</sys:String>
+    <sys:String x:Key="V2F_SettingsUiTitle">Настройки интерфейса</sys:String>
+    <sys:String x:Key="V2F_SettingsUiDesc">Отображение блоков на главной, поведение списка серверов, язык, шрифт и тема.</sys:String>
     <sys:String x:Key="V2F_S252">Автозапуск с системой</sys:String>
     <sys:String x:Key="V2F_S253">Запускать v2Flux при входе в ОС.</sys:String>
     <sys:String x:Key="V2F_S254">Скрывать в трей при закрытии окна</sys:String>
@@ -542,6 +545,24 @@
     <sys:String x:Key="V2F_QuotaUsed">{0:0.#} ГБ</sys:String>
     <sys:String x:Key="V2F_QuotaTotal">из {0:0.#} ГБ ({1:0}%)</sys:String>
     <sys:String x:Key="V2F_Unlimited">Безлимит</sys:String>
+    <sys:String x:Key="V2F_UnitB">Б</sys:String>
+    <sys:String x:Key="V2F_UnitKB">КБ</sys:String>
+    <sys:String x:Key="V2F_UnitMB">МБ</sys:String>
+    <sys:String x:Key="V2F_UnitGB">ГБ</sys:String>
+    <sys:String x:Key="V2F_UnitTB">ТБ</sys:String>
+    <sys:String x:Key="V2F_TrafficUsedTip">Использовано: {0}</sys:String>
+    <sys:String x:Key="V2F_TrafficRemainingTip">Осталось: {0}</sys:String>
+    <sys:String x:Key="V2F_TrafficLimitTip">Лимит: {0}</sys:String>
+    <sys:String x:Key="V2F_TrafficUnlimitedTip">Безлимитный трафик</sys:String>
+    <sys:String x:Key="V2F_SubTrafficDisplayTitle">Отображение трафика подписки</sys:String>
+    <sys:String x:Key="V2F_SubTrafficDisplayDesc">Где показывать полосу трафика из заголовка подписки на Главной.</sys:String>
+    <sys:String x:Key="V2F_SubTrafficUnderButton">Под кнопкой</sys:String>
+    <sys:String x:Key="V2F_SubTrafficInSubCard">В блоке подписки</sys:String>
+    <sys:String x:Key="V2F_SubTrafficBoth">Оба</sys:String>
+    <sys:String x:Key="V2F_SubTrafficHideUnlimited">Скрыть если безлимитно</sys:String>
+    <sys:String x:Key="V2F_ClearAllTestsTitle">Очистить результаты тестов</sys:String>
+    <sys:String x:Key="V2F_ClearAllTestsDesc">Сбросить пинг, UDP и скорость для всех конфигураций</sys:String>
+    <sys:String x:Key="V2F_ClearAllTestsDone">Результаты тестов очищены.</sys:String>
     <sys:String x:Key="V2F_DaysLeft">Осталось {0} дн.</sys:String>
     <sys:String x:Key="V2F_Expired">Истекла</sys:String>
     <sys:String x:Key="V2F_NoExpiry">Бессрочно</sys:String>
@@ -620,6 +641,8 @@
     <sys:String x:Key="V2F_ApplyRestart">Применить и перезапустить ядра</sys:String>
     <sys:String x:Key="V2F_PendingCore">Есть неприменённые изменения ядер</sys:String>
     <sys:String x:Key="V2F_SaveError">Ошибка сохранения</sys:String>
+    <sys:String x:Key="V2F_SavingWait">Сохранение уже выполняется. Подождите.</sys:String>
+    <sys:String x:Key="V2F_InvalidCoreNumber">Некорректное значение в поле «{0}».</sys:String>
     <sys:String x:Key="V2F_Applied">Применено</sys:String>
     <sys:String x:Key="V2F_Error">Ошибка: {0}</sys:String>
     <sys:String x:Key="V2F_WriteError">Ошибка сохранения.</sys:String>
@@ -798,4 +821,15 @@
     <sys:String x:Key="V2F_HelpSectionAbout">О ПРОГРАММЕ</sys:String>
     <sys:String x:Key="V2F_HelpAntiBypassTitle">Защита от обхода TUN (Anti-Bypass)</sys:String>
     <sys:String x:Key="V2F_HelpAntiBypassBody" xml:space="preserve">• Пока VPN активен, системный фильтр (WFP / nftables) блокирует попытки программ выйти в сеть мимо туннеля.&#10;&#10;• В первые ~15 секунд после запуска ПК или включения VPN программы, стартовавшие раньше туннеля (Steam, службы Windows, Store-приложения), могут доигрывать старые сокеты через физический адаптер. WFP отсекает их тихо (без всплывающих тостов, с записью в «Мониторинг»), чтобы программы безопасно переподключились внутри VPN – это нормально и не вредит приложениям.&#10;&#10;• После прогрева любая попытка обхода показывает уведомление и фиксируется в «Мониторинг → Изоляция приложений».</sys:String>
+    <sys:String x:Key="V2F_TunFullNatTitle">Полный NAT (игры и голосовой чат)</sys:String>
+    <sys:String x:Key="V2F_TunFullNatDesc">Включайте, если в играх с голосовым чатом не работает голос через VPN. Может снижать точность правил для торрентов и P2P.</sys:String>
+    <sys:String x:Key="V2F_MemKicker">ПОТРЕБЛЕНИЕ ОЗУ</sys:String>
+    <sys:String x:Key="V2F_MemTitle">Память процессов</sys:String>
+    <sys:String x:Key="V2F_MemTotal">Всего: {0}</sys:String>
+    <sys:String x:Key="V2F_MemUiLabel">Интерфейс</sys:String>
+    <sys:String x:Key="V2F_MemNotRunning">Не запущен</sys:String>
+    <sys:String x:Key="V2F_MemHideTip">Скрыть потребление ОЗУ и остановить опрос</sys:String>
+    <sys:String x:Key="V2F_MemShowTip">Показать потребление ОЗУ</sys:String>
+    <sys:String x:Key="V2F_HelpMemoryTitle">Потребление ОЗУ и сворачивание в трей</sys:String>
+    <sys:String x:Key="V2F_HelpMemoryBody" xml:space="preserve">• В разделе «Мониторинг» отображается активная частная память процессов (Private Working Set, как в Диспетчере задач Windows) для интерфейса, Xray и Mihomo.&#10;&#10;• При нажатии ЛКМ по иконке в трее окно скрывается, останавливаются таймеры UI, выгружаются неиспользуемые вкладки («Справка», «Настройки» и «Правила», если в них нет несохранённых изменений), а память сжимается и возвращается системе. Само VPN-соединение и ядра продолжают работать без прерываний.&#10;&#10;• Кнопка с глазиком рядом с карточкой ОЗУ в «Мониторинге» скрывает показатели и полностью останавливает опрос памяти.</sys:String>
 </ResourceDictionary>

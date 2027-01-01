@@ -21,13 +21,19 @@ public partial class V2FluxTrayPopupWindow : Window
         public override string ToString() => Label;
     }
 
+    public const int ServerPageSize = 50;
+
     private readonly Application _app = null!;
     private readonly EventHandler _onAddFromClipboard = null!;
     private readonly EventHandler _onExit = null!;
     private bool _updatingUi;
     private bool _switchingServer;
     private bool _allowClose;
+    private int _serverPageIndex;
+    private string? _serverPageSubId;
+    private bool _userSelectedServerPage;
     private DateTimeOffset _lastDeactivatedHideUtc = DateTimeOffset.MinValue;
+    private Action? _cancelPendingSubRefresh;
 
     // Avalonia XAML loader requires a public parameterless constructor.
     public V2FluxTrayPopupWindow()
@@ -144,6 +150,8 @@ public partial class V2FluxTrayPopupWindow : Window
 
     public void ForceClose()
     {
+        _cancelPendingSubRefresh?.Invoke();
+        _cancelPendingSubRefresh = null;
         _allowClose = true;
         Close();
     }
@@ -154,9 +162,25 @@ public partial class V2FluxTrayPopupWindow : Window
     internal bool WasHiddenByDeactivateWithin(TimeSpan threshold, DateTimeOffset? nowUtc = null)
         => ShouldSuppressReopen(IsVisible, _lastDeactivatedHideUtc, nowUtc ?? DateTimeOffset.UtcNow, threshold);
 
+    public static (int PageIndex, int PageCount, int StartIndex, int Count) ComputeServerPageRange(
+        int totalCount, int pageSize, int requestedPage, int activeIndex, bool followActive)
+    {
+        if (totalCount <= 0 || pageSize <= 0)
+        {
+            return (0, 0, 0, 0);
+        }
+        var pageCount = (totalCount + pageSize - 1) / pageSize;
+        var page = followActive && activeIndex >= 0 ? activeIndex / pageSize : requestedPage;
+        page = Math.Clamp(page, 0, pageCount - 1);
+        var start = page * pageSize;
+        var count = Math.Min(pageSize, totalCount - start);
+        return (page, pageCount, start, count);
+    }
+
     public void ShowNearTray()
     {
         _lastDeactivatedHideUtc = DateTimeOffset.MinValue;
+        _userSelectedServerPage = false;
         RefreshState();
         PositionNearTray();
         Show();
@@ -233,19 +257,60 @@ public partial class V2FluxTrayPopupWindow : Window
             cmbTraySub.SelectedItem = selectedSubChoice ?? subChoices.FirstOrDefault();
             cmbTraySub.IsEnabled = subChoices.Count > 0;
 
-            // Servers ComboBox
+            // Servers ComboBox (paginated tabs when > ServerPageSize)
             var srvChoices = new List<ServerChoice>();
             ServerChoice? selectedSrvChoice = null;
+            var currentSubId = config.SubIndexId ?? string.Empty;
+            if (!string.Equals(_serverPageSubId, currentSubId, StringComparison.Ordinal))
+            {
+                _serverPageSubId = currentSubId;
+                _userSelectedServerPage = false;
+            }
             if (pvm is not null)
             {
-                var list = pvm.ProfileItems.Take(50).ToList();
-                var active = pvm.ProfileItems.FirstOrDefault(p => p.IsActive);
-                if (active is not null && list.All(p => p.IndexId != active.IndexId))
+                var allProfiles = pvm.ProfileItems.ToList();
+                var activeIndex = allProfiles.FindIndex(p => p.IsActive);
+                var range = ComputeServerPageRange(
+                    allProfiles.Count,
+                    ServerPageSize,
+                    _serverPageIndex,
+                    activeIndex,
+                    followActive: !_userSelectedServerPage);
+                _serverPageIndex = range.PageIndex;
+
+                pnlTrayServerPages.Children.Clear();
+                svTrayServerPages.IsVisible = range.PageCount > 1;
+                if (range.PageCount > 1)
                 {
-                    list.Insert(0, active);
+                    for (var page = 0; page < range.PageCount; page++)
+                    {
+                        var pageIndex = page;
+                        var pStart = page * ServerPageSize + 1;
+                        var pEnd = Math.Min(allProfiles.Count, (page + 1) * ServerPageSize);
+                        var btn = new Button
+                        {
+                            Content = $"{pStart}–{pEnd}",
+                            Padding = new Avalonia.Thickness(7, 2),
+                            FontSize = 11,
+                        };
+                        btn.Classes.Add("v2f-nav-tab");
+                        if (page == range.PageIndex)
+                        {
+                            btn.Classes.Add("active");
+                        }
+                        btn.Click += (_, _) =>
+                        {
+                            _serverPageIndex = pageIndex;
+                            _userSelectedServerPage = true;
+                            RefreshState();
+                        };
+                        pnlTrayServerPages.Children.Add(btn);
+                    }
                 }
-                foreach (var profile in list)
+
+                for (var i = range.StartIndex; i < range.StartIndex + range.Count; i++)
                 {
+                    var profile = allProfiles[i];
                     var name = V2FluxDisplayHelpers.StripLeadingFlag(profile.Remarks);
                     if (string.IsNullOrWhiteSpace(name)) name = profile.Address ?? Loc.Get("V2F_S150");
                     if (profile.Delay > 0) name = Loc.Format("V2F_TrayDelay", name, profile.Delay);
@@ -257,8 +322,13 @@ public partial class V2FluxTrayPopupWindow : Window
                     }
                 }
             }
+            else
+            {
+                pnlTrayServerPages.Children.Clear();
+                svTrayServerPages.IsVisible = false;
+            }
             cmbTrayServer.ItemsSource = srvChoices;
-            cmbTrayServer.SelectedItem = selectedSrvChoice ?? srvChoices.FirstOrDefault();
+            cmbTrayServer.SelectedItem = selectedSrvChoice;
             cmbTrayServer.IsEnabled = srvChoices.Count > 0;
         }
         finally
@@ -388,21 +458,38 @@ public partial class V2FluxTrayPopupWindow : Window
             : null;
         if (mainVm?.ProfilesViewModel is { } profilesVm)
         {
+            _cancelPendingSubRefresh?.Invoke();
+            _cancelPendingSubRefresh = null;
             var items = profilesVm.ProfileItems;
             System.Collections.Specialized.NotifyCollectionChangedEventHandler? handler = null;
+            DispatcherTimer? fallbackTimer = null;
             var completed = 0;
+            void Cleanup()
+            {
+                fallbackTimer?.Stop();
+                if (handler is not null)
+                {
+                    items.CollectionChanged -= handler;
+                }
+            }
+            void CancelPending()
+            {
+                if (Interlocked.Exchange(ref completed, 1) == 0)
+                {
+                    Cleanup();
+                }
+            }
             void Complete()
             {
                 if (Interlocked.Exchange(ref completed, 1) != 0)
                 {
                     return;
                 }
-                if (handler is not null)
-                {
-                    items.CollectionChanged -= handler;
-                }
+                Cleanup();
+                _cancelPendingSubRefresh = null;
                 Dispatcher.UIThread.Post(RefreshState);
             }
+            _cancelPendingSubRefresh = CancelPending;
             handler = (_, args) =>
             {
                 if (args.Action != System.Collections.Specialized.NotifyCollectionChangedAction.Reset || items.Count > 0)
@@ -412,14 +499,24 @@ public partial class V2FluxTrayPopupWindow : Window
             };
             items.CollectionChanged += handler;
             profilesVm.SelectedSub = choice.Model;
-            DispatcherTimer.RunOnce(Complete, TimeSpan.FromMilliseconds(500));
+            if (Volatile.Read(ref completed) == 0)
+            {
+                fallbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                fallbackTimer.Tick += (_, _) => Complete();
+                fallbackTimer.Start();
+            }
         }
     }
 
     private void CmbTrayServer_SelectionChanged(object? sender, SelectionChangedEventArgs e) => V2FluxUiAction.Dispatch(async () =>
     {
-        if (_updatingUi || _switchingServer || cmbTrayServer.SelectedItem is not ServerChoice choice)
+        if (_updatingUi || cmbTrayServer.SelectedItem is not ServerChoice choice)
         {
+            return;
+        }
+        if (_switchingServer)
+        {
+            Dispatcher.UIThread.Post(RefreshState);
             return;
         }
         var mainVm = (_app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is MainWindow mw
@@ -433,6 +530,7 @@ public partial class V2FluxTrayPopupWindow : Window
         try
         {
             await mainVm.ProfilesViewModel.SetDefaultServer(choice.IndexId);
+            _userSelectedServerPage = false;
             RefreshState();
         }
         catch (Exception ex)

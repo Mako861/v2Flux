@@ -196,6 +196,31 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+
+                <Border Classes="v2f-card" Padding="16">
+                    <StackPanel Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Border Classes="v2f-prot-ico">
+                                <PathIcon Width="17" Height="17" Data="M2 7h20v10H2V7zm3 3v4h2v-4H5zm4 0v4h2v-4H9zm4 0v4h2v-4h-2zm4 0v4h2v-4h-2zM5 4h2v2H5V4zm4 0h2v2H9V4zm4 0h2v2h-2V4zm4 0h2v2h-2V4zM5 18h2v2H5v-2zm4 0h2v2H9v-2zm4 0h2v2h-2v-2zm4 0h2v2h-2v-2z" Foreground="{DynamicResource V2FluxAccentBrush}" />
+                            </Border>
+                            <TextBlock
+                                x:Name="txtHelpMemoryTitle"
+                                VerticalAlignment="Center"
+                                FontSize="15"
+                                FontWeight="SemiBold"
+                                Foreground="{DynamicResource V2FluxTextStrongBrush}"
+                                Text="{DynamicResource V2F_HelpMemoryTitle}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock
+                            x:Name="txtHelpMemoryBody"
+                            FontSize="12.5"
+                            LineHeight="18.5"
+                            Foreground="{DynamicResource V2FluxMutedBrush}"
+                            Text="{DynamicResource V2F_HelpMemoryBody}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
 
             <!-- Section 3: About -->
@@ -214,7 +239,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                 <TextBlock FontSize="{StaticResource V2FluxFontSectionTitle}" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="v2Flux" />
                                 <Border Classes="v2f-pill" VerticalAlignment="Center">
-                                    <TextBlock x:Name="txtVersion" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource V2FluxMutedBrush}" Text="v0.1.12" />
+                                    <TextBlock x:Name="txtVersion" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource V2FluxMutedBrush}" Text="v0.1.13" />
                                 </Border>
                             </StackPanel>
                             <TextBlock

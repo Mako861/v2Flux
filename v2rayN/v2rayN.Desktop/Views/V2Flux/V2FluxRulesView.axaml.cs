@@ -28,6 +28,9 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
     private bool _forceShowV2RayN;
     private bool _updatingRoutingCombo;
     private readonly DispatcherTimer _rawTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private readonly DispatcherTimer _searchTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
+
+    public bool HasUnsavedChanges => _saving || _rules.HasUnsavedChanges;
 
     public IReadOnlyList<string> RuleTypes { get; } = UserRuleTextParser.SupportedTypes
         .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
@@ -88,14 +91,6 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
         btnAddRule.Click += (_, _) => V2FluxUiAction.Dispatch(() => OpenAddRuleDialogAsync());
         btnViewGuardRules.Click += (_, _) => V2FluxUiAction.Dispatch(ShowMandatoryGuardDialogAsync);
         RefreshMandatoryGuardBanner();
-        Loc.Watch(this, RefreshMandatoryGuardBanner);
-        AttachedToVisualTree += (_, _) =>
-        {
-            GuardRegistry.Default.Changed -= OnGuardRegistryChanged;
-            GuardRegistry.Default.Changed += OnGuardRegistryChanged;
-            RefreshMandatoryGuardBanner();
-        };
-        DetachedFromVisualTree += (_, _) => GuardRegistry.Default.Changed -= OnGuardRegistryChanged;
         btnRulesHelp.Click += (_, _) => V2FluxUiAction.Dispatch(async () =>
         {
             if (TopLevel.GetTopLevel(this) is Window owner)
@@ -129,6 +124,7 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
             _forceShowV2Flux = false;
             _forceShowV2RayN = true;
             UpdateDynamicModeVisibility();
+            V2FluxUiAction.Dispatch(RefreshClassicRoutingComboAsync);
         };
         btnToggleV2FluxEditor.Click += (_, _) =>
         {
@@ -141,16 +137,27 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
             {
                 return;
             }
-            if (!ReferenceEquals(StatusBarViewModel.Instance.SelectedRouting, item))
+            if (!StatusBarViewModel.Instance.IsV2FluxRoutingMode)
             {
-                StatusBarViewModel.Instance.SelectedRouting = item;
+                if (!ReferenceEquals(StatusBarViewModel.Instance.SelectedRouting, item))
+                {
+                    StatusBarViewModel.Instance.SelectedRouting = item;
+                }
+                return;
             }
+            V2FluxUiAction.Dispatch(() => SaveClassicDefaultRoutingAsync(item));
         };
 
-        txtSearch.TextChanged += (_, _) =>
+        _searchTimer.Tick += (_, _) =>
         {
+            _searchTimer.Stop();
             _rules.Search = txtSearch.Text?.Trim() ?? string.Empty;
             RebuildRows();
+        };
+        txtSearch.TextChanged += (_, _) =>
+        {
+            _searchTimer.Stop();
+            _searchTimer.Start();
         };
         gridRules.SelectionChanged += (_, _) => UpdateDuplicateButton();
         gridRules.CellEditEnded += (_, _) => UpdateStatus();
@@ -164,6 +171,7 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
 
         Loc.Watch(this, () =>
         {
+            RefreshMandatoryGuardBanner();
             RefreshPlacementChoices();
             RefreshActiveRulesPolicyChoices();
             btnToggleRaw.Content = Loc.Get(_rawMode ? "V2F_Table" : "V2F_S128");
@@ -196,24 +204,39 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
 
             status.WhenAnyValue(x => x.SelectedRouting)
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
-                .Subscribe(item =>
-                {
-                    _updatingRoutingCombo = true;
-                    try
-                    {
-                        cmbV2RayNRouting.ItemsSource = status.RoutingItems;
-                        cmbV2RayNRouting.SelectedItem = item;
-                    }
-                    finally
-                    {
-                        _updatingRoutingCombo = false;
-                    }
-                })
+                .Subscribe(_ => V2FluxUiAction.Dispatch(RefreshClassicRoutingComboAsync))
                 .DisposeWith(disposables);
 
+            V2FluxUiAction.Dispatch(RefreshClassicRoutingComboAsync);
             UpdateDynamicModeVisibility();
             UpdateLoadedButtons();
         });
+    }
+
+    private async Task RefreshClassicRoutingComboAsync()
+    {
+        var items = (await ConfigDbQuery.RoutingItems() ?? [])
+            .Where(x => x.Id is null || !x.Id.StartsWith("v2flux:", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var active = items.FirstOrDefault(x => x.IsActive == true) ?? items.FirstOrDefault();
+        _updatingRoutingCombo = true;
+        try
+        {
+            cmbV2RayNRouting.ItemsSource = items;
+            cmbV2RayNRouting.SelectedItem = active;
+        }
+        finally
+        {
+            _updatingRoutingCombo = false;
+        }
+    }
+
+    private async Task SaveClassicDefaultRoutingAsync(RoutingItem item)
+    {
+        if (await ConfigDbHandler.SetDefaultRouting(item) == 0)
+        {
+            await RefreshClassicRoutingComboAsync();
+        }
     }
 
     private void UpdateDynamicModeVisibility()
@@ -281,9 +304,12 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
+        GuardRegistry.Default.Changed -= OnGuardRegistryChanged;
+        GuardRegistry.Default.Changed += OnGuardRegistryChanged;
         RuleSaveService.Instance.RulesSaved -= OnExternalRulesSaved;
         RuleSaveService.Instance.RulesSaved += OnExternalRulesSaved;
 
+        RefreshMandatoryGuardBanner();
         SyncDraft();
         SubscribeRows();
         RefreshRawStatus();
@@ -293,7 +319,9 @@ public partial class V2FluxRulesView : ReactiveUserControl<MainWindowViewModel>
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         _rawTimer.Stop();
+        _searchTimer.Stop();
         UnsubscribeRows();
+        GuardRegistry.Default.Changed -= OnGuardRegistryChanged;
         RuleSaveService.Instance.RulesSaved -= OnExternalRulesSaved;
     }
 

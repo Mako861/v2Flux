@@ -33,7 +33,12 @@ public sealed class HotkeyManager
         {
             return;
         }
-        _hotKeyManager?.Dispose();
+        if (_hotKeyManager is not null)
+        {
+            _hotKeyManager.HotKeyPressed -= OnNext;
+            _hotKeyManager.Dispose();
+            _hotKeyManager = null;
+        }
     }
 
     [SupportedOSPlatform("windows")]
@@ -76,6 +81,7 @@ public sealed class HotkeyManager
             }
         }
 
+        _hotKeyManager.HotKeyPressed -= OnNext;
         _hotKeyManager.HotKeyPressed += OnNext;
     }
 

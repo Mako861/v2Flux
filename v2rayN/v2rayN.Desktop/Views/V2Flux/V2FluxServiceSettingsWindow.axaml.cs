@@ -79,6 +79,11 @@ public partial class V2FluxServiceSettingsWindow : Window
         var cacheCount = GuardRuntimeServices.SignatureGuard?.CacheCount ?? 0;
         var detectedCount = GuardRuntimeServices.SignatureGuard?.DetectedPathsCount ?? 0;
         txtCacheStatus.Text = Loc.Format("V2F_ServiceCacheStatus", cacheCount, detectedCount);
+
+        if (GuardRuntimeServices.Manifest is not null && !GuardRuntimeServices.Manifest.IsVerifierConfigured)
+        {
+            btnUpdateManifest.IsEnabled = false;
+        }
     }
 
     private async Task RefreshManifestAsync()
@@ -110,7 +115,7 @@ public partial class V2FluxServiceSettingsWindow : Window
         {
             if (!_closed)
             {
-                btnUpdateManifest.IsEnabled = true;
+                btnUpdateManifest.IsEnabled = GuardRuntimeServices.Manifest?.IsVerifierConfigured ?? true;
             }
         }
     }

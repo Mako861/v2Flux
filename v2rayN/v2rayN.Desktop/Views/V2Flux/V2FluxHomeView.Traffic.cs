@@ -75,9 +75,29 @@ public partial class V2FluxHomeView
         }
     }
 
+    internal void SetWindowVisible(bool visible)
+    {
+        if (_windowVisible == visible)
+        {
+            return;
+        }
+        _windowVisible = visible;
+        if (visible)
+        {
+            UpdateConnectionTimer();
+            _durationTimer?.Start();
+            SyncTrafficSampler(_config.V2FluxItem?.HideHomeTraffic == true);
+        }
+        else
+        {
+            _durationTimer?.Stop();
+            StopTrafficSampler();
+        }
+    }
+
     private void SyncTrafficSampler(bool hidden)
     {
-        var shouldRun = _trafficSamplerScope is not null && IsRealTimeSpeedEnabled && !hidden && _config.V2FluxItem?.MinimalHomeMode != true;
+        var shouldRun = _windowVisible && _trafficSamplerScope is not null && IsRealTimeSpeedEnabled && !hidden && _config.V2FluxItem?.MinimalHomeMode != true;
         if (shouldRun)
         {
             if (_trafficSampler is null && _trafficSamplerScope is { } scope)

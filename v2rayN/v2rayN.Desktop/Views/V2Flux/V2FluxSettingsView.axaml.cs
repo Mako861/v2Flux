@@ -111,6 +111,19 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         public override string ToString() => Label;
     }
 
+    private sealed record StringChoiceItem(string Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private static StringChoiceItem[] CreateSubTrafficDisplayModes() =>
+    [
+        new("sub_card", Loc.Get("V2F_SubTrafficInSubCard")),
+        new("under_button", Loc.Get("V2F_SubTrafficUnderButton")),
+        new("both", Loc.Get("V2F_SubTrafficBoth")),
+        new("hide_if_unlimited", Loc.Get("V2F_SubTrafficHideUnlimited")),
+    ];
+
     private static IntChoiceItem[] CreateFontSizes()
     {
         var list = new List<IntChoiceItem> { new(0, Loc.Get("V2F_S277")) };
@@ -127,25 +140,24 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray());
 
-    private static FontChoiceItem[] CreateFontFamilies()
+    private static FontChoiceItem[] CreateFontFamilies(IReadOnlyList<string>? names = null)
     {
         var list = new List<FontChoiceItem> { new(string.Empty, Loc.Get("V2F_FontAuto")) };
-        try
+        if (names is not null)
         {
-            foreach (var name in SystemFontNames.Value)
+            foreach (var name in names)
             {
                 list.Add(new(name, name));
             }
-        }
-        catch
-        {
-            // Headless environments without font enumeration fall back to system default only.
         }
         return list.ToArray();
     }
 
     private IntChoiceItem[] _fontSizes = CreateFontSizes();
     private FontChoiceItem[] _fontFamilies = CreateFontFamilies();
+    private bool _systemFontsLoading;
+    private readonly DispatcherTimer _searchTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    private StringChoiceItem[] _subTrafficDisplayModes = CreateSubTrafficDisplayModes();
     private readonly Config _config;
     private readonly V2FluxSettingsState _settings;
     private bool _savingCore;
@@ -154,7 +166,6 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
     private readonly ObservableCollection<SettingsSubRow> _subRows = [];
     private readonly ObservableCollection<CoreTypeRow> _coreTypeRows = [];
     private string _selectedDefaultSubMode = "v2flux";
-    private bool _syncingKs;
     private bool _loadingConfig;
 
     public bool HasPendingCoreChanges { get; private set; }
@@ -165,6 +176,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
     public event Action? OpenFullConfigTemplateRequested;
     public event Action? NavigateUpdatesRequested;
     public event Action? TrafficVisibilityChanged;
+    public event Action? SubscriptionTrafficDisplayChanged;
     public event Action<int>? FontSizeChanged;
     public event Action<string>? FontFamilyChanged;
 
@@ -185,13 +197,14 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         _config.CoreBasicItem ??= new();
         _config.Mux4RayItem ??= new();
 
-        themeHost.Content = new ThemeSettingView();
         lstSettingsSubs.ItemsSource = _subRows;
         lstCoreTypes.ItemsSource = _coreTypeRows;
 
         cmbLanguage.ItemsSource = Global.LanguageOptions;
         cmbFontSize.ItemsSource = _fontSizes;
         cmbFontFamily.ItemsSource = _fontFamilies;
+        BeginLoadSystemFonts();
+        cmbSubTrafficDisplay.ItemsSource = _subTrafficDisplayModes;
         cmbTunStack.ItemsSource = TunStacks;
         cmbTunMtu.ItemsSource = TunMtus;
         cmbTunIcmp.ItemsSource = TunIcmpModes;
@@ -206,17 +219,32 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             rowRebootAdmin.IsVisible = false;
             rowUwpLoopback.IsVisible = false;
         }
+        else if (!File.Exists(Utils.GetBaseDirectory(Path.Combine("bin", "EnableLoopback.exe")))
+            && !File.Exists(Utils.GetBinPath("EnableLoopback.exe")))
+        {
+            rowUwpLoopback.IsVisible = false;
+        }
 
         btnTabSubs.Click += (_, _) => SelectCategory(0);
         btnTabV2Flux.Click += (_, _) => SelectCategory(1);
         btnTabApp.Click += (_, _) => SelectCategory(2);
-        btnTabSystem.Click += (_, _) => SelectCategory(3);
-        btnTabTun.Click += (_, _) => SelectCategory(4);
-        btnTabCore.Click += (_, _) => SelectCategory(5);
-        btnTabDns.Click += (_, _) => SelectCategory(6);
-        btnTabSpeed.Click += (_, _) => SelectCategory(7);
-        btnTabCores.Click += (_, _) => SelectCategory(8);
-        txtSettingsSearch.TextChanged += (_, _) => ApplySettingsSearch();
+        btnTabUi.Click += (_, _) => SelectCategory(3);
+        btnTabSystem.Click += (_, _) => SelectCategory(4);
+        btnTabTun.Click += (_, _) => SelectCategory(5);
+        btnTabCore.Click += (_, _) => SelectCategory(6);
+        btnTabDns.Click += (_, _) => SelectCategory(7);
+        btnTabSpeed.Click += (_, _) => SelectCategory(8);
+        btnTabCores.Click += (_, _) => SelectCategory(9);
+        _searchTimer.Tick += (_, _) =>
+        {
+            _searchTimer.Stop();
+            ApplySettingsSearch();
+        };
+        txtSettingsSearch.TextChanged += (_, _) =>
+        {
+            _searchTimer.Stop();
+            _searchTimer.Start();
+        };
 
         btnModeV2Flux.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetDefaultSubModeAsync("v2flux"));
         btnModeV2RayN.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetDefaultSubModeAsync("v2rayn"));
@@ -265,9 +293,9 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         };
         btnSaveSettings.Click += (_, _) => V2FluxUiAction.Dispatch(() => SaveCoreSettingsAsync());
 
-        btnSettingsKsOff.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetSettingsKillSwitchModeAsync(KillSwitchMode.Off));
-        btnSettingsKsTunnel.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetSettingsKillSwitchModeAsync(KillSwitchMode.TunnelOnly));
-        btnSettingsKsStrict.Click += (_, _) => V2FluxUiAction.Dispatch(() => SetSettingsKillSwitchModeAsync(KillSwitchMode.Strict));
+        btnSettingsKsOff.Click += (_, _) => V2FluxUiAction.Dispatch(() => V2FluxKillSwitchUiActions.SetModeAsync(KillSwitchMode.Off, "Settings.SetKillSwitchMode", ApplySettingsKillSwitchModeVisual, () => ApplySettingsKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode)));
+        btnSettingsKsTunnel.Click += (_, _) => V2FluxUiAction.Dispatch(() => V2FluxKillSwitchUiActions.SetModeAsync(KillSwitchMode.TunnelOnly, "Settings.SetKillSwitchMode", ApplySettingsKillSwitchModeVisual, () => ApplySettingsKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode)));
+        btnSettingsKsStrict.Click += (_, _) => V2FluxUiAction.Dispatch(() => V2FluxKillSwitchUiActions.SetModeAsync(KillSwitchMode.Strict, "Settings.SetKillSwitchMode", ApplySettingsKillSwitchModeVisual, () => ApplySettingsKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode)));
         ApplySettingsKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode);
 
         Loc.Watch(this, RefreshLanguage);
@@ -309,7 +337,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
 
             Action onGuardChanged = () => Dispatcher.UIThread.Post(() =>
             {
-                if (!_syncingKs)
+                if (!V2FluxKillSwitchUiActions.IsSettingMode)
                 {
                     ApplySettingsKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode);
                 }
@@ -321,7 +349,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
                 .Subscribe(_ =>
                 {
-                    if (!_syncingKs)
+                    if (!V2FluxKillSwitchUiActions.IsSettingMode)
                     {
                         ApplySettingsKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode);
                     }
@@ -359,9 +387,15 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             cmbFontSize.SelectedItem = _fontSizes.FirstOrDefault(x => x.Value == size) ?? _fontSizes[0];
 
             var family = (cmbFontFamily.SelectedItem as FontChoiceItem)?.Value ?? (_config.UiItem.CurrentFontFamily ?? string.Empty);
-            _fontFamilies = CreateFontFamilies();
+            var cachedNames = SystemFontNames.IsValueCreated ? SystemFontNames.Value : null;
+            _fontFamilies = CreateFontFamilies(cachedNames);
             cmbFontFamily.ItemsSource = _fontFamilies;
             cmbFontFamily.SelectedItem = _fontFamilies.FirstOrDefault(x => string.Equals(x.Value, family, StringComparison.OrdinalIgnoreCase)) ?? _fontFamilies[0];
+
+            var trafficMode = (cmbSubTrafficDisplay.SelectedItem as StringChoiceItem)?.Value ?? _config.V2FluxItem.GetEffectiveSubscriptionTrafficDisplayMode();
+            _subTrafficDisplayModes = CreateSubTrafficDisplayModes();
+            cmbSubTrafficDisplay.ItemsSource = _subTrafficDisplayModes;
+            cmbSubTrafficDisplay.SelectedItem = _subTrafficDisplayModes.FirstOrDefault(x => string.Equals(x.Value, trafficMode, StringComparison.OrdinalIgnoreCase)) ?? _subTrafficDisplayModes[0];
         }
         finally
         {
@@ -472,6 +506,37 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
             TrafficVisibilityChanged?.Invoke();
             await StatisticsManager.Instance.Reconfigure(_config);
         });
+        _loaders.Add(() =>
+        {
+            var mode = _config.V2FluxItem.GetEffectiveSubscriptionTrafficDisplayMode();
+            cmbSubTrafficDisplay.SelectedItem = _subTrafficDisplayModes.FirstOrDefault(x => string.Equals(x.Value, mode, StringComparison.OrdinalIgnoreCase))
+                ?? _subTrafficDisplayModes[0];
+        });
+        cmbSubTrafficDisplay.SelectionChanged += (_, _) => V2FluxUiAction.Dispatch(async () =>
+        {
+            if (_loadingConfig || cmbSubTrafficDisplay.SelectedItem is not StringChoiceItem modeOpt)
+            {
+                return;
+            }
+            var current = _config.V2FluxItem.GetEffectiveSubscriptionTrafficDisplayMode();
+            if (!_settings.IsPending(cmbSubTrafficDisplay) && string.Equals(current, modeOpt.Value, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            await SaveImmediateAsync(cmbSubTrafficDisplay,
+                config => config.V2FluxItem.SubscriptionTrafficDisplayMode = modeOpt.Value,
+                () =>
+                {
+                    var mode = _config.V2FluxItem.GetEffectiveSubscriptionTrafficDisplayMode();
+                    cmbSubTrafficDisplay.SelectedItem = _subTrafficDisplayModes.FirstOrDefault(x => string.Equals(x.Value, mode, StringComparison.OrdinalIgnoreCase))
+                        ?? _subTrafficDisplayModes[0];
+                },
+                () =>
+                {
+                    SubscriptionTrafficDisplayChanged?.Invoke();
+                    return Task.CompletedTask;
+                });
+        });
         BindImmediateToggle(togAutoHideStartup, () => _config.UiItem.AutoHideStartup, static (c, v) => c.UiItem.AutoHideStartup = v);
         BindImmediateToggle(togKeepOlderDedupl, () => _config.GuiItem.KeepOlderDedupl, static (c, v) => c.GuiItem.KeepOlderDedupl = v);
         BindImmediateToggle(togEnableDragDropSort, () => _config.UiItem.EnableDragDropSort, static (c, v) => c.UiItem.EnableDragDropSort = v);
@@ -510,6 +575,7 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         BindCoreToggle(togDisplayRealTimeSpeed, () => _config.GuiItem.DisplayRealTimeSpeed, static (c, v) => c.GuiItem.DisplayRealTimeSpeed = v);
         BindCoreToggle(togDirectDns, () => _config.V2FluxItem.DirectDnsForDirectRules, static (c, v) => c.V2FluxItem.DirectDnsForDirectRules = v);
         BindCoreToggle(togDirectXrayEgress, () => _config.V2FluxItem.DirectXrayEgress, static (c, v) => c.V2FluxItem.DirectXrayEgress = v);
+        BindCoreToggle(togEndpointIndependentNat, () => _config.V2FluxItem.EndpointIndependentNat, static (c, v) => c.V2FluxItem.EndpointIndependentNat = v);
         BindCoreToggle(togXrayRouteOnly, () => _config.TunModeItem.XrayRouteOnly, static (c, v) => c.TunModeItem.XrayRouteOnly = v);
         BindCoreToggle(togAutoRoute, () => _config.TunModeItem.AutoRoute, static (c, v) => c.TunModeItem.AutoRoute = v);
         BindCoreToggle(togStrictRoute, () => _config.TunModeItem.StrictRoute, static (c, v) => c.TunModeItem.StrictRoute = v);
@@ -735,16 +801,64 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
     private bool IsRowSupportedOnCurrentPlatform(Border row)
         => Utils.IsWindows() || (row != rowHotkeys && row != rowRebootAdmin && row != rowUwpLoopback);
 
+    private void BeginLoadSystemFonts()
+    {
+        if (_systemFontsLoading || SystemFontNames.IsValueCreated)
+        {
+            if (SystemFontNames.IsValueCreated)
+            {
+                ApplyLoadedSystemFonts(SystemFontNames.Value);
+            }
+            return;
+        }
+        _systemFontsLoading = true;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var names = SystemFontNames.Value;
+                Dispatcher.UIThread.Post(() => ApplyLoadedSystemFonts(names));
+            }
+            catch
+            {
+                // Headless environments without font enumeration fall back to system default only.
+            }
+            finally
+            {
+                _systemFontsLoading = false;
+            }
+        });
+    }
+
+    private void ApplyLoadedSystemFonts(string[] names)
+    {
+        _fontFamilies = CreateFontFamilies(names);
+        var current = _config.UiItem.CurrentFontFamily ?? string.Empty;
+        var prevLoading = _loadingConfig;
+        _loadingConfig = true;
+        try
+        {
+            cmbFontFamily.ItemsSource = _fontFamilies;
+            cmbFontFamily.SelectedItem = _fontFamilies.FirstOrDefault(x => string.Equals(x.Value, current, StringComparison.OrdinalIgnoreCase))
+                ?? _fontFamilies[0];
+        }
+        finally
+        {
+            _loadingConfig = prevLoading;
+        }
+    }
+
     public void SelectCategory(int index)
     {
         _activeCategoryIndex = index;
+        _searchTimer.Stop();
         if (!string.IsNullOrWhiteSpace(txtSettingsSearch?.Text))
         {
             txtSettingsSearch.Text = string.Empty;
         }
 
-        Button[] buttons = [btnTabSubs, btnTabV2Flux, btnTabApp, btnTabSystem, btnTabTun, btnTabCore, btnTabDns, btnTabSpeed, btnTabCores];
-        Control[] pages = [pageSubs, pageV2Flux, pageApp, pageSystem, pageTun, pageCore, pageDns, pageSpeed, pageCores];
+        Button[] buttons = [btnTabSubs, btnTabV2Flux, btnTabApp, btnTabUi, btnTabSystem, btnTabTun, btnTabCore, btnTabDns, btnTabSpeed, btnTabCores];
+        Control[] pages = [pageSubs, pageV2Flux, pageApp, pageUi, pageSystem, pageTun, pageCore, pageDns, pageSpeed, pageCores];
 
         for (var i = 0; i < buttons.Length; i++)
         {
@@ -760,8 +874,8 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
     private void ApplySettingsSearch()
     {
         var query = txtSettingsSearch.Text?.Trim() ?? string.Empty;
-        Button[] buttons = [btnTabSubs, btnTabV2Flux, btnTabApp, btnTabSystem, btnTabTun, btnTabCore, btnTabDns, btnTabSpeed, btnTabCores];
-        Control[] pages = [pageSubs, pageV2Flux, pageApp, pageSystem, pageTun, pageCore, pageDns, pageSpeed, pageCores];
+        Button[] buttons = [btnTabSubs, btnTabV2Flux, btnTabApp, btnTabUi, btnTabSystem, btnTabTun, btnTabCore, btnTabDns, btnTabSpeed, btnTabCores];
+        Control[] pages = [pageSubs, pageV2Flux, pageApp, pageUi, pageSystem, pageTun, pageCore, pageDns, pageSpeed, pageCores];
 
         if (string.IsNullOrEmpty(query))
         {
@@ -985,11 +1099,37 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         return !HasPendingCoreChanges || (await confirm() && await SaveCoreSettingsAsync());
     }
 
+    private string? ValidateCoreInputs()
+    {
+        var portRaw = txtLocalPort.Text?.Trim() ?? string.Empty;
+        if (!int.TryParse(portRaw, out var port) || port is <= 0 or >= 65536)
+        {
+            return Loc.Format("V2F_InvalidCoreNumber", "Local Port (1–65535)");
+        }
+        var muxRaw = txtMuxConcurrency.Text?.Trim() ?? string.Empty;
+        if (muxRaw.Length > 0 && (!int.TryParse(muxRaw, out var mux) || mux < 0))
+        {
+            return Loc.Format("V2F_InvalidCoreNumber", "Mux Concurrency (>= 0)");
+        }
+        var xudpRaw = txtMuxXudpConcurrency.Text?.Trim() ?? string.Empty;
+        if (xudpRaw.Length > 0 && (!int.TryParse(xudpRaw, out var xudp) || xudp < 0))
+        {
+            return Loc.Format("V2F_InvalidCoreNumber", "Mux XUDP Concurrency (>= 0)");
+        }
+        return null;
+    }
+
     public async Task<bool> SaveCoreSettingsAsync()
     {
         if (_savingCore || !HasPendingCoreChanges)
         {
             return !_savingCore;
+        }
+        if (ValidateCoreInputs() is { } validationError)
+        {
+            txtStatus.Text = validationError;
+            NoticeManager.Instance.SendMessageEx(validationError);
+            return false;
         }
         _savingCore = true;
         btnSaveSettings.IsEnabled = false;
@@ -1058,38 +1198,5 @@ public partial class V2FluxSettingsView : ReactiveUserControl<MainWindowViewMode
         };
         txtKsModeDesc.Text = desc;
         txtKsSummary.Text = desc;
-    }
-
-    private async Task SetSettingsKillSwitchModeAsync(KillSwitchMode target)
-    {
-        if (_syncingKs)
-        {
-            return;
-        }
-        if (target == V2FluxHost.Guard.KillSwitchMode)
-        {
-            return;
-        }
-        _syncingKs = true;
-        ApplySettingsKillSwitchModeVisual(target);
-        try
-        {
-            var result = await V2FluxHost.Guard.SetKillSwitchModeAsync(target);
-            StatusBarViewModel.Instance.RefreshKillSwitchStatus();
-            if (!result.Success && !string.IsNullOrWhiteSpace(result.Msg))
-            {
-                NoticeManager.Instance.SendMessageEx(result.Msg);
-            }
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog("Settings.SetKillSwitchMode", ex);
-            NoticeManager.Instance.SendMessageEx(ex.Message);
-        }
-        finally
-        {
-            _syncingKs = false;
-            ApplySettingsKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode);
-        }
     }
 }

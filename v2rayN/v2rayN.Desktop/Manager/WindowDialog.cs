@@ -19,13 +19,24 @@ public class WindowDialog : IWindowDialog
 
         window.ViewModel = vm;
 
+        EventHandler? closeHandler = null;
         if (vm is ServiceLib.Base.ICloseable closeable)
         {
-            closeable.RequestClose += (_, _) => Dispatch(() => window.Close(true));
+            closeHandler = (_, _) => Dispatch(() => window.Close(true));
+            closeable.RequestClose += closeHandler;
         }
 
-        var result = await window.ShowDialog<bool>(owner);
-        return result;
+        try
+        {
+            return await window.ShowDialog<bool>(owner);
+        }
+        finally
+        {
+            if (vm is ServiceLib.Base.ICloseable closeableDone && closeHandler is not null)
+            {
+                closeableDone.RequestClose -= closeHandler;
+            }
+        }
     }
 
     public static Window TryGetOwnerWindow()

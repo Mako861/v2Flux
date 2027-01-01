@@ -227,7 +227,7 @@
     <sys:String x:Key="V2F_S221">Subscriptions (default mode)</sys:String>
     <sys:String x:Key="V2F_S222">Which format and User-Agent to use for all new subscriptions.</sys:String>
     <sys:String x:Key="V2F_S223">v2Flux (default)</sys:String>
-    <sys:String x:Key="V2F_S224">Managed Mihomo → Xray mode. Supports rules and sub-http.txt headers.</sys:String>
+    <sys:String x:Key="V2F_S224">Managed Mihomo → Xray mode.</sys:String>
     <sys:String x:Key="V2F_S225">v2RayN (classic)</sys:String>
     <sys:String x:Key="V2F_S226">Standard v2RayN 8.0.6 behavior with UA v2rayN/8.0.6.</sys:String>
     <sys:String x:Key="V2F_S227">Ask for each</sys:String>
@@ -254,7 +254,10 @@
     <sys:String x:Key="V2F_S248">Local folder with launch snapshots.</sys:String>
     <sys:String x:Key="V2F_S249">Open folder</sys:String>
     <sys:String x:Key="V2F_S250">Application settings</sys:String>
-    <sys:String x:Key="V2F_S251">Window behavior, autostart, appearance, language, and regional presets.</sys:String>
+    <sys:String x:Key="V2F_S251">Startup, tray behavior, statistics, Geo updates, and regional presets.</sys:String>
+    <sys:String x:Key="V2F_SettingsUiTab">Interface</sys:String>
+    <sys:String x:Key="V2F_SettingsUiTitle">Interface settings</sys:String>
+    <sys:String x:Key="V2F_SettingsUiDesc">Home widgets, server list interaction, language, font, and theme.</sys:String>
     <sys:String x:Key="V2F_S252">Start with system</sys:String>
     <sys:String x:Key="V2F_S253">Launch v2Flux on OS login.</sys:String>
     <sys:String x:Key="V2F_S254">Hide to tray on close</sys:String>
@@ -542,6 +545,24 @@
     <sys:String x:Key="V2F_QuotaUsed">{0:0.#} GB</sys:String>
     <sys:String x:Key="V2F_QuotaTotal">of {0:0.#} GB ({1:0}%)</sys:String>
     <sys:String x:Key="V2F_Unlimited">Unlimited</sys:String>
+    <sys:String x:Key="V2F_UnitB">B</sys:String>
+    <sys:String x:Key="V2F_UnitKB">KB</sys:String>
+    <sys:String x:Key="V2F_UnitMB">MB</sys:String>
+    <sys:String x:Key="V2F_UnitGB">GB</sys:String>
+    <sys:String x:Key="V2F_UnitTB">TB</sys:String>
+    <sys:String x:Key="V2F_TrafficUsedTip">Used: {0}</sys:String>
+    <sys:String x:Key="V2F_TrafficRemainingTip">Remaining: {0}</sys:String>
+    <sys:String x:Key="V2F_TrafficLimitTip">Limit: {0}</sys:String>
+    <sys:String x:Key="V2F_TrafficUnlimitedTip">Unlimited traffic</sys:String>
+    <sys:String x:Key="V2F_SubTrafficDisplayTitle">Subscription traffic display</sys:String>
+    <sys:String x:Key="V2F_SubTrafficDisplayDesc">Where to show the subscription traffic bar on Home.</sys:String>
+    <sys:String x:Key="V2F_SubTrafficUnderButton">Under button</sys:String>
+    <sys:String x:Key="V2F_SubTrafficInSubCard">In subscription card</sys:String>
+    <sys:String x:Key="V2F_SubTrafficBoth">Both</sys:String>
+    <sys:String x:Key="V2F_SubTrafficHideUnlimited">Hide if unlimited</sys:String>
+    <sys:String x:Key="V2F_ClearAllTestsTitle">Clear test results</sys:String>
+    <sys:String x:Key="V2F_ClearAllTestsDesc">Reset ping, UDP, and speed for all configurations</sys:String>
+    <sys:String x:Key="V2F_ClearAllTestsDone">Test results cleared.</sys:String>
     <sys:String x:Key="V2F_DaysLeft">Days left: {0}</sys:String>
     <sys:String x:Key="V2F_Expired">Expired</sys:String>
     <sys:String x:Key="V2F_NoExpiry">No expiry</sys:String>
@@ -620,6 +641,8 @@
     <sys:String x:Key="V2F_ApplyRestart">Apply and restart cores</sys:String>
     <sys:String x:Key="V2F_PendingCore">Pending core changes</sys:String>
     <sys:String x:Key="V2F_SaveError">Save failed</sys:String>
+    <sys:String x:Key="V2F_SavingWait">Save is already in progress. Please wait.</sys:String>
+    <sys:String x:Key="V2F_InvalidCoreNumber">Invalid value in {0}.</sys:String>
     <sys:String x:Key="V2F_Applied">Applied</sys:String>
     <sys:String x:Key="V2F_Error">Error: {0}</sys:String>
     <sys:String x:Key="V2F_WriteError">Could not save.</sys:String>
@@ -798,4 +821,15 @@
     <sys:String x:Key="V2F_HelpSectionAbout">ABOUT</sys:String>
     <sys:String x:Key="V2F_HelpAntiBypassTitle">TUN Anti-Bypass Protection</sys:String>
     <sys:String x:Key="V2F_HelpAntiBypassBody" xml:space="preserve">• While VPN is active, the OS firewall (WFP / nftables) blocks apps from bypassing the tunnel over your physical adapter.&#10;&#10;• During the first ~15 seconds after OS boot or VPN start, apps launched before TUN (Steam, Windows services, Store apps) may retry sockets bound to the physical adapter. WFP blocks them silently (logged to Monitoring without toast spam) so they reconnect cleanly inside VPN – this is normal and harmless.&#10;&#10;• After warm-up, any bypass attempt shows a notification and is recorded in Monitoring → App isolation.</sys:String>
+    <sys:String x:Key="V2F_TunFullNatTitle">Full-Cone NAT (games &amp; voice chat)</sys:String>
+    <sys:String x:Key="V2F_TunFullNatDesc">Enable if voice chat in games fails over VPN. May reduce rule precision for torrents and P2P.</sys:String>
+    <sys:String x:Key="V2F_MemKicker">MEMORY USAGE</sys:String>
+    <sys:String x:Key="V2F_MemTitle">Process memory</sys:String>
+    <sys:String x:Key="V2F_MemTotal">Total: {0}</sys:String>
+    <sys:String x:Key="V2F_MemUiLabel">Interface</sys:String>
+    <sys:String x:Key="V2F_MemNotRunning">Not running</sys:String>
+    <sys:String x:Key="V2F_MemHideTip">Hide memory usage and pause polling</sys:String>
+    <sys:String x:Key="V2F_MemShowTip">Show memory usage</sys:String>
+    <sys:String x:Key="V2F_HelpMemoryTitle">Memory usage and minimizing to tray</sys:String>
+    <sys:String x:Key="V2F_HelpMemoryBody" xml:space="preserve">• Monitoring displays each process's active private memory (Private Working Set, matching Windows Task Manager) for the UI, Xray, and Mihomo.&#10;&#10;• Clicking the tray icon with the left mouse button hides the window, stops UI timers, unloads secondary tabs (Help, Settings, and Rules when there are no unsaved changes), compacts GC memory, and returns unused pages to the OS. The VPN connection and cores keep running without interruption.&#10;&#10;• The eye button next to the memory card in Monitoring hides the readings and completely pauses memory polling.</sys:String>
 </ResourceDictionary>

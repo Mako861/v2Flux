@@ -30,6 +30,18 @@ internal sealed class V2FluxWindowTransitionController(
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr SetWindowLongPtrW(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
 
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
+    private static extern int GetWindowLongW(IntPtr hWnd, int nIndex);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
+    private static extern int SetWindowLongW(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    private static IntPtr GetWindowLongCompat(IntPtr hWnd, int nIndex)
+        => IntPtr.Size == 8 ? GetWindowLongPtrW(hWnd, nIndex) : new IntPtr(GetWindowLongW(hWnd, nIndex));
+
+    private static IntPtr SetWindowLongCompat(IntPtr hWnd, int nIndex, IntPtr dwNewLong)
+        => IntPtr.Size == 8 ? SetWindowLongPtrW(hWnd, nIndex, dwNewLong) : new IntPtr(SetWindowLongW(hWnd, nIndex, dwNewLong.ToInt32()));
+
     [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);
 
@@ -62,12 +74,12 @@ internal sealed class V2FluxWindowTransitionController(
         {
             return;
         }
-        var exStyle = GetWindowLongPtrW(hwnd, GwlExStyle);
+        var exStyle = GetWindowLongCompat(hwnd, GwlExStyle);
         if (!_minimalAddedLayered && (exStyle.ToInt64() & WsExLayered.ToInt64()) == 0)
         {
             _minimalOriginalExStyle = exStyle;
             _minimalAddedLayered = true;
-            SetWindowLongPtrW(hwnd, GwlExStyle, new IntPtr(exStyle.ToInt64() | WsExLayered.ToInt64()));
+            SetWindowLongCompat(hwnd, GwlExStyle, new IntPtr(exStyle.ToInt64() | WsExLayered.ToInt64()));
         }
         SetLayeredWindowAttributes(hwnd, 0, 255, LwaAlpha);
     }
@@ -82,7 +94,7 @@ internal sealed class V2FluxWindowTransitionController(
         if (_minimalAddedLayered)
         {
             _minimalAddedLayered = false;
-            SetWindowLongPtrW(hwnd, GwlExStyle, _minimalOriginalExStyle);
+            SetWindowLongCompat(hwnd, GwlExStyle, _minimalOriginalExStyle);
         }
     }
 

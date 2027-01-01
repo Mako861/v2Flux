@@ -38,6 +38,162 @@ public partial class V2FluxHomeView
         return _config.V2FluxItem?.SubMetadata?.TryGetValue(sub.Id, out var meta) == true ? meta : null;
     }
 
+    private static string FormatTrafficBytes(long bytes)
+        => SubscriptionHeaderParser.FormatBytes(
+            bytes,
+            Loc.Get("V2F_UnitB"),
+            Loc.Get("V2F_UnitKB"),
+            Loc.Get("V2F_UnitMB"),
+            Loc.Get("V2F_UnitGB"),
+            Loc.Get("V2F_UnitTB"));
+
+    private SubHeaderMetadata? ResolveHeroSubMetadata()
+    {
+        var activeProfile = ViewModel?.ProfilesViewModel.ProfileItems.FirstOrDefault(p => p.IsActive)
+            ?? ViewModel?.ProfilesViewModel.SelectedProfile;
+        if (!string.IsNullOrWhiteSpace(activeProfile?.Subid)
+            && _config.V2FluxItem?.SubMetadata?.TryGetValue(activeProfile.Subid, out var activeMeta) == true
+            && SubscriptionHeaderParser.HasTrafficInfo(activeMeta))
+        {
+            return activeMeta;
+        }
+
+        var subMeta = GetSubMetadata(ViewModel?.ProfilesViewModel.SelectedSub);
+        return SubscriptionHeaderParser.HasTrafficInfo(subMeta) ? subMeta : null;
+    }
+
+    public void ReloadSubscriptionTrafficDisplay() => UpdateSubscriptionCard();
+
+    private void UpdateHeroTrafficBar() => ApplyHeroTrafficQuota(ResolveHeroSubMetadata());
+
+    internal void ApplyHeroTrafficQuota(SubHeaderMetadata? meta)
+    {
+        var mode = (_config.V2FluxItem ??= new()).GetEffectiveSubscriptionTrafficDisplayMode();
+        var visibleByMode = mode != "sub_card"
+            && !(mode == "hide_if_unlimited" && meta is not null && meta.TotalBytes <= 0);
+        ApplyTrafficQuotaBar(
+            meta,
+            visibleByMode,
+            panelHeroTrafficQuota,
+            txtHeroTrafficUsed,
+            txtHeroTrafficRemaining,
+            txtHeroTrafficLimit,
+            icoHeroTrafficUnlimited,
+            gridHeroTrafficBar,
+            barHeroTrafficUsed,
+            barHeroTrafficRemaining);
+    }
+
+    private void ApplyTrafficQuotaBar(
+        SubHeaderMetadata? meta,
+        bool visibleByMode,
+        StackPanel panel,
+        TextBlock txtUsed,
+        TextBlock txtRemaining,
+        TextBlock txtLimit,
+        PathIcon icoUnlimited,
+        Grid gridBar,
+        Border barUsed,
+        Border barRemaining)
+    {
+        if (!visibleByMode || !SubscriptionHeaderParser.HasTrafficInfo(meta))
+        {
+            panel.IsVisible = false;
+            return;
+        }
+
+        var used = Math.Max(0, meta!.UploadBytes) + Math.Max(0, meta.DownloadBytes);
+        var usedText = FormatTrafficBytes(used);
+        txtUsed.Text = usedText;
+        ToolTip.SetTip(txtUsed, Loc.Format("V2F_TrafficUsedTip", usedText));
+
+        if (meta.TotalBytes > 0)
+        {
+            var remaining = Math.Max(0, meta.TotalBytes - used);
+            var ratio = Math.Clamp((double)used / meta.TotalBytes, 0.0, 1.0);
+            var remText = FormatTrafficBytes(remaining);
+            var limitText = FormatTrafficBytes(meta.TotalBytes);
+            var remainingBrush = ResolveBrush("V2FluxSuccessBrush");
+
+            txtRemaining.Text = remText;
+            txtRemaining.IsVisible = true;
+            txtRemaining.Foreground = remainingBrush;
+            ToolTip.SetTip(txtRemaining, Loc.Format("V2F_TrafficRemainingTip", remText));
+
+            txtLimit.Text = limitText;
+            txtLimit.IsVisible = true;
+            ToolTip.SetTip(txtLimit, Loc.Format("V2F_TrafficLimitTip", limitText));
+
+            icoUnlimited.IsVisible = false;
+
+            var usedBrushKey = ratio >= 0.95
+                ? "V2FluxDangerBrush"
+                : ratio >= 0.80
+                    ? "V2FluxWarningBrush"
+                    : "V2FluxAccentBrush";
+            barUsed.Background = ResolveBrush(usedBrushKey);
+            barRemaining.Background = remainingBrush;
+            barRemaining.Opacity = 0.85;
+
+            if (ratio <= 0.0001)
+            {
+                gridBar.ColumnDefinitions =
+                [
+                    new ColumnDefinition(0, GridUnitType.Pixel),
+                    new ColumnDefinition(1, GridUnitType.Star)
+                ];
+                gridBar.ColumnSpacing = 0;
+                barUsed.IsVisible = false;
+                barRemaining.IsVisible = true;
+            }
+            else if (ratio >= 0.9999)
+            {
+                gridBar.ColumnDefinitions =
+                [
+                    new ColumnDefinition(1, GridUnitType.Star),
+                    new ColumnDefinition(0, GridUnitType.Pixel)
+                ];
+                gridBar.ColumnSpacing = 0;
+                barUsed.IsVisible = true;
+                barRemaining.IsVisible = false;
+            }
+            else
+            {
+                var visRatio = Math.Clamp(ratio, 0.02, 0.98);
+                gridBar.ColumnDefinitions =
+                [
+                    new ColumnDefinition(visRatio, GridUnitType.Star),
+                    new ColumnDefinition(1.0 - visRatio, GridUnitType.Star)
+                ];
+                gridBar.ColumnSpacing = 2;
+                barUsed.IsVisible = true;
+                barRemaining.IsVisible = true;
+            }
+        }
+        else
+        {
+            txtRemaining.Text = string.Empty;
+            txtRemaining.IsVisible = false;
+            txtLimit.Text = string.Empty;
+            txtLimit.IsVisible = false;
+            icoUnlimited.IsVisible = true;
+            ToolTip.SetTip(icoUnlimited, Loc.Get("V2F_TrafficUnlimitedTip"));
+
+            gridBar.ColumnDefinitions =
+            [
+                new ColumnDefinition(0, GridUnitType.Pixel),
+                new ColumnDefinition(1, GridUnitType.Star)
+            ];
+            gridBar.ColumnSpacing = 0;
+            barUsed.IsVisible = false;
+            barRemaining.IsVisible = true;
+            barRemaining.Background = ResolveBrush("V2FluxSuccessBrush");
+            barRemaining.Opacity = 0.40;
+        }
+
+        panel.IsVisible = true;
+    }
+
     private async Task TryShowExpiryReminderAsync(string? targetSubId = null)
     {
         try
@@ -126,7 +282,7 @@ public partial class V2FluxHomeView
         try { btnVpnPower.IsChecked = status.EnableTun; }
         finally { _updatingOrb = false; }
 
-        if (!_updatingKillSwitch)
+        if (!V2FluxKillSwitchUiActions.IsSettingMode)
         {
             ApplyKillSwitchModeVisual(V2FluxHost.Guard.KillSwitchMode);
         }
@@ -279,6 +435,7 @@ public partial class V2FluxHomeView
             txtActiveServerName.Text = Loc.Get("V2F_S058");
             txtActiveProto.IsVisible = false;
             txtActivePing.Text = "–";
+            UpdateHeroTrafficBar();
             return;
         }
 
@@ -316,6 +473,8 @@ public partial class V2FluxHomeView
             pillActivePing.BorderBrush = ResolveBrush("V2FluxBorderBrush");
             txtActivePing.Foreground = ResolveBrush("V2FluxMutedBrush");
         }
+
+        UpdateHeroTrafficBar();
     }
 
     private void UpdateRoutingUi()
@@ -501,26 +660,19 @@ public partial class V2FluxHomeView
         }
 
         var meta = GetSubMetadata(sub);
-        if (meta is not null && meta.TotalBytes > 0)
-        {
-            var used = Math.Max(0, meta.UploadBytes) + Math.Max(0, meta.DownloadBytes);
-            var pct = Math.Clamp((double)used / meta.TotalBytes * 100.0, 0, 100);
-            txtSubQuotaUsed.Text = Loc.Format("V2F_QuotaUsed", used / (1024d * 1024d * 1024d));
-            txtSubQuotaTotal.Text = Loc.Format("V2F_QuotaTotal", meta.TotalBytes / (1024d * 1024d * 1024d), pct);
-            prgSubQuota.Value = pct;
-            panelSubQuota.IsVisible = true;
-        }
-        else if (meta is not null && meta.ExpireUnixSeconds > 0)
-        {
-            panelSubQuota.IsVisible = true;
-            txtSubQuotaUsed.Text = Loc.Get("V2F_Unlimited");
-            txtSubQuotaTotal.Text = string.Empty;
-            prgSubQuota.Value = 100;
-        }
-        else
-        {
-            panelSubQuota.IsVisible = false;
-        }
+        var trafficDisplayMode = (_config.V2FluxItem ??= new()).GetEffectiveSubscriptionTrafficDisplayMode();
+        var showInSubCard = trafficDisplayMode is ("sub_card" or "both");
+        ApplyTrafficQuotaBar(
+            meta,
+            showInSubCard,
+            panelSubQuota,
+            txtSubQuotaUsed,
+            txtSubQuotaRemaining,
+            txtSubQuotaLimit,
+            icoSubQuotaUnlimited,
+            gridSubQuotaBar,
+            barSubQuotaUsed,
+            barSubQuotaRemaining);
 
         if (meta is not null && meta.ExpireUnixSeconds > 0)
         {
@@ -554,6 +706,9 @@ public partial class V2FluxHomeView
 
         btnSubPortal.IsVisible = !string.IsNullOrWhiteSpace(meta?.WebPageUrl ?? sub?.MoreUrl);
         btnSubSupport.IsVisible = !string.IsNullOrWhiteSpace(meta?.SupportUrl);
+        panelSubLinks.IsVisible = btnSubPortal.IsVisible || btnSubSupport.IsVisible;
+
+        UpdateHeroTrafficBar();
     }
 
     internal static (string Text, double PillWidth) FormatConnectionTimer(TimeSpan elapsed)
@@ -618,6 +773,7 @@ public partial class V2FluxHomeView
         }
         UpdateHeroAndBanner();
         UpdateActiveServerPill();
+        UpdateSubscriptionCard();
     }
 
     private IBrush ResolveBrush(string resourceKey)

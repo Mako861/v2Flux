@@ -97,6 +97,12 @@
                                 <TextBlock VerticalAlignment="Center" Text="{DynamicResource V2F_S213}" />
                             </StackPanel>
                         </Button>
+                        <Button x:Name="btnTabUi" Classes="v2f-snav">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <PathIcon Width="15" Height="15" Data="M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a1 1 0 0 1 0-2h4a5 5 0 0 0 0-10h-4zm-4.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z" />
+                                <TextBlock VerticalAlignment="Center" Text="{DynamicResource V2F_SettingsUiTab}" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="btnTabSystem" Classes="v2f-snav">
                             <StackPanel Orientation="Horizontal" Spacing="9">
                                 <PathIcon Width="15" Height="15" Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
@@ -400,10 +406,10 @@
                             <Border Classes="v2f-s-row">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
                                     <StackPanel Grid.Column="0" Spacing="2">
-                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S256}" />
-                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S257}" />
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S262}" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S263}" />
                                     </StackPanel>
-                                    <ToggleSwitch x:Name="togShowTrafficCard" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                    <ToggleSwitch x:Name="togAutoHideStartup" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
                                 </Grid>
                             </Border>
 
@@ -420,30 +426,77 @@
                             <Border Classes="v2f-s-row">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
                                     <StackPanel Grid.Column="0" Spacing="2">
-                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S260}" />
-                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S261}" />
-                                    </StackPanel>
-                                    <ToggleSwitch x:Name="togDisplayRealTimeSpeed" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
-                                </Grid>
-                            </Border>
-
-                            <Border Classes="v2f-s-row">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-                                    <StackPanel Grid.Column="0" Spacing="2">
-                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S262}" />
-                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S263}" />
-                                    </StackPanel>
-                                    <ToggleSwitch x:Name="togAutoHideStartup" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
-                                </Grid>
-                            </Border>
-
-                            <Border Classes="v2f-s-row">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-                                    <StackPanel Grid.Column="0" Spacing="2">
                                         <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S264}" />
                                         <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S265}" />
                                     </StackPanel>
                                     <ToggleSwitch x:Name="togKeepOlderDedupl" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S270}" />
+                                    <TextBox x:Name="txtGeoAutoUpdateInterval" Grid.Column="1" Width="120" Height="36" VerticalContentAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S271}" />
+                                    <TextBox x:Name="txtSubConvertUrl" Grid.Column="1" Width="340" Height="36" VerticalContentAlignment="Center" PlaceholderText="{DynamicResource V2F_S272}" />
+                                </Grid>
+                            </Border>
+
+                            <StackPanel Margin="0,4,0,0" Spacing="8">
+                                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S276}" />
+                                <WrapPanel ItemSpacing="8" LineSpacing="8" Orientation="Horizontal">
+                                    <Button x:Name="btnPresetDefault" Classes="v2f-btn-ghost" Content="{DynamicResource V2F_S277}" />
+                                    <Button x:Name="btnPresetRussia" Classes="v2f-btn-ghost" Content="{DynamicResource V2F_S278}" />
+                                    <Button x:Name="btnPresetIran" Classes="v2f-btn-ghost" Content="{DynamicResource V2F_S279}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- 3: Интерфейс -->
+                        <StackPanel x:Name="pageUi" IsVisible="False" Spacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock FontSize="{StaticResource V2FluxFontSectionTitle}" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_SettingsUiTitle}" />
+                                <TextBlock FontSize="13" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_SettingsUiDesc}" />
+                            </StackPanel>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S256}" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S257}" />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togShowTrafficCard" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_SubTrafficDisplayTitle}" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_SubTrafficDisplayDesc}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ComboBox
+                                        x:Name="cmbSubTrafficDisplay"
+                                        Grid.Column="1"
+                                        Width="220"
+                                        Height="34"
+                                        VerticalAlignment="Center"
+                                        VerticalContentAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S260}" />
+                                        <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S261}" />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togDisplayRealTimeSpeed" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
                                 </Grid>
                             </Border>
 
@@ -467,20 +520,6 @@
                                 </Grid>
                             </Border>
 
-                            <Border Classes="v2f-s-row">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S270}" />
-                                    <TextBox x:Name="txtGeoAutoUpdateInterval" Grid.Column="1" Width="120" Height="36" VerticalContentAlignment="Center" />
-                                </Grid>
-                            </Border>
-
-                            <Border Classes="v2f-s-row">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-                                    <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S271}" />
-                                    <TextBox x:Name="txtSubConvertUrl" Grid.Column="1" Width="340" Height="36" VerticalContentAlignment="Center" PlaceholderText="{DynamicResource V2F_S272}" />
-                                </Grid>
-                            </Border>
-
                             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                                 <StackPanel Grid.Column="0" Spacing="6">
                                     <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S273}" />
@@ -495,23 +534,9 @@
                                     <ComboBox x:Name="cmbFontFamily" Height="36" HorizontalAlignment="Stretch" />
                                 </StackPanel>
                             </Grid>
-
-                            <StackPanel Spacing="6">
-                                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S275}" />
-                                <ContentControl x:Name="themeHost" HorizontalAlignment="Left" />
-                            </StackPanel>
-
-                            <StackPanel Margin="0,4,0,0" Spacing="8">
-                                <TextBlock Classes="v2f-kicker" Text="{DynamicResource V2F_S276}" />
-                                <WrapPanel ItemSpacing="8" LineSpacing="8" Orientation="Horizontal">
-                                    <Button x:Name="btnPresetDefault" Classes="v2f-btn-ghost" Content="{DynamicResource V2F_S277}" />
-                                    <Button x:Name="btnPresetRussia" Classes="v2f-btn-ghost" Content="{DynamicResource V2F_S278}" />
-                                    <Button x:Name="btnPresetIran" Classes="v2f-btn-ghost" Content="{DynamicResource V2F_S279}" />
-                                </WrapPanel>
-                            </StackPanel>
                         </StackPanel>
 
-                        <!-- 3: Система и бэкап (1-to-1 with app.js:1568-1577) -->
+                        <!-- 4: Система и бэкап (1-to-1 with app.js:1568-1577) -->
                         <StackPanel x:Name="pageSystem" IsVisible="False" Spacing="12">
                             <StackPanel Spacing="3">
                                 <TextBlock FontSize="{StaticResource V2FluxFontSectionTitle}" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_S280}" />
@@ -646,6 +671,16 @@
                                         <TextBlock FontSize="12.5" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_S309}" />
                                     </StackPanel>
                                     <ToggleSwitch x:Name="togDirectXrayEgress" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
+                                </Grid>
+                            </Border>
+
+                            <Border Classes="v2f-s-row">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource V2FluxTextStrongBrush}" Text="{DynamicResource V2F_TunFullNatTitle}" />
+                                        <TextBlock FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource V2FluxMutedBrush}" Text="{DynamicResource V2F_TunFullNatDesc}" />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="togEndpointIndependentNat" Grid.Column="1" VerticalAlignment="Center" OffContent="" OnContent="" />
                                 </Grid>
                             </Border>
 

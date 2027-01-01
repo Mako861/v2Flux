@@ -168,4 +168,10 @@
   <data name="RuleErrorProcess" xml:space="preserve">
     <value>invalid characters in the process name</value>
   </data>
+  <data name="WfpBypassBlocked" xml:space="preserve">
+    <value>Tunnel guard (WFP): blocked bypass – {0}</value>
+  </data>
+  <data name="WfpBypassBlockedWarmup" xml:space="preserve">
+    <value>Tunnel guard (WFP, warmup): blocked bypass – {0}</value>
+  </data>
 </root>

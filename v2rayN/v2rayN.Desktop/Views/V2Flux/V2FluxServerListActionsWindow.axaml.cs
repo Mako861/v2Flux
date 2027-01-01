@@ -19,7 +19,8 @@ public partial class V2FluxServerListActionsWindow : Window
     public V2FluxServerListActionsWindow(
         MainWindowViewModel mainVm,
         Action? onOpenWorkflow = null,
-        Action? onOpenSubSettings = null)
+        Action? onOpenSubSettings = null,
+        Action? onTestResultsCleared = null)
     {
         InitializeComponent();
         v2rayN.Desktop.Common.V2FluxWindowChrome.Apply(this);
@@ -34,6 +35,16 @@ public partial class V2FluxServerListActionsWindow : Window
 
         btnSortPing.Click += (_, _) => RunAndClose(pvm.SortServerResultCmd);
         btnMixedTest.Click += (_, _) => RunAndClose(pvm.MixedTestServerCmd);
+        btnClearTestResults.Click += (_, _) =>
+        {
+            Close();
+            Dispatcher.UIThread.Post(() => V2FluxUiAction.Dispatch(async () =>
+            {
+                await pvm.ClearAllTestResultsAsync();
+                onTestResultsCleared?.Invoke();
+                NoticeManager.Instance.Enqueue(V2FluxLocalization.Get("V2F_ClearAllTestsDone"));
+            }));
+        };
         btnRemoveDup.Click += (_, _) => RunAndClose(pvm.RemoveDuplicateServerCmd);
         btnRemoveInvalid.Click += (_, _) => RunAndClose(pvm.RemoveInvalidServerResultCmd);
         btnRemoveInsecure.Click += (_, _) => RunAndClose(pvm.RemoveInsecureServerCmd);

@@ -168,4 +168,10 @@
   <data name="RuleErrorProcess" xml:space="preserve">
     <value>недопустимые символы в процессе</value>
   </data>
+  <data name="WfpBypassBlocked" xml:space="preserve">
+    <value>Защита туннеля (WFP): заблокирован обход – {0}</value>
+  </data>
+  <data name="WfpBypassBlockedWarmup" xml:space="preserve">
+    <value>Защита туннеля (WFP, прогрев): заблокирован обход – {0}</value>
+  </data>
 </root>

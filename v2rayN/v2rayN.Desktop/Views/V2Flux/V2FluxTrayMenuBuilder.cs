@@ -14,7 +14,7 @@ internal static class V2FluxTrayMenuBuilder
     private const string AvaloniaTrayPopupPrefix = "AvaloniaTrayPopupRoot_";
 
     private static bool _refreshQueued;
-    private static bool _menuHooked;
+    private static TrayIcon? _hookedIcon;
     private static bool _windowHookRegistered;
     private static DateTimeOffset _lastMenuTriggerUtc = DateTimeOffset.MinValue;
     private static V2FluxTrayPopupWindow? _popup;
@@ -146,7 +146,7 @@ internal static class V2FluxTrayMenuBuilder
         EnsureWindowInterceptHook();
 
         var icon = TrayIcon.GetIcons(app)?.FirstOrDefault();
-        if (icon is not null && !_menuHooked)
+        if (icon is not null && !ReferenceEquals(_hookedIcon, icon))
         {
             if (OperatingSystem.IsMacOS())
             {
@@ -166,7 +166,7 @@ internal static class V2FluxTrayMenuBuilder
                 hookMenu.Opening += (_, _) => TriggerPopupFromMenu(app, onAddFromClipboard, onExit);
                 icon.Menu = hookMenu;
             }
-            _menuHooked = true;
+            _hookedIcon = icon;
         }
 
         if (_popup is { IsVisible: true })

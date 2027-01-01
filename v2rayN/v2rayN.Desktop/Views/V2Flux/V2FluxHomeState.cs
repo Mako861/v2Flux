@@ -1,10 +1,24 @@
 #nullable enable
+using ReactiveUI;
+
 namespace v2rayN.Desktop.Views.V2Flux;
 
-internal sealed class V2FluxHomeState(Func<Action<Config>, Task<int>> save)
+internal sealed class V2FluxHomeState(Func<Action<Config>, Task<int>> save) : ReactiveObject
 {
-    internal DateTimeOffset? ConnectedSince { get; private set; }
-    internal bool MihomoTrafficActive { get; set; }
+    private DateTimeOffset? _connectedSince;
+    private bool _mihomoTrafficActive;
+
+    internal DateTimeOffset? ConnectedSince
+    {
+        get => _connectedSince;
+        private set => this.RaiseAndSetIfChanged(ref _connectedSince, value);
+    }
+
+    internal bool MihomoTrafficActive
+    {
+        get => _mihomoTrafficActive;
+        set => this.RaiseAndSetIfChanged(ref _mihomoTrafficActive, value);
+    }
     private bool _tunEnabled;
 
     internal bool UpdateTun(bool enabled)

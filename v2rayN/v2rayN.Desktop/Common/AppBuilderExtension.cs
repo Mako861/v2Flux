@@ -2,22 +2,14 @@ namespace v2rayN.Desktop.Common;
 
 public static class AppBuilderExtension
 {
-    private static readonly string DefaultFontFamilyName =
-        Path.Combine(Global.AvaAssets, "Fonts#Noto Sans SC");
-
     public static AppBuilder WithFontByDefault(this AppBuilder appBuilder)
     {
         var fallbacks = new List<FontFallback>();
-
-        var notoSansSc = new FontFamily(DefaultFontFamilyName);
-
-        fallbacks.Add(new FontFallback
-        {
-            FontFamily = notoSansSc
-        });
+        string? defaultFamilyName = null;
 
         if (OperatingSystem.IsWindows())
         {
+            defaultFamilyName = "Segoe UI";
             AddFontFallback(fallbacks, "Segoe UI Emoji");
             AddFontFallback(fallbacks, "Segoe UI Symbol");
         }
@@ -34,7 +26,7 @@ public static class AppBuilderExtension
 
         return appBuilder.With(new FontManagerOptions
         {
-            DefaultFamilyName = DefaultFontFamilyName,
+            DefaultFamilyName = defaultFamilyName,
             FontFallbacks = fallbacks.ToArray()
         });
     }

@@ -83,7 +83,22 @@ public partial class App : Application
         => Views.V2Flux.V2FluxTrayMenuBuilder.RequestRefresh(this, MenuAddServerViaClipboardClick, MenuExit_Click);
 
     private void TrayIcon_Clicked(object? sender, EventArgs e)
-        => Views.V2Flux.V2FluxTrayMenuBuilder.TogglePopup(this, MenuAddServerViaClipboardClick, MenuExit_Click);
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            Views.V2Flux.V2FluxTrayMenuBuilder.TogglePopup(this, MenuAddServerViaClipboardClick, MenuExit_Click);
+            return;
+        }
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: MainWindow mainWindow })
+        {
+            var shouldShow = !(mainWindow.IsVisible && mainWindow.WindowState != WindowState.Minimized);
+            if (shouldShow)
+            {
+                Views.V2Flux.V2FluxTrayMenuBuilder.ClosePopup();
+            }
+            mainWindow.ShowHideWindow(shouldShow);
+        }
+    }
 
     private static void CreateMainWindow(SimpleViewLocator viewLocator, IClassicDesktopStyleApplicationLifetime desktop, string? autoUpdateSubId = null)
     {
@@ -183,12 +198,17 @@ public partial class App : Application
         Logging.SaveLog("TaskScheduler_UnobservedTaskException", e.Exception);
     }
 
+    private Type? _lastDispatcherExceptionType;
+    private DateTimeOffset _lastDispatcherExceptionWindowStart = DateTimeOffset.MinValue;
+    private int _lastDispatcherExceptionCount;
+
     private void Dispatcher_UnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e)
     {
         // An unhandled exception escaping a dispatcher operation on the UI thread
         // terminates the process (SIGABRT on macOS). This is observed when the Mac
         // sleeps/wakes: shutdown- and startup-time callbacks throw while the app is
-        // already closing or not fully initialized. Log and keep the process alive.
+        // already closing or not fully initialized. Log and keep the process alive,
+        // unless the exact same exception is looping rapidly in a broken render pass.
         try
         {
             Logging.SaveLog("Dispatcher_UnhandledException", e.Exception);
@@ -197,7 +217,21 @@ public partial class App : Application
         {
             // Ignore logging failures
         }
-        e.Handled = true;
+
+        var now = DateTimeOffset.UtcNow;
+        var exType = e.Exception.GetType();
+        if (exType == _lastDispatcherExceptionType && (now - _lastDispatcherExceptionWindowStart) < TimeSpan.FromSeconds(2))
+        {
+            _lastDispatcherExceptionCount++;
+        }
+        else
+        {
+            _lastDispatcherExceptionType = exType;
+            _lastDispatcherExceptionWindowStart = now;
+            _lastDispatcherExceptionCount = 1;
+        }
+
+        e.Handled = _lastDispatcherExceptionCount <= 20;
     }
 
     private async void MenuAddServerViaClipboardClick(object? sender, EventArgs e)
@@ -241,9 +275,27 @@ public partial class App : Application
     {
         public async Task<SubscriptionMode?> AskSubscriptionModeAsync(IReadOnlyList<string> urls)
         {
-            var viewModel = new SubscriptionModeViewModel(urls);
-            var ok = await AppManager.Instance.WindowDialog.ShowDialogAsync(viewModel);
-            return ok == true ? viewModel.SelectedMode : null;
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                var viewModel = new SubscriptionModeViewModel(urls);
+                var ok = await AppManager.Instance.WindowDialog.ShowDialogAsync(viewModel);
+                return ok == true ? viewModel.SelectedMode : null;
+            }
+            var tcs = new TaskCompletionSource<SubscriptionMode?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Dispatcher.UIThread.Post(async () =>
+            {
+                try
+                {
+                    var viewModel = new SubscriptionModeViewModel(urls);
+                    var ok = await AppManager.Instance.WindowDialog.ShowDialogAsync(viewModel);
+                    tcs.TrySetResult(ok == true ? viewModel.SelectedMode : null);
+                }
+                catch (Exception ex)
+                {
+                    tcs.TrySetException(ex);
+                }
+            });
+            return await tcs.Task;
         }
 
         public async Task ShowErrorAsync(string message)

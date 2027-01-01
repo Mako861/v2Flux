@@ -1,14 +1,21 @@
 #nullable enable
+using ReactiveUI;
 using v2rayN.Desktop.Common;
 
 namespace v2rayN.Desktop.Views.V2Flux;
 
-internal sealed class V2FluxSettingsState(SettingsSaveService settings)
+internal sealed class V2FluxSettingsState(SettingsSaveService settings) : ReactiveObject
 {
     private readonly Dictionary<object, Action<Config>> _pending = [];
     private bool _sawBusy;
     private int _generation;
-    internal bool Waiting { get; private set; }
+    private bool _waiting;
+
+    internal bool Waiting
+    {
+        get => _waiting;
+        private set => this.RaiseAndSetIfChanged(ref _waiting, value);
+    }
     internal bool HasChanges => settings.HasChanges;
     internal bool IsPending(object source) => _pending.ContainsKey(source);
 

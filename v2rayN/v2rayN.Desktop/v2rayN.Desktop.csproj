@@ -14,6 +14,10 @@
     <ItemGroup Condition="'$(RuntimeIdentifier)' == 'osx-x64' Or '$(RuntimeIdentifier)' == 'osx-arm64'">
         <RuntimeHostConfigurationOption Include="System.Net.Security.UseNetworkFramework" Value="true" />
     </ItemGroup>
+
+    <ItemGroup>
+        <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="8" />
+    </ItemGroup>
     
 	<ItemGroup>
 		<PackageReference Include="Avalonia.AvaloniaEdit" />
@@ -36,6 +40,7 @@
 	<ItemGroup>
 		<ProjectCapability Include="Avalonia" />
 		<AvaloniaResource Include="Assets\**" />
+		<AvaloniaResource Remove="Assets\Fonts\NotoSansSC-Regular.ttf" />
 		<ProjectReference Include="..\GlobalHotKeys\src\GlobalHotKeys\GlobalHotKeys.csproj" />
 		<ProjectReference Include="..\ServiceLib\ServiceLib.csproj" />
 		<ProjectReference Include="..\V2Flux\V2Flux.csproj" />

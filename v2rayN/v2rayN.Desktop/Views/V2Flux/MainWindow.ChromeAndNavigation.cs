@@ -339,9 +339,9 @@ public partial class MainWindow
                 SelectNavTabCore(0);
             }
             targetW = 460;
-            targetH = 580;
+            targetH = 620;
             finalMinW = 420;
-            finalMinH = 520;
+            finalMinH = 560;
             targetPos = ComputeCenteredPosition(
                 oldPos,
                 oldPxW,
@@ -395,13 +395,14 @@ public partial class MainWindow
         {
             return _monitoringView;
         }
-        _msgView ??= new V2FluxMsgView { DataContext = ViewModel.MsgViewModel };
-        _clashProxiesView ??= new V2FluxClashProxiesView { DataContext = ViewModel.ClashProxiesViewModel };
-        _clashConnectionsView ??= new ClashConnectionsView { DataContext = ViewModel.ClashConnectionsViewModel };
         if (_monitoringView is null)
         {
             _monitoringView = new V2FluxMonitoringView();
-            _monitoringView.AttachViews(_msgView, _clashConnectionsView, _clashProxiesView, ViewModel.ClashConnectionsViewModel);
+            _monitoringView.AttachViewFactories(
+                () => _msgView ??= new V2FluxMsgView { DataContext = ViewModel.MsgViewModel },
+                () => _clashConnectionsView ??= new ClashConnectionsView { DataContext = ViewModel.ClashConnectionsViewModel },
+                () => _clashProxiesView ??= new V2FluxClashProxiesView { DataContext = ViewModel.ClashProxiesViewModel },
+                ViewModel.ClashConnectionsViewModel);
             _monitoringView.ActiveTabChanged += _ => UpdateConnectionsProcessLookup();
             _monitoringView.ExportDiagLogRequested += () => MenuV2FluxDiagnosticLog_Click(null, new RoutedEventArgs());
         }
@@ -516,6 +517,36 @@ public partial class MainWindow
         V2FluxUiAction.Dispatch(() => ServiceLib.V2Flux.Application.ConnectionService.SetProcessLookupActiveAsync(active));
     }
 
+    private void UnloadSecondaryViewsOnTrayHide()
+    {
+        if (_helpView is not null)
+        {
+            if (ReferenceEquals(mainSectionHost.Content, _helpView))
+            {
+                mainSectionHost.Content = null;
+            }
+            _helpView = null;
+        }
+
+        if (_settingsView is not null && !_settingsView.HasPendingCoreChanges)
+        {
+            if (ReferenceEquals(mainSectionHost.Content, _settingsView))
+            {
+                mainSectionHost.Content = null;
+            }
+            _settingsView = null;
+        }
+
+        if (_rulesView is not null && !_rulesView.HasUnsavedChanges)
+        {
+            if (ReferenceEquals(mainSectionHost.Content, _rulesView))
+            {
+                mainSectionHost.Content = null;
+            }
+            _rulesView = null;
+        }
+    }
+
     private V2FluxSettingsView CreateSettingsView()
     {
         var view = new V2FluxSettingsView { DataContext = ViewModel };
@@ -525,6 +556,7 @@ public partial class MainWindow
         view.OpenFullConfigTemplateRequested += () => MenuFullConfigTemplate_Click(null, new RoutedEventArgs());
         view.NavigateUpdatesRequested += () => SelectNavTab(5);
         view.TrafficVisibilityChanged += () => _homeView?.ReloadTrafficVisibility();
+        view.SubscriptionTrafficDisplayChanged += () => _homeView?.ReloadSubscriptionTrafficDisplay();
         view.FontSizeChanged += ApplyFontSize;
         view.FontFamilyChanged += ApplyFontFamily;
         return view;
