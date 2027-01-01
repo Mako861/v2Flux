@@ -11,6 +11,8 @@ permissions:
 
 jobs:
   update-cert:
+    # Upstream-only: do not run daily cert PRs in the v2Flux fork.
+    if: github.repository == '2dust/v2rayN'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

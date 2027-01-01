@@ -48,6 +48,13 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Verify tag is on master branch
+        shell: bash
+        run: |
+          git fetch --no-tags origin master:refs/remotes/origin/master
+          git merge-base --is-ancestor HEAD origin/master
+          echo "RELEASE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
       - name: Overlay latest release scripts on manual dispatch
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -67,6 +74,7 @@ jobs:
             --targets osx-arm64 osx-x64 \
             --expect-tag "$RELEASE_TAG" \
             --dist artifacts/macos
+          git rev-parse HEAD > artifacts/macos/RELEASE_COMMIT.txt
 
       - uses: actions/upload-artifact@v7
         with:
@@ -74,6 +82,7 @@ jobs:
           path: |
             artifacts/macos/*.dmg
             artifacts/macos/*.zip
+            artifacts/macos/RELEASE_COMMIT.txt
           if-no-files-found: error
 
   attach:
@@ -126,8 +135,11 @@ jobs:
                   "size": path.stat().st_size,
                   "sha256": digest,
               })
+          commit = Path("RELEASE_COMMIT.txt").read_text(encoding="utf-8").strip() if Path("RELEASE_COMMIT.txt").is_file() else ""
           manifest = {
               "tag": os.environ["RELEASE_TAG"],
+              "commit": commit,
+              "dirty": False,
               "assets": assets,
           }
           Path("release-manifest-macos.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

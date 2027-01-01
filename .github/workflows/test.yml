@@ -75,6 +75,32 @@ jobs:
         files: ./TestResults/*.trx
         comment_mode: failures
 
+  windows-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        submodules: recursive
+        persist-credentials: false
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: '10.x'
+        dotnet-quality: 'ga'
+
+    - name: Test release scripts (Windows)
+      run: python -m unittest discover -s scripts/release -p 'test_*.py'
+
+    - name: Test .NET code (Windows)
+      shell: pwsh
+      run: |
+        dotnet test --project ./v2rayN/ServiceLib.Tests -c Release
+        dotnet test --project ./v2rayN/V2Flux.Tests -c Release
+        dotnet test --project ./v2rayN/V2Flux.UiTests -c Release -- --fail-on-unobserved-task-exceptions
+
   macos-smoke:
     runs-on: macos-15-intel
     timeout-minutes: 30
