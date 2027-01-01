@@ -357,12 +357,29 @@ public sealed class GuardManifestService : IGuardRuleProvider
         }
     }
 
+    private static readonly HttpClient SharedHttpClient = CreateSharedHttpClient();
+
+    private static HttpClient CreateSharedHttpClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(V2FluxConstants.UserAgentV2Flux);
+        return client;
+    }
+
     private void WriteCacheAtomic(string json)
     {
-        var tmp = _cachePath + ".tmp";
-        FileAclHelper.WriteAllBytesOwnerOnly(tmp, Encoding.UTF8.GetBytes(json));
-        File.Move(tmp, _cachePath, overwrite: true);
-        FileAclHelper.RestrictFileToCurrentUser(_cachePath);
+        var tmp = $"{_cachePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            FileAclHelper.WriteAllBytesOwnerOnly(tmp, Encoding.UTF8.GetBytes(json));
+            File.Move(tmp, _cachePath, overwrite: true);
+            FileAclHelper.RestrictFileToCurrentUser(_cachePath);
+        }
+        catch
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            throw;
+        }
     }
 
     private static GuardProviderContribution MapPayload(GuardManifestPayload payload)
@@ -373,7 +390,7 @@ public sealed class GuardManifestService : IGuardRuleProvider
             if (string.IsNullOrWhiteSpace(r.Pattern)) continue;
             if (XrayRuleConverter.HasUnsafeLineCharacters(r.Pattern)) continue;
             if (!Enum.TryParse<GuardMatchKind>(r.Kind, ignoreCase: true, out var kind)) continue;
-            if (kind is not (GuardMatchKind.ProcessPathRegex or GuardMatchKind.ProcessNameRegex) && r.Pattern.Contains(',')) continue;
+            if (r.Pattern.Contains(',')) continue;
             if (!Enum.TryParse<GuardAction>(r.Action, ignoreCase: true, out var action)) continue;
             rules.Add(new(r.Id, r.Category, kind, r.Pattern, action, r.Description, r.NoResolve));
         }
@@ -404,9 +421,11 @@ public sealed class GuardManifestService : IGuardRuleProvider
 
     private static async Task<string> DefaultDownloadAsync(string url, CancellationToken ct)
     {
-        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(V2FluxConstants.UserAgentV2Flux);
-        using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new InvalidOperationException("Remote manifest URL must use https://.");
+        }
+        using var response = await SharedHttpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength is > MaxManifestBytes)
         {

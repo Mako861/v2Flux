@@ -112,7 +112,19 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
                 }
                 else
                 {
-                    // Seamlessly promote an active Anti-Bypass session into a Kill Switch block without dropping WFP.
+                    // Seamlessly promote an active Anti-Bypass session into a Kill Switch block without dropping the firewall session.
+                    try
+                    {
+                        var promoteResult = await platform.PromoteToKillSwitchBlockAsync(BuildGuardOptions(GuardHoldMode.KillSwitchBlock));
+                        if (!promoteResult.Ok)
+                        {
+                            Logging.SaveLog($"v2Flux guard promote warning: {promoteResult.Message}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Logging.SaveLog($"v2Flux guard promote failed: {ex.GetType().Name}");
+                    }
                     lock (_stateLock)
                     {
                         _holdMode = GuardHoldMode.KillSwitchBlock;
@@ -190,6 +202,18 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
             }
             else
             {
+                try
+                {
+                    var promoteResult = await platform.PromoteToKillSwitchBlockAsync(BuildGuardOptions(GuardHoldMode.KillSwitchBlock));
+                    if (!promoteResult.Ok)
+                    {
+                        Logging.SaveLog($"v2Flux guard transition promote warning: {promoteResult.Message}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logging.SaveLog($"v2Flux guard transition promote failed: {ex.GetType().Name}");
+                }
                 lock (_stateLock) _holdMode = GuardHoldMode.KillSwitchBlock;
             }
             lock (_stateLock)
@@ -269,15 +293,18 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
             ? GuardDecision.Cancelled
             : HardGuardEnabled() ? GuardDecision.Arm : GuardDecision.Disabled;
 
-    private async Task ArmEgressGuardUnderGateAsync(long? armRevision, GuardHoldMode targetMode)
-    {
-        var options = new EgressGuardOptions(
+    private static EgressGuardOptions BuildGuardOptions(GuardHoldMode targetMode)
+        => new(
             ServiceLib.Common.TunInterfaceProbe.GetActiveTunDeviceName(),
             ResolveMihomoPath() ?? string.Empty,
             AllowLan: Settings.KillSwitchAllowLan,
             AllowDhcp: true,
             XrayPath: ResolveXrayPath(),
             IsKillSwitchBlock: targetMode == GuardHoldMode.KillSwitchBlock);
+
+    private async Task ArmEgressGuardUnderGateAsync(long? armRevision, GuardHoldMode targetMode)
+    {
+        var options = BuildGuardOptions(targetMode);
         try
         {
             Task<EgressGuardResult> arm;
@@ -333,6 +360,15 @@ internal sealed class GuardCoordinator(IEgressGuard platform, Action beginShutdo
 
             if (shouldArmAntiBypass)
             {
+                if (string.Equals(platform.PlatformName, "linux/nftables", StringComparison.OrdinalIgnoreCase)
+                    && Mode == KillSwitchMode.TunnelOnly
+                    && !Environment.IsPrivilegedProcess
+                    && string.IsNullOrEmpty(AppManager.Instance.LinuxSudoPwd))
+                {
+                    _status = "linux/nftables: skipped (no root/sudo)";
+                    Logging.SaveLog($"v2Flux guard (ActiveTunnel): {_status}");
+                    return;
+                }
                 // Always (re-)arm with the current TUN interface LUID/name and LAN policy:
                 // after a crash or restart a previously armed session may lack the new TUN
                 // interface or still reference a stale LUID / dynamic utun<N>.

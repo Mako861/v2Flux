@@ -1,27 +1,37 @@
+using System.Text;
+using System.Text.RegularExpressions;
 using ServiceLib.Common;
+using ServiceLib.V2Flux.Security;
 
 namespace V2Flux.KillSwitch;
 
 /// <summary>
 /// Marker file that survives a crash and tells the next start that OS rules may
-/// be left behind. Contains only a timestamp, never secrets.
+/// be left behind. Contains only a timestamp and optional numeric pf token, never secrets.
 /// </summary>
-internal static class GuardMarker
+internal static partial class GuardMarker
 {
     private const string FileName = "v2flux-killswitch.armed";
     private const string PfTokenPrefix = "pf-token=";
 
+    [GeneratedRegex(@"^\d{1,32}$", RegexOptions.CultureInvariant)]
+    private static partial Regex PfTokenDigitsRegex();
+
     public static string MarkerPath => Utils.GetBinConfigPath(FileName);
+
+    public static bool IsValidPfToken(string? token)
+        => !string.IsNullOrWhiteSpace(token) && PfTokenDigitsRegex().IsMatch(token.Trim());
 
     public static void Write(string? pfToken = null)
     {
         try
         {
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(MarkerPath)!);
-            var content = string.IsNullOrWhiteSpace(pfToken)
+            var safeToken = IsValidPfToken(pfToken) ? pfToken!.Trim() : null;
+            var content = safeToken is null
                 ? DateTime.UtcNow.ToString("O")
-                : $"{DateTime.UtcNow:O}\n{PfTokenPrefix}{pfToken.Trim()}\n";
-            File.WriteAllText(MarkerPath, content);
+                : $"{DateTime.UtcNow:O}\n{PfTokenPrefix}{safeToken}\n";
+            FileAclHelper.WriteAllBytesOwnerOnly(MarkerPath, Encoding.UTF8.GetBytes(content));
         }
         catch (Exception ex)
         {
@@ -44,7 +54,7 @@ internal static class GuardMarker
                 if (line.StartsWith(PfTokenPrefix, StringComparison.Ordinal))
                 {
                     var token = line[PfTokenPrefix.Length..].Trim();
-                    return token.Length > 0 ? token : null;
+                    return IsValidPfToken(token) ? token : null;
                 }
             }
         }

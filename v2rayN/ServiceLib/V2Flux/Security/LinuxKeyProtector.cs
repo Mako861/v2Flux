@@ -110,8 +110,23 @@ internal static class LinuxAppBoundBrokerServer
         if (!OperatingSystem.IsLinux() || !SupportsPeerCredentials(RuntimeInformation.ProcessArchitecture))
             return false;
         var optLen = Marshal.SizeOf<UCred>();
-        var fd = (int)socket.SafeHandle.DangerousGetHandle();
-        if (getsockopt(fd, SolSocket, SoPeerCred, out var cred, ref optLen) != 0 || optLen != Marshal.SizeOf<UCred>() || cred.Pid <= 0)
+        var addedRef = false;
+        UCred cred;
+        int sockResult;
+        try
+        {
+            socket.SafeHandle.DangerousAddRef(ref addedRef);
+            var fd = (int)socket.SafeHandle.DangerousGetHandle();
+            sockResult = getsockopt(fd, SolSocket, SoPeerCred, out cred, ref optLen);
+        }
+        finally
+        {
+            if (addedRef)
+            {
+                socket.SafeHandle.DangerousRelease();
+            }
+        }
+        if (sockResult != 0 || optLen != Marshal.SizeOf<UCred>() || cred.Pid <= 0)
         {
             return false;
         }
@@ -133,7 +148,31 @@ internal static class LinuxAppBoundBrokerServer
         var socketDir = Path.GetDirectoryName(SecurityProtocol.LinuxBrokerSocketPath);
         if (!string.IsNullOrEmpty(socketDir))
         {
-            Directory.CreateDirectory(socketDir);
+            if (Directory.Exists(socketDir))
+            {
+                var info = new DirectoryInfo(socketDir);
+                if (info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.LinkTarget is not null)
+                {
+                    ServiceLib.Common.Logging.SaveLog("v2Flux broker refused symlinked socket directory");
+                    return 1;
+                }
+            }
+            else
+            {
+                Directory.CreateDirectory(socketDir);
+                try
+                {
+                    File.SetUnixFileMode(
+                        socketDir,
+                        UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                        UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+                        UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+                }
+                catch (Exception ex)
+                {
+                    ServiceLib.Common.Logging.SaveLog($"v2Flux broker socket dir mode failed: {ex.GetType().Name}");
+                }
+            }
         }
         if (File.Exists(SecurityProtocol.LinuxBrokerSocketPath))
         {
@@ -247,6 +286,12 @@ internal static class LinuxAppBoundBrokerServer
         "CORECLR_ENABLE_PROFILING",
         "DOTNET_ADDITIONAL_DEPS",
         "DOTNET_SHARED_STORE",
+        "DOTNET_ROOT",
+        "DOTNET_DEPS_FILE",
+        "CORECLR_PROFILER_PATH",
+        "DOTNET_PROFILER_PATH",
+        "LD_DYNAMIC_WEAK",
+        "GCONV_PATH",
     };
 
     internal static bool HasUnsafeProcessEnvironment(string environData)

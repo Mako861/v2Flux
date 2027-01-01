@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.ComponentModel;
+using System.Globalization;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -17,7 +18,7 @@ namespace V2Flux.KillSwitch;
 /// after a crash. WFP enforcement needs a real Windows run with administrator
 /// rights (docs/hard-kill-switch.md).
 /// </summary>
-public sealed class WindowsWfpGuard : IEgressGuard
+public sealed class WindowsWfpGuard : IEgressGuard, IDisposable
 {
     private const uint RpcAuthnWinnt = 10;
     private const uint SessionFlagDynamic = 1;
@@ -60,6 +61,9 @@ public sealed class WindowsWfpGuard : IEgressGuard
     private readonly HashSet<ulong> _permittedVirtLuids = [];
     private bool _networkSubscribed;
     private volatile bool _armed;
+    private volatile bool _disposed;
+    private readonly object _debounceLock = new();
+    private Timer? _networkDebounceTimer;
 
     public bool IsArmed => _armed;
     public string PlatformName => "windows/wfp";
@@ -190,6 +194,20 @@ public sealed class WindowsWfpGuard : IEgressGuard
 
     public Task<EgressGuardResult> DisarmAsync() => RemoveGuardAsync("WFP guard already disarmed");
 
+    public async Task<EgressGuardResult> PromoteToKillSwitchBlockAsync(EgressGuardOptions options)
+    {
+        await Gate.WaitAsync();
+        try
+        {
+            _netEvents.Stop();
+            return EgressGuardResult.Success("WFP guard promoted to Kill Switch");
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
     // A previous process's dynamic WFP session is gone; only its marker can remain.
     public Task<EgressGuardResult> RecoverStaleAsync() => RemoveGuardAsync("no stale WFP session");
 
@@ -232,7 +250,38 @@ public sealed class WindowsWfpGuard : IEgressGuard
     }
 
     private void OnNetworkAddressChanged(object? sender, EventArgs e)
-        => _ = RefreshVirtualizationInterfacesAsync();
+    {
+        if (_disposed || !_armed)
+        {
+            return;
+        }
+        lock (_debounceLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            _networkDebounceTimer ??= new Timer(_ => _ = RefreshVirtualizationInterfacesAsync(), null, Timeout.Infinite, Timeout.Infinite);
+            _networkDebounceTimer.Change(500, Timeout.Infinite);
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        lock (_debounceLock)
+        {
+            _networkDebounceTimer?.Dispose();
+            _networkDebounceTimer = null;
+        }
+        if (_networkSubscribed)
+        {
+            NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
+            _networkSubscribed = false;
+        }
+        _netEvents.Stop();
+        _ = TryCloseEngine();
+    }
 
     private async Task RefreshVirtualizationInterfacesAsync()
     {
@@ -562,11 +611,13 @@ public sealed class WindowsWfpGuard : IEgressGuard
         ServiceLib.Common.Logging.SaveLog($"v2Flux WFP blocked bypass: {target}");
         if (showToast)
         {
-            ServiceLib.Manager.NoticeManager.Instance.SendMessageAndEnqueue($"Защита туннеля (WFP): заблокирован обход – {target}");
+            ServiceLib.Manager.NoticeManager.Instance.SendMessageAndEnqueue(
+                string.Format(CultureInfo.CurrentUICulture, ServiceLib.V2Flux.V2FluxText.WfpBypassBlocked, target));
         }
         else
         {
-            ServiceLib.Manager.NoticeManager.Instance.SendMessageEx($"Защита туннеля (WFP, прогрев): заблокирован обход – {target}");
+            ServiceLib.Manager.NoticeManager.Instance.SendMessageEx(
+                string.Format(CultureInfo.CurrentUICulture, ServiceLib.V2Flux.V2FluxText.WfpBypassBlockedWarmup, target));
         }
     }
 

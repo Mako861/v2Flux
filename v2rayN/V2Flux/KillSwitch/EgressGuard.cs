@@ -28,6 +28,8 @@ public interface IEgressGuard
     bool IsArmed { get; }
     string PlatformName { get; }
     Task<EgressGuardResult> ArmAsync(EgressGuardOptions options);
+    Task<EgressGuardResult> PromoteToKillSwitchBlockAsync(EgressGuardOptions options)
+        => Task.FromResult(EgressGuardResult.Success("promoted"));
     Task<EgressGuardResult> DisarmAsync();
     /// <summary>Removes rules left behind by a previous crashed run.</summary>
     Task<EgressGuardResult> RecoverStaleAsync();
@@ -42,27 +44,87 @@ public static class EgressGuardFactory
             : new UnsupportedGuard();
 }
 
-/// <summary>Runs an external firewall utility with a script on stdin.</summary>
+/// <summary>Runs an external firewall utility with explicit ArgumentList and optional stdin.</summary>
 internal static class FirewallCommand
 {
-    public static async Task<EgressGuardResult> RunAsync(string fileName, string arguments, string? stdin = null,
+    public const string TrustedSudoPath = "/usr/bin/sudo";
+    public const string TrustedPfctlPath = "/sbin/pfctl";
+
+    private static readonly string[] TrustedNftPaths = ["/usr/sbin/nft", "/sbin/nft", "/usr/bin/nft"];
+
+    public static string ResolveTrustedNftPath()
+        => ResolveTrustedPath(TrustedNftPaths, "/usr/sbin/nft");
+
+    public static string ResolveTrustedPath(IReadOnlyList<string> candidates, string fallback)
+    {
+        foreach (var candidate in candidates)
+        {
+            if (File.Exists(candidate) && IsNotGroupOrOtherWritable(candidate))
+            {
+                return candidate;
+            }
+        }
+        return fallback;
+    }
+
+    public static bool IsNotGroupOrOtherWritable(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return true;
+        }
+        try
+        {
+            var mode = File.GetUnixFileMode(path);
+            return (mode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) == 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static Task<EgressGuardResult> RunAsync(string fileName, string arguments, string? stdin = null,
         TimeSpan? timeout = null, int maxOutputChars = 200, bool includeStderrOnSuccess = false)
+        => RunCoreAsync(fileName, arguments, argumentList: null, stdin, timeout, maxOutputChars, includeStderrOnSuccess);
+
+    public static Task<EgressGuardResult> RunAsync(string fileName, IReadOnlyList<string> argumentList, string? stdin = null,
+        TimeSpan? timeout = null, int maxOutputChars = 200, bool includeStderrOnSuccess = false)
+        => RunCoreAsync(fileName, arguments: null, argumentList, stdin, timeout, maxOutputChars, includeStderrOnSuccess);
+
+    private static async Task<EgressGuardResult> RunCoreAsync(string fileName, string? arguments,
+        IReadOnlyList<string>? argumentList, string? stdin,
+        TimeSpan? timeout, int maxOutputChars, bool includeStderrOnSuccess)
     {
         try
         {
-            using var process = new Process
+            if (Path.IsPathRooted(fileName) && File.Exists(fileName) && !IsNotGroupOrOtherWritable(fileName))
             {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = fileName,
-                    Arguments = arguments,
-                    RedirectStandardInput = stdin is not null,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                }
+                return EgressGuardResult.Failure($"{fileName}: untrusted writable permissions");
+            }
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = fileName,
+                RedirectStandardInput = stdin is not null,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
             };
+            if (argumentList is not null)
+            {
+                foreach (var arg in argumentList)
+                {
+                    startInfo.ArgumentList.Add(arg);
+                }
+            }
+            else if (arguments is not null)
+            {
+                startInfo.Arguments = arguments;
+            }
+
+            using var process = new Process { StartInfo = startInfo };
             process.StartInfo.Environment["LC_ALL"] = "C";
             process.StartInfo.Environment["LANG"] = "C";
             process.Start();
@@ -100,6 +162,24 @@ internal static class FirewallCommand
         {
             return EgressGuardResult.Failure($"{fileName}: {ex.GetType().Name}");
         }
+    }
+
+    internal static string FormatArgForShim(string arg) => arg.Length == 0 ? "\"\"" : arg;
+
+    internal static bool IsSudoAuthFailure(string message)
+        => message.Contains("password is required", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("a terminal is required", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("authentication", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("no tty present", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("sorry, try again", StringComparison.OrdinalIgnoreCase);
+
+    internal static EgressGuardResult RedactPassword(EgressGuardResult result, string? password)
+    {
+        if (string.IsNullOrEmpty(password) || !result.Message.Contains(password, StringComparison.Ordinal))
+        {
+            return result;
+        }
+        return result with { Message = result.Message.Replace(password, "[REDACTED]", StringComparison.Ordinal) };
     }
 
     private static string Truncate(string text, int max)

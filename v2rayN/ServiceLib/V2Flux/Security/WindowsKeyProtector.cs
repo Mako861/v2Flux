@@ -377,10 +377,23 @@ internal static class WindowsAppBoundBrokerServer
 
     private static string? TryGetClientImagePath(NamedPipeServerStream pipe)
     {
-        var handle = pipe.SafePipeHandle.DangerousGetHandle();
-        if (!GetNamedPipeClientProcessId(handle, out var pid) || pid == 0)
+        uint pid = 0;
+        var addedRef = false;
+        try
         {
-            return null;
+            pipe.SafePipeHandle.DangerousAddRef(ref addedRef);
+            var handle = pipe.SafePipeHandle.DangerousGetHandle();
+            if (!GetNamedPipeClientProcessId(handle, out pid) || pid == 0)
+            {
+                return null;
+            }
+        }
+        finally
+        {
+            if (addedRef)
+            {
+                pipe.SafePipeHandle.DangerousRelease();
+            }
         }
         var proc = OpenProcess(ProcessQueryLimitedInformation, false, pid);
         if (proc == IntPtr.Zero)

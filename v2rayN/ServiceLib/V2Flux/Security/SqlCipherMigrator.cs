@@ -53,7 +53,7 @@ public static class SqlCipherMigrator
             return false;
         }
 
-        var tmpPath = dbPath + ".sqlcipher.tmp";
+        var tmpPath = $"{dbPath}.{Guid.NewGuid():N}.sqlcipher.tmp";
         try
         {
             if (File.Exists(tmpPath))

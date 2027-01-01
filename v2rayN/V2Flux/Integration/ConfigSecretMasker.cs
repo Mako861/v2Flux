@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
 
 namespace V2Flux.Integration;
 
@@ -38,6 +40,16 @@ internal static class ConfigSecretMasker
         "uuid",
         "user",
         "username",
+        "token",
+        "apikey",
+        "api_key",
+        "api-key",
+        "authorization",
+        "auth-str",
+        "obfs-password",
+        "secret-key",
+        "cookie",
+        "seed",
     };
 
     private static readonly HashSet<string> JsonNetworkKeys = new(StringComparer.OrdinalIgnoreCase)
@@ -88,6 +100,219 @@ internal static class ConfigSecretMasker
         {
             return string.Empty;
         }
+        // First apply layout- and comment-preserving line masking so #region markers,
+        // quotes, and indentation stay intact for ConfigViewService and archive diffs.
+        var lineMasked = MaskYamlRegexFallback(content, maskNetworkIdentifiers);
+        // Verify with YamlDotNet AST that regex masking kept valid YAML and left no
+        // unmasked multiline block scalars (|, >), headers, or flow mappings ({...}).
+        if (NeedsYamlAstFallback(content, lineMasked, maskNetworkIdentifiers)
+            && TryMaskYamlAst(content, maskNetworkIdentifiers, out var astMasked))
+        {
+            return astMasked;
+        }
+        return lineMasked;
+    }
+
+    private static bool NeedsYamlAstFallback(string original, string lineMasked, bool maskNetworkIdentifiers)
+    {
+        try
+        {
+            var maskedDoc = new YamlStream();
+            using (var reader = new StringReader(lineMasked))
+            {
+                maskedDoc.Load(reader);
+            }
+            foreach (var doc in maskedDoc.Documents)
+            {
+                if (HasUnmaskedYamlNode(doc.RootNode, headersContext: false, maskNetworkIdentifiers))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+        catch (YamlException)
+        {
+            // Regex masking corrupted a multiline scalar (e.g. `password: |` -> `password: '***'`).
+            // Use AST masking on the original YAML when the original itself parses cleanly.
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool HasUnmaskedYamlNode(YamlNode? node, bool headersContext, bool maskNetworkIdentifiers)
+    {
+        switch (node)
+        {
+            case YamlMappingNode mapping:
+                foreach (var entry in mapping.Children)
+                {
+                    if (entry.Key is not YamlScalarNode keyNode || keyNode.Value is null)
+                    {
+                        if (HasUnmaskedYamlNode(entry.Value, headersContext, maskNetworkIdentifiers)) return true;
+                        continue;
+                    }
+                    var key = keyNode.Value;
+                    if (headersContext || JsonSecretKeys.Contains(key))
+                    {
+                        if (HasUnmaskedSecretNode(entry.Value)) return true;
+                        continue;
+                    }
+                    if (maskNetworkIdentifiers && JsonNetworkKeys.Contains(key))
+                    {
+                        if (HasUnmaskedNetworkNode(entry.Value)) return true;
+                        continue;
+                    }
+                    if (HasUnmaskedYamlNode(entry.Value, headersContext: string.Equals(key, "headers", StringComparison.OrdinalIgnoreCase), maskNetworkIdentifiers))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            case YamlSequenceNode sequence:
+                return sequence.Children.Any(c => HasUnmaskedYamlNode(c, headersContext, maskNetworkIdentifiers));
+            default:
+                return false;
+        }
+    }
+
+    private static bool HasUnmaskedSecretNode(YamlNode value) => value switch
+    {
+        YamlScalarNode s => !string.IsNullOrEmpty(s.Value) && !string.Equals(s.Value, "***", StringComparison.Ordinal),
+        YamlSequenceNode seq => seq.Children.Any(HasUnmaskedSecretNode),
+        YamlMappingNode map => map.Children.Values.Any(HasUnmaskedSecretNode),
+        _ => false,
+    };
+
+    private static bool HasUnmaskedNetworkNode(YamlNode value) => value switch
+    {
+        YamlScalarNode s => !string.IsNullOrEmpty(s.Value)
+            && !string.Equals(MaskNetworkIdentifiersInText(s.Value), s.Value, StringComparison.Ordinal),
+        YamlSequenceNode seq => seq.Children.Any(HasUnmaskedNetworkNode),
+        YamlMappingNode map => map.Children.Values.Any(HasUnmaskedNetworkNode),
+        _ => false,
+    };
+
+    private static bool TryMaskYamlAst(string content, bool maskNetworkIdentifiers, out string masked)
+    {
+        masked = string.Empty;
+        try
+        {
+            var newline = content.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+            var normalized = content.Replace("\r\n", "\n", StringComparison.Ordinal);
+            var lines = normalized.Split('\n');
+            var headerCount = 0;
+            while (headerCount < lines.Length && lines[headerCount].TrimStart().StartsWith('#'))
+            {
+                headerCount++;
+            }
+            var header = headerCount > 0 ? string.Join(newline, lines[..headerCount]) + newline : string.Empty;
+            var body = headerCount > 0 ? string.Join('\n', lines[headerCount..]) : normalized;
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                masked = content;
+                return true;
+            }
+
+            var yaml = new YamlStream();
+            using (var reader = new StringReader(body))
+            {
+                yaml.Load(reader);
+            }
+            if (yaml.Documents.Count == 0)
+            {
+                return false;
+            }
+            foreach (var doc in yaml.Documents)
+            {
+                MaskYamlNode(doc.RootNode, headersContext: false, maskNetworkIdentifiers);
+            }
+            using var writer = new StringWriter { NewLine = newline };
+            yaml.Save(writer, assignAnchors: false);
+            masked = header + writer.ToString();
+            return true;
+        }
+        catch (Exception ex) when (ex is YamlException or ArgumentException or InvalidOperationException or RegexMatchTimeoutException)
+        {
+            return false;
+        }
+    }
+
+    private static void MaskYamlNode(YamlNode? node, bool headersContext, bool maskNetworkIdentifiers)
+    {
+        switch (node)
+        {
+            case YamlMappingNode mapping:
+                foreach (var entry in mapping.Children.ToList())
+                {
+                    if (entry.Key is not YamlScalarNode keyNode || keyNode.Value is null)
+                    {
+                        MaskYamlNode(entry.Value, headersContext, maskNetworkIdentifiers);
+                        continue;
+                    }
+                    var key = keyNode.Value;
+                    if (headersContext || JsonSecretKeys.Contains(key))
+                    {
+                        mapping.Children[keyNode] = MaskYamlSecretValue(entry.Value);
+                        continue;
+                    }
+                    if (maskNetworkIdentifiers && JsonNetworkKeys.Contains(key))
+                    {
+                        mapping.Children[keyNode] = MaskYamlNetworkValue(entry.Value);
+                        continue;
+                    }
+                    MaskYamlNode(entry.Value, headersContext: string.Equals(key, "headers", StringComparison.OrdinalIgnoreCase), maskNetworkIdentifiers);
+                }
+                break;
+            case YamlSequenceNode sequence:
+                for (var i = 0; i < sequence.Children.Count; i++)
+                {
+                    var child = sequence.Children[i];
+                    if (child is YamlScalarNode scalar)
+                    {
+                        if (headersContext && !string.IsNullOrEmpty(scalar.Value))
+                        {
+                            sequence.Children[i] = new YamlScalarNode("***");
+                        }
+                        else if (maskNetworkIdentifiers && !string.IsNullOrEmpty(scalar.Value))
+                        {
+                            scalar.Value = MaskNetworkIdentifiersInText(scalar.Value);
+                        }
+                    }
+                    else
+                    {
+                        MaskYamlNode(child, headersContext, maskNetworkIdentifiers);
+                    }
+                }
+                break;
+            case YamlScalarNode rootScalar when maskNetworkIdentifiers && !string.IsNullOrEmpty(rootScalar.Value):
+                rootScalar.Value = MaskNetworkIdentifiersInText(rootScalar.Value);
+                break;
+        }
+    }
+
+    private static YamlNode MaskYamlSecretValue(YamlNode value) => value switch
+    {
+        YamlScalarNode => new YamlScalarNode("***"),
+        YamlSequenceNode seq => new YamlSequenceNode(seq.Children.Select(MaskYamlSecretValue)),
+        YamlMappingNode map => new YamlMappingNode(map.Children.Select(kv => new KeyValuePair<YamlNode, YamlNode>(kv.Key, MaskYamlSecretValue(kv.Value)))),
+        _ => new YamlScalarNode("***"),
+    };
+
+    private static YamlNode MaskYamlNetworkValue(YamlNode value) => value switch
+    {
+        YamlScalarNode s when !string.IsNullOrEmpty(s.Value) => new YamlScalarNode(MaskNetworkIdentifiersInText(s.Value)),
+        YamlScalarNode s => s,
+        YamlSequenceNode seq => new YamlSequenceNode(seq.Children.Select(MaskYamlNetworkValue)),
+        YamlMappingNode map => new YamlMappingNode(map.Children.Select(kv => new KeyValuePair<YamlNode, YamlNode>(kv.Key, MaskYamlNetworkValue(kv.Value)))),
+        _ => new YamlScalarNode("***"),
+    };
+
+    private static string MaskYamlRegexFallback(string content, bool maskNetworkIdentifiers)
+    {
         try
         {
             var result = YamlSecretLine.Replace(content, match => ReplaceYamlValue(match, preserveLoopback: false));

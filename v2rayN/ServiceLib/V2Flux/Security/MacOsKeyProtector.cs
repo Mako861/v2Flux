@@ -164,7 +164,7 @@ internal sealed class MacOsMachineFallbackProtector : IMasterKeyProtector
     {
         var salt = ExternalMachineSalt.LoadOrCreate(GetSaltPath(), createSalt);
         using var wipeSalt = new BufferWiper(salt);
-        var platformUuid = ReadPlatformUuid();
+        var platformUuid = ReadPlatformUuid(allowHostnameFallback: !createSalt);
         var ikm = Encoding.UTF8.GetBytes($"v2Flux.MacOs|{platformUuid}|{Environment.UserName}");
         using var wipeIkm = new BufferWiper(ikm);
         return HKDF.DeriveKey(HashAlgorithmName.SHA256, ikm, 32, salt, AppAad);
@@ -176,7 +176,7 @@ internal sealed class MacOsMachineFallbackProtector : IMasterKeyProtector
         return Path.Combine(home, "Library", "Application Support", "v2Flux", "machine.salt");
     }
 
-    private static string ReadPlatformUuid()
+    private static string ReadPlatformUuid(bool allowHostnameFallback)
     {
         try
         {
@@ -184,7 +184,7 @@ internal sealed class MacOsMachineFallbackProtector : IMasterKeyProtector
             {
                 FileName = "/usr/sbin/ioreg",
                 RedirectStandardOutput = true,
-                RedirectStandardError = true,
+                RedirectStandardError = false,
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };
@@ -195,24 +195,34 @@ internal sealed class MacOsMachineFallbackProtector : IMasterKeyProtector
             if (proc is not null)
             {
                 var output = proc.StandardOutput.ReadToEnd();
-                proc.WaitForExit(2000);
-                foreach (var line in output.Split('\n'))
+                if (!proc.WaitForExit(2000))
                 {
-                    if (line.Contains("IOPlatformUUID", StringComparison.Ordinal))
+                    try { proc.Kill(entireProcessTree: true); } catch { }
+                }
+                else
+                {
+                    foreach (var line in output.Split('\n'))
                     {
-                        var parts = line.Split('"');
-                        if (parts.Length >= 4)
+                        if (line.Contains("IOPlatformUUID", StringComparison.Ordinal))
                         {
-                            return parts[3];
+                            var parts = line.Split('"');
+                            if (parts.Length >= 4 && !string.IsNullOrWhiteSpace(parts[3]))
+                            {
+                                return parts[3];
+                            }
                         }
                     }
                 }
             }
         }
-        catch
+        catch when (allowHostnameFallback)
         {
-            // Fall through to hostname.
+            // Legacy unprotect compatibility fallback.
         }
-        return Environment.MachineName;
+        if (allowHostnameFallback)
+        {
+            return Environment.MachineName;
+        }
+        throw new CryptographicException("Unable to read macOS IOPlatformUUID for machine-bound key protection.");
     }
 }

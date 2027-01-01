@@ -29,7 +29,29 @@ internal sealed class WfpDropRateLimiter(TimeSpan cooldown, int maxEntries = 256
             }
             if (_lastSeen.Count >= maxEntries && !_lastSeen.ContainsKey(key))
             {
-                _lastSeen.Clear();
+                var expiredKeys = new List<string>();
+                string? oldestKey = null;
+                var oldestTime = DateTimeOffset.MaxValue;
+                foreach (var kv in _lastSeen)
+                {
+                    if (nowUtc - kv.Value >= cooldown)
+                    {
+                        expiredKeys.Add(kv.Key);
+                    }
+                    else if (kv.Value < oldestTime)
+                    {
+                        oldestTime = kv.Value;
+                        oldestKey = kv.Key;
+                    }
+                }
+                foreach (var expired in expiredKeys)
+                {
+                    _lastSeen.Remove(expired);
+                }
+                if (_lastSeen.Count >= maxEntries && oldestKey is not null)
+                {
+                    _lastSeen.Remove(oldestKey);
+                }
             }
             _lastSeen[key] = nowUtc;
             return true;
@@ -131,15 +153,16 @@ internal sealed class WindowsWfpNetEventMonitor
                 sessionKey = Guid.Empty,
             };
 
+            _callback = callback;
             var status = FwpmNetEventSubscribe0(engine, in subscription, callback, IntPtr.Zero, out var handle);
             if (status != ErrorSuccess)
             {
+                _callback = null;
                 ReportStatus($"v2Flux WFP net events subscribe failed: 0x{status:X8}");
                 Stop();
                 return;
             }
 
-            _callback = callback;
             _subscriptionHandle = handle;
             ReportStatus($"v2Flux WFP net events subscribed (blockFilters={filterSet.Count})");
         }
@@ -162,11 +185,12 @@ internal sealed class WindowsWfpNetEventMonitor
         _subscriptionHandle = IntPtr.Zero;
         _monitorEngine = IntPtr.Zero;
 
+        var unsubscribed = handle == IntPtr.Zero || engine == IntPtr.Zero;
         try
         {
             if (handle != IntPtr.Zero && engine != IntPtr.Zero)
             {
-                _ = FwpmNetEventUnsubscribe0(engine, handle);
+                unsubscribed = FwpmNetEventUnsubscribe0(engine, handle) == ErrorSuccess;
             }
         }
         catch (Exception ex)
@@ -174,7 +198,10 @@ internal sealed class WindowsWfpNetEventMonitor
             ServiceLib.Common.Logging.SaveLog($"v2Flux WFP net events unsubscribe failed: {ex.GetType().Name}");
         }
 
-        _callback = null;
+        if (unsubscribed)
+        {
+            _callback = null;
+        }
         RestoreNetEventsIfNeeded(engine);
 
         if (engine != IntPtr.Zero)

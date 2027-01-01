@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using V2Flux.Core;
 
@@ -23,7 +24,11 @@ public sealed class DefaultProcessSignatureInspector : IProcessSignatureInspecto
         {
             try
             {
-                // Local PE Authenticode header read (no CRL/OCSP network lookup).
+                if (!VerifyWindowsAuthenticodeOffline(filePath))
+                {
+                    return null;
+                }
+                // Local PE Authenticode header read (signature already verified offline via WinVerifyTrust).
                 #pragma warning disable SYSLIB0057
                 using var cert = X509Certificate.CreateFromSignedFile(filePath);
                 #pragma warning restore SYSLIB0057
@@ -39,6 +44,10 @@ public sealed class DefaultProcessSignatureInspector : IProcessSignatureInspecto
         {
             try
             {
+                if (!VerifyMacOsCodeSignature(filePath))
+                {
+                    return null;
+                }
                 using var process = Process.Start(new ProcessStartInfo
                 {
                     FileName = "/usr/bin/codesign",
@@ -71,6 +80,114 @@ public sealed class DefaultProcessSignatureInspector : IProcessSignatureInspecto
         }
 
         return null;
+    }
+
+    private static bool VerifyMacOsCodeSignature(string filePath)
+    {
+        using var verify = Process.Start(new ProcessStartInfo
+        {
+            FileName = "/usr/bin/codesign",
+            ArgumentList = { "--verify", "--strict", filePath },
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        });
+        if (verify is null) return false;
+        var outTask = verify.StandardOutput.ReadToEndAsync();
+        var errTask = verify.StandardError.ReadToEndAsync();
+        if (!verify.WaitForExit(3000))
+        {
+            try { verify.Kill(entireProcessTree: true); } catch { }
+            return false;
+        }
+        _ = outTask.GetAwaiter().GetResult();
+        _ = errTask.GetAwaiter().GetResult();
+        return verify.ExitCode == 0;
+    }
+
+    // Offline WinVerifyTrust constants: zero network revocation checks (WTD_REVOKE_NONE +
+    // WTD_REVOCATION_CHECK_NONE + WTD_CACHE_ONLY_URL_RETRIEVAL).
+    private static readonly Guid WintrustActionGenericVerifyV2 = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+    private const uint WtdUiNone = 2;
+    private const uint WtdRevokeNone = 0;
+    private const uint WtdChoiceFile = 1;
+    private const uint WtdStateActionVerify = 1;
+    private const uint WtdStateActionClose = 2;
+    private const uint WtdRevocationCheckNone = 0x00000010;
+    private const uint WtdCacheOnlyUrlRetrieval = 0x00001000;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WinTrustFileInfo
+    {
+        public uint StructSize;
+        public IntPtr FilePath;
+        public IntPtr FileHandle;
+        public IntPtr KnownSubject;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WinTrustData
+    {
+        public uint StructSize;
+        public IntPtr PolicyCallbackData;
+        public IntPtr SipClientData;
+        public uint UiChoice;
+        public uint RevocationChecks;
+        public uint UnionChoice;
+        public IntPtr FileInfoPtr;
+        public uint StateAction;
+        public IntPtr StateData;
+        public IntPtr UrlReference;
+        public uint ProvFlags;
+        public uint UiContext;
+        public IntPtr SignatureSettings;
+    }
+
+    [DllImport("wintrust.dll", ExactSpelling = true, SetLastError = false)]
+    private static extern int WinVerifyTrust(IntPtr hwnd, [MarshalAs(UnmanagedType.LPStruct)] Guid pgActionId, ref WinTrustData pWvtData);
+
+    private static bool VerifyWindowsAuthenticodeOffline(string filePath)
+    {
+        var filePathPtr = IntPtr.Zero;
+        var fileInfoPtr = IntPtr.Zero;
+        var stateOpen = false;
+        var trustData = new WinTrustData();
+        try
+        {
+            filePathPtr = Marshal.StringToCoTaskMemUni(filePath);
+            var fileInfo = new WinTrustFileInfo
+            {
+                StructSize = (uint)Marshal.SizeOf<WinTrustFileInfo>(),
+                FilePath = filePathPtr
+            };
+            fileInfoPtr = Marshal.AllocCoTaskMem(Marshal.SizeOf<WinTrustFileInfo>());
+            Marshal.StructureToPtr(fileInfo, fileInfoPtr, fDeleteOld: false);
+
+            trustData = new WinTrustData
+            {
+                StructSize = (uint)Marshal.SizeOf<WinTrustData>(),
+                UiChoice = WtdUiNone,
+                RevocationChecks = WtdRevokeNone,
+                UnionChoice = WtdChoiceFile,
+                FileInfoPtr = fileInfoPtr,
+                StateAction = WtdStateActionVerify,
+                ProvFlags = WtdRevocationCheckNone | WtdCacheOnlyUrlRetrieval
+            };
+            stateOpen = true;
+            var status = WinVerifyTrust(new IntPtr(-1), WintrustActionGenericVerifyV2, ref trustData);
+            return status == 0;
+        }
+        finally
+        {
+            if (stateOpen)
+            {
+                trustData.StateAction = WtdStateActionClose;
+                try { _ = WinVerifyTrust(new IntPtr(-1), WintrustActionGenericVerifyV2, ref trustData); } catch { }
+            }
+            if (fileInfoPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(fileInfoPtr);
+            if (filePathPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(filePathPtr);
+        }
     }
 }
 
@@ -115,7 +232,7 @@ public sealed class ProcessSignatureGuardService : IGuardRuleProvider, IDisposab
     private readonly ConcurrentDictionary<string, SignatureCacheEntry> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, GuardRuleEntry> _detectedRules = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _seenPidsLock = new();
-    private readonly HashSet<int> _seenPids = [];
+    private readonly Dictionary<int, DateTime?> _seenPids = [];
     private readonly object _debounceLock = new();
     private CancellationTokenSource? _reloadDebounceCts;
     private readonly TimeSpan _reloadDebounceDelay = TimeSpan.FromSeconds(2);
@@ -191,10 +308,28 @@ public sealed class ProcessSignatureGuardService : IGuardRuleProvider, IDisposab
             {
                 var pid = proc.Id;
                 currentPids.Add(pid);
+                var startTimeUtc = TryGetProcessStartTimeUtc(proc);
                 bool isNew;
                 lock (_seenPidsLock)
                 {
-                    isNew = _seenPids.Add(pid);
+                    if (!_seenPids.TryGetValue(pid, out var prevStart))
+                    {
+                        _seenPids[pid] = startTimeUtc;
+                        isNew = true;
+                    }
+                    else if (prevStart.HasValue && startTimeUtc.HasValue && prevStart.Value != startTimeUtc.Value)
+                    {
+                        _seenPids[pid] = startTimeUtc;
+                        isNew = true;
+                    }
+                    else
+                    {
+                        if (!prevStart.HasValue && startTimeUtc.HasValue)
+                        {
+                            _seenPids[pid] = startTimeUtc;
+                        }
+                        isNew = false;
+                    }
                 }
                 if (!isNew)
                 {
@@ -217,9 +352,25 @@ public sealed class ProcessSignatureGuardService : IGuardRuleProvider, IDisposab
         }
         lock (_seenPidsLock)
         {
-            _seenPids.IntersectWith(currentPids);
+            var exited = _seenPids.Keys.Where(pid => !currentPids.Contains(pid)).ToList();
+            foreach (var pid in exited)
+            {
+                _seenPids.Remove(pid);
+            }
         }
         return InspectPaths(paths);
+    }
+
+    private static DateTime? TryGetProcessStartTimeUtc(Process proc)
+    {
+        try
+        {
+            return proc.StartTime.ToUniversalTime();
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public int InspectPaths(IEnumerable<string> paths)
@@ -273,8 +424,7 @@ public sealed class ProcessSignatureGuardService : IGuardRuleProvider, IDisposab
 
             if (string.IsNullOrWhiteSpace(subject)) continue;
 
-            var matched = publishers.FirstOrDefault(p =>
-                subject.Contains(p.PublisherPattern, StringComparison.OrdinalIgnoreCase));
+            var matched = publishers.FirstOrDefault(p => MatchesPublisher(subject, p.PublisherPattern));
             if (matched is null) continue;
 
             var normalized = RuleValueUtil.NormalizeProcessPath(rawPath);
@@ -303,6 +453,41 @@ public sealed class ProcessSignatureGuardService : IGuardRuleProvider, IDisposab
             ScheduleDebouncedReload();
         }
         return added;
+    }
+
+    internal static bool MatchesPublisher(string subject, string pattern)
+    {
+        if (string.IsNullOrWhiteSpace(subject) || string.IsNullOrWhiteSpace(pattern))
+        {
+            return false;
+        }
+        // Parse X.500 DN attributes (O=, CN=) when present so matching only checks
+        // organization/common-name values instead of arbitrary subject substrings.
+        var sawDnAttr = false;
+        foreach (var part in subject.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            string? val = null;
+            if (part.StartsWith("O=", StringComparison.OrdinalIgnoreCase))
+            {
+                val = part[2..].Trim().Trim('"');
+                sawDnAttr = true;
+            }
+            else if (part.StartsWith("CN=", StringComparison.OrdinalIgnoreCase))
+            {
+                val = part[3..].Trim().Trim('"');
+                sawDnAttr = true;
+            }
+            else if (part.IndexOf('=') > 0)
+            {
+                sawDnAttr = true;
+            }
+            if (val is not null && val.Contains(pattern, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        // macOS codesign Authority= line is typically a plain name ("Developer ID Application: ...").
+        return !sawDnAttr && subject.Contains(pattern, StringComparison.OrdinalIgnoreCase);
     }
 
     private void ScheduleDebouncedReload()

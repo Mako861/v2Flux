@@ -13,20 +13,22 @@ public sealed class MacOsPfGuard : IEgressGuard
     private const string Anchor = KillSwitchRuleBuilder.PfAnchor;
     private static readonly Regex PfTokenRegex = new(@"Token\s*:\s*(\S+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    private readonly Func<string, string, string?, int, Task<EgressGuardResult>> _runCommand;
+    private readonly Func<string, IReadOnlyList<string>, string?, int, Task<EgressGuardResult>> _runCommand;
     private readonly Func<string?> _getSudoPassword;
     private readonly bool _isPrivileged;
     private readonly Action<string?> _writeMarker;
     private readonly Func<string?> _readMarkerPfToken;
     private readonly Action _deleteMarker;
+    private readonly string _sudoPath;
+    private readonly string _pfctlPath;
     private string? _pfEnableToken;
     private volatile bool _armed;
 
     public MacOsPfGuard()
         : this(
-            (fileName, arguments, stdin, maxOutputChars) =>
+            (string fileName, IReadOnlyList<string> arguments, string? stdin, int maxOutputChars) =>
                 FirewallCommand.RunAsync(fileName, arguments, stdin, maxOutputChars: maxOutputChars,
-                    includeStderrOnSuccess: arguments.EndsWith("-E", StringComparison.Ordinal)),
+                    includeStderrOnSuccess: arguments.Count > 0 && arguments[^1] == "-E"),
             () => ServiceLib.Manager.AppManager.Instance.LinuxSudoPwd,
             isPrivileged: null,
             writeMarker: GuardMarker.Write,
@@ -42,6 +44,24 @@ public sealed class MacOsPfGuard : IEgressGuard
         Action<string?>? writeMarker = null,
         Func<string?>? readMarkerPfToken = null,
         Action? deleteMarker = null)
+        : this(
+            (fileName, args, stdin, maxOutputChars) =>
+                runCommand(fileName, string.Join(' ', args.Select(FirewallCommand.FormatArgForShim)), stdin, maxOutputChars),
+            getSudoPassword,
+            isPrivileged,
+            writeMarker,
+            readMarkerPfToken,
+            deleteMarker)
+    {
+    }
+
+    internal MacOsPfGuard(
+        Func<string, IReadOnlyList<string>, string?, int, Task<EgressGuardResult>> runCommand,
+        Func<string?> getSudoPassword,
+        bool? isPrivileged = null,
+        Action<string?>? writeMarker = null,
+        Func<string?>? readMarkerPfToken = null,
+        Action? deleteMarker = null)
     {
         _runCommand = runCommand;
         _getSudoPassword = getSudoPassword;
@@ -49,6 +69,8 @@ public sealed class MacOsPfGuard : IEgressGuard
         _writeMarker = writeMarker ?? GuardMarker.Write;
         _readMarkerPfToken = readMarkerPfToken ?? GuardMarker.ReadPfToken;
         _deleteMarker = deleteMarker ?? GuardMarker.Delete;
+        _sudoPath = FirewallCommand.TrustedSudoPath;
+        _pfctlPath = FirewallCommand.TrustedPfctlPath;
     }
 
     public bool IsArmed => _armed;
@@ -56,7 +78,7 @@ public sealed class MacOsPfGuard : IEgressGuard
 
     public async Task<EgressGuardResult> ArmAsync(EgressGuardOptions options)
     {
-        var status = await RunPfAsync("-s info");
+        var status = await RunPfAsync(["-s", "info"]);
         if (!status.Ok)
         {
             return EgressGuardResult.Failure("pfctl is unavailable: " + status.Message);
@@ -65,7 +87,7 @@ public sealed class MacOsPfGuard : IEgressGuard
         string? acquiredToken = null;
         if (status.Message.Contains("Disabled", StringComparison.OrdinalIgnoreCase))
         {
-            var enable = await RunPfAsync("-E", maxOutputChars: 500);
+            var enable = await RunPfAsync(["-E"], maxOutputChars: 500);
             if (!enable.Ok)
             {
                 return EgressGuardResult.Failure("failed to enable pf: " + enable.Message);
@@ -79,7 +101,7 @@ public sealed class MacOsPfGuard : IEgressGuard
         try
         {
             WriteOwnerOnlyTempFile(path, rules);
-            result = await RunPfAsync($"-a {Anchor} -f \"{path}\"");
+            result = await RunPfAsync(["-a", Anchor, "-f", path]);
         }
         finally
         {
@@ -94,18 +116,18 @@ public sealed class MacOsPfGuard : IEgressGuard
         // A loaded anchor that the main ruleset never evaluates is inert.
         // Verify both that our rules are present and that the stock main
         // ruleset reaches the anchor; otherwise report failure, not "armed".
-        var loaded = await RunPfAsync($"-a {Anchor} -s rules", int.MaxValue);
+        var loaded = await RunPfAsync(["-a", Anchor, "-s", "rules"], int.MaxValue);
         if (!loaded.Ok || !HasBlockDropOutRule(loaded.Message))
         {
-            await RunPfAsync($"-a {Anchor} -F rules");
+            await RunPfAsync(["-a", Anchor, "-F", "rules"]);
             await ReleaseTokenIfAnyAsync(acquiredToken);
             var summary = loaded.Message.Length > 200 ? loaded.Message[..200] : loaded.Message;
             return EgressGuardResult.Failure("pf anchor rules were not applied: " + summary);
         }
-        var mainRules = await RunPfAsync("-s rules", int.MaxValue);
+        var mainRules = await RunPfAsync(["-s", "rules"], int.MaxValue);
         if (!mainRules.Ok || !KillSwitchRuleBuilder.IsPfAnchorReachable(Anchor, mainRules.Message))
         {
-            await RunPfAsync($"-a {Anchor} -F rules");
+            await RunPfAsync(["-a", Anchor, "-F", "rules"]);
             await ReleaseTokenIfAnyAsync(acquiredToken);
             return EgressGuardResult.Failure(
                 $"pf anchor {Anchor} is loaded but the main ruleset does not evaluate it; " +
@@ -116,12 +138,12 @@ public sealed class MacOsPfGuard : IEgressGuard
         // ActiveTunnel (TunnelOnly) mode does not tear down the active Xray/user sockets.
         if (options.IsKillSwitchBlock)
         {
-            var flushV4 = await RunPfAsync("-k 0.0.0.0/0");
+            var flushV4 = await RunPfAsync(["-k", "0.0.0.0/0"]);
             if (!flushV4.Ok)
             {
                 ServiceLib.Common.Logging.SaveLog($"v2Flux MacOsPfGuard IPv4 state flush failed: {flushV4.Message}");
             }
-            var flushV6 = await RunPfAsync("-k ::/0");
+            var flushV6 = await RunPfAsync(["-k", "::/0"]);
             if (!flushV6.Ok)
             {
                 ServiceLib.Common.Logging.SaveLog($"v2Flux MacOsPfGuard IPv6 state flush failed: {flushV6.Message}");
@@ -137,9 +159,24 @@ public sealed class MacOsPfGuard : IEgressGuard
         return EgressGuardResult.Success("pf guard armed");
     }
 
+    public async Task<EgressGuardResult> PromoteToKillSwitchBlockAsync(EgressGuardOptions options)
+    {
+        var flushV4 = await RunPfAsync(["-k", "0.0.0.0/0"]);
+        if (!flushV4.Ok)
+        {
+            ServiceLib.Common.Logging.SaveLog($"v2Flux MacOsPfGuard IPv4 state flush failed: {flushV4.Message}");
+        }
+        var flushV6 = await RunPfAsync(["-k", "::/0"]);
+        if (!flushV6.Ok)
+        {
+            ServiceLib.Common.Logging.SaveLog($"v2Flux MacOsPfGuard IPv6 state flush failed: {flushV6.Message}");
+        }
+        return EgressGuardResult.Success("pf guard promoted to Kill Switch");
+    }
+
     public async Task<EgressGuardResult> DisarmAsync()
     {
-        var result = await RunPfAsync($"-a {Anchor} -F rules");
+        var result = await RunPfAsync(["-a", Anchor, "-F", "rules"]);
         if (!result.Ok)
         {
             return result;
@@ -169,52 +206,49 @@ public sealed class MacOsPfGuard : IEgressGuard
             return null;
         }
         var match = PfTokenRegex.Match(output);
-        return match.Success ? match.Groups[1].Value.Trim() : null;
+        if (!match.Success)
+        {
+            return null;
+        }
+        var token = match.Groups[1].Value.Trim();
+        return GuardMarker.IsValidPfToken(token) ? token : null;
     }
 
     private async Task ReleaseTokenIfAnyAsync(string? token)
     {
-        if (string.IsNullOrWhiteSpace(token))
+        if (!GuardMarker.IsValidPfToken(token))
         {
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                ServiceLib.Common.Logging.SaveLog("v2Flux MacOsPfGuard rejected invalid pf token");
+            }
             return;
         }
-        var release = await RunPfAsync($"-X {token.Trim()}");
+        var release = await RunPfAsync(["-X", token!.Trim()]);
         if (!release.Ok)
         {
             ServiceLib.Common.Logging.SaveLog($"v2Flux MacOsPfGuard token release failed: {release.Message}");
         }
     }
 
-    private async Task<EgressGuardResult> RunPfAsync(string arguments, int maxOutputChars = 200)
+    private async Task<EgressGuardResult> RunPfAsync(IReadOnlyList<string> arguments, int maxOutputChars = 200)
     {
         if (_isPrivileged)
         {
-            return await _runCommand("pfctl", arguments, null, maxOutputChars);
+            return await _runCommand(_pfctlPath, arguments, null, maxOutputChars);
         }
 
-        var result = await _runCommand("sudo", $"-n pfctl {arguments}", null, maxOutputChars);
+        var nonInteractiveArgs = new List<string>(arguments.Count + 2) { "-n", _pfctlPath };
+        nonInteractiveArgs.AddRange(arguments);
+        var result = await _runCommand(_sudoPath, nonInteractiveArgs, null, maxOutputChars);
         var password = _getSudoPassword();
-        if (!result.Ok && !string.IsNullOrEmpty(password) && IsSudoAuthFailure(result.Message))
+        if (!result.Ok && !string.IsNullOrEmpty(password) && FirewallCommand.IsSudoAuthFailure(result.Message))
         {
-            result = await _runCommand("sudo", $"-k -S -p \"\" pfctl {arguments}", password + "\n", maxOutputChars);
+            var stdinArgs = new List<string>(arguments.Count + 5) { "-k", "-S", "-p", string.Empty, _pfctlPath };
+            stdinArgs.AddRange(arguments);
+            result = await _runCommand(_sudoPath, stdinArgs, password + "\n", maxOutputChars);
         }
-        return RedactPassword(result, password);
-    }
-
-    private static bool IsSudoAuthFailure(string message)
-        => message.Contains("password is required", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("a terminal is required", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("authentication", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("no tty present", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("sorry, try again", StringComparison.OrdinalIgnoreCase);
-
-    private static EgressGuardResult RedactPassword(EgressGuardResult result, string? password)
-    {
-        if (string.IsNullOrEmpty(password) || !result.Message.Contains(password, StringComparison.Ordinal))
-        {
-            return result;
-        }
-        return result with { Message = result.Message.Replace(password, "[REDACTED]", StringComparison.Ordinal) };
+        return FirewallCommand.RedactPassword(result, password);
     }
 
     private static void WriteOwnerOnlyTempFile(string path, string content)
