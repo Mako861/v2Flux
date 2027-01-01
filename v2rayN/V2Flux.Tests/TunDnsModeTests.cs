@@ -119,18 +119,21 @@ public class TunDnsModeTests
         await Assert.That(settings.Stack).IsEqualTo("system");
         await Assert.That(settings.Mtu).IsEqualTo(1500);
         await Assert.That(settings.UdpTimeoutSeconds).IsEqualTo(60);
+        await Assert.That(settings.EndpointIndependentNat).IsFalse();
         await Assert.That(settings.DirectDnsForDirectRules).IsTrue();
 
         var built = ManagedConfigInputs.BuildTunSettings(new TunModeItem());
         await Assert.That(built.Stack).IsEqualTo("system");
         await Assert.That(built.Mtu).IsEqualTo(1500);
         await Assert.That(built.UdpTimeoutSeconds).IsEqualTo(60);
+        await Assert.That(built.EndpointIndependentNat).IsFalse();
         await Assert.That(built.DirectDnsForDirectRules).IsTrue();
 
         var directYaml = Generate(built);
         await Assert.That(directYaml).Contains("stack: 'system'");
         await Assert.That(directYaml).Contains("mtu: 1500");
         await Assert.That(directYaml).Contains("udp-timeout: 60");
+        await Assert.That(directYaml).DoesNotContain("endpoint-independent-nat");
         await Assert.That(directYaml).Contains("find-process-mode: strict");
         await Assert.That(directYaml).Contains("direct-nameserver-follow-policy: false");
         await Assert.That(directYaml).Contains("    - 'system'");
@@ -139,6 +142,7 @@ public class TunDnsModeTests
         foreach (var filter in new[]
         {
             "'+.discord.media'",
+            "'+.vivox.com'",
             "'+.stun.*.*'",
             "'+.stun.*.*.*'",
             "'+.stun.*.*.*.*'",
@@ -168,6 +172,19 @@ public class TunDnsModeTests
             .IsNotEqualTo(ManagedConfigInputs.TunFingerprint(proxied));
         await Assert.That(ManagedConfigInputs.TunFingerprint(built))
             .IsNotEqualTo(ManagedConfigInputs.TunFingerprint(built with { UdpTimeoutSeconds = 120 }));
+    }
+
+    [Test]
+    public async Task EndpointIndependentNatEmitsYamlFlagAndChangesFingerprint()
+    {
+        var defaultTun = ManagedConfigInputs.BuildTunSettings(new TunModeItem(), new V2FluxItem());
+        var fullNatTun = ManagedConfigInputs.BuildTunSettings(new TunModeItem(), new V2FluxItem { EndpointIndependentNat = true });
+
+        await Assert.That(fullNatTun.EndpointIndependentNat).IsTrue();
+        await Assert.That(Generate(defaultTun)).DoesNotContain("endpoint-independent-nat");
+        await Assert.That(Generate(fullNatTun)).Contains("  endpoint-independent-nat: true");
+        await Assert.That(ManagedConfigInputs.TunFingerprint(defaultTun))
+            .IsNotEqualTo(ManagedConfigInputs.TunFingerprint(fullNatTun));
     }
 
     private static string Generate(TunSettings tun)

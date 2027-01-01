@@ -263,7 +263,64 @@ public class UiBindingAuditTests
         await Assert.That(meta.DownloadBytes).IsEqualTo(3_221_225_472L);
         await Assert.That(meta.TotalBytes).IsEqualTo(10_737_418_240L);
         await Assert.That(meta.ExpireUnixSeconds).IsEqualTo(1_800_000_000L);
+        await Assert.That(meta.HasUserInfo).IsTrue();
+        await Assert.That(SubscriptionHeaderParser.HasTrafficInfo(meta)).IsTrue();
         await Assert.That(SubscriptionHeaderParser.FormatQuota(meta)).IsEqualTo("4 / 10 ГБ");
+    }
+
+    [Test]
+    public async Task SubscriptionHeaderParserParsesSubHttpSampleAndUnlimitedUserInfoAndFormatsBytes()
+    {
+        var sample = SubscriptionHeaderParser.Parse(
+            new Dictionary<string, string>
+            {
+                ["Subscription-Userinfo"] = "upload=0; download=3271855688; total=10737418240; expire=1798950600",
+            });
+        await Assert.That(sample.HasUserInfo).IsTrue();
+        await Assert.That(SubscriptionHeaderParser.HasAnyData(sample)).IsTrue();
+        await Assert.That(SubscriptionHeaderParser.HasTrafficInfo(sample)).IsTrue();
+        await Assert.That(sample.UploadBytes).IsEqualTo(0L);
+        await Assert.That(sample.DownloadBytes).IsEqualTo(3_271_855_688L);
+        await Assert.That(sample.TotalBytes).IsEqualTo(10_737_418_240L);
+        await Assert.That(sample.ExpireUnixSeconds).IsEqualTo(1_798_950_600L);
+
+        var unlimited = SubscriptionHeaderParser.Parse(
+            new Dictionary<string, string>
+            {
+                ["Subscription-Userinfo"] = "upload=0; download=3271855688; total=0",
+            });
+        await Assert.That(unlimited.HasUserInfo).IsTrue();
+        await Assert.That(SubscriptionHeaderParser.HasAnyData(unlimited)).IsTrue();
+        await Assert.That(SubscriptionHeaderParser.HasTrafficInfo(unlimited)).IsTrue();
+        await Assert.That(unlimited.TotalBytes).IsEqualTo(0L);
+        await Assert.That(unlimited.DownloadBytes).IsEqualTo(3_271_855_688L);
+
+        await Assert.That(SubscriptionHeaderParser.FormatBytes(-5, "B", "KB", "MB", "GB", "TB")).IsEqualTo("0 B");
+        await Assert.That(SubscriptionHeaderParser.FormatBytes(512, "B", "KB", "MB", "GB", "TB")).IsEqualTo("512 B");
+        await Assert.That(SubscriptionHeaderParser.FormatBytes(2048, "B", "KB", "MB", "GB", "TB")).IsEqualTo("2 KB");
+        await Assert.That(SubscriptionHeaderParser.FormatBytes(5 * 1024L * 1024L, "B", "KB", "MB", "GB", "TB")).IsEqualTo("5 MB");
+        await Assert.That(SubscriptionHeaderParser.FormatBytes(3_271_855_688L, "B", "KB", "MB", "GB", "TB")).IsEqualTo("3.05 GB");
+        await Assert.That(SubscriptionHeaderParser.FormatBytes(10_737_418_240L, "B", "KB", "MB", "GB", "TB")).IsEqualTo("10 GB");
+        await Assert.That(SubscriptionHeaderParser.FormatBytes(2L * 1024L * 1024L * 1024L * 1024L, "B", "KB", "MB", "GB", "TB")).IsEqualTo("2 TB");
+
+        var expireOnly = SubscriptionHeaderParser.Parse(
+            new Dictionary<string, string>
+            {
+                ["Subscription-Userinfo"] = "expire=1798950600",
+            });
+        await Assert.That(expireOnly.ExpireUnixSeconds).IsEqualTo(1_798_950_600L);
+        await Assert.That(SubscriptionHeaderParser.HasAnyData(expireOnly)).IsTrue();
+        await Assert.That(expireOnly.HasUserInfo).IsFalse();
+        await Assert.That(SubscriptionHeaderParser.HasTrafficInfo(expireOnly)).IsFalse();
+
+        var v2FluxItem = new ServiceLib.Models.Configs.V2FluxItem();
+        await Assert.That(v2FluxItem.GetEffectiveSubscriptionTrafficDisplayMode()).IsEqualTo("sub_card");
+        v2FluxItem.SubscriptionTrafficDisplayMode = "both";
+        await Assert.That(v2FluxItem.GetEffectiveSubscriptionTrafficDisplayMode()).IsEqualTo("both");
+        v2FluxItem.SubscriptionTrafficDisplayMode = "invalid_value";
+        await Assert.That(v2FluxItem.GetEffectiveSubscriptionTrafficDisplayMode()).IsEqualTo("sub_card");
+        v2FluxItem.SubscriptionTrafficDisplayMode = "";
+        await Assert.That(v2FluxItem.GetEffectiveSubscriptionTrafficDisplayMode()).IsEqualTo("sub_card");
     }
 
     [Test]
@@ -325,7 +382,12 @@ public class UiBindingAuditTests
         await Assert.That(missingControls).IsEmpty();
         await Assert.That(main.Descendants().Any(e => (string?)e.Attribute("Text") == "{DynamicResource V2F_S412}")).IsTrue();
         var ru = XDocument.Load(Path.Combine(root, "Assets", "Localization", "Strings.ru.axaml"));
+        var en = XDocument.Load(Path.Combine(root, "Assets", "Localization", "Strings.en.axaml"));
         await Assert.That(ru.Descendants().Single(e => (string?)e.Attribute(x + "Key") == "V2F_S412").Value).IsEqualTo("Перезапуск служб");
+        await Assert.That(ru.Descendants().Single(e => (string?)e.Attribute(x + "Key") == "V2F_S224").Value).DoesNotContain("sub-http.txt");
+        await Assert.That(en.Descendants().Single(e => (string?)e.Attribute(x + "Key") == "V2F_S224").Value).DoesNotContain("sub-http.txt");
+        await Assert.That(typeof(ServiceLib.Manager.ProfileExManager).GetMethod("ClearAllTestResultsAsync")).IsNotNull();
+        await Assert.That(typeof(ServiceLib.ViewModels.ProfilesViewModel).GetMethod("ClearAllTestResultsAsync")).IsNotNull();
         await Assert.That(main.Descendants().Any(e => (string?)e.Attribute(x + "Name") == "btnMoreMenu")).IsFalse();
         await Assert.That(home.Descendants().Any(e => (string?)e.Attribute("Content") == "⋯"
             && (string?)e.Attribute("Click") == "BtnRowActions_Click")).IsTrue();

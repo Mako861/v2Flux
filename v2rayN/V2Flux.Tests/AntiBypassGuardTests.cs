@@ -16,6 +16,7 @@ public sealed class AntiBypassGuardTests
         public bool IsArmed { get; private set; }
         public string PlatformName => "test/wfp";
         public int ArmCalls { get; private set; }
+        public int PromoteCalls { get; private set; }
         public int DisarmCalls { get; private set; }
         public bool? LastIsKillSwitchBlock { get; private set; }
         public bool FailArm { get; set; }
@@ -30,6 +31,13 @@ public sealed class AntiBypassGuardTests
             }
             IsArmed = true;
             return Task.FromResult(EgressGuardResult.Success("armed"));
+        }
+
+        public Task<EgressGuardResult> PromoteToKillSwitchBlockAsync(EgressGuardOptions options)
+        {
+            PromoteCalls++;
+            LastIsKillSwitchBlock = options.IsKillSwitchBlock;
+            return Task.FromResult(EgressGuardResult.Success("promoted"));
         }
 
         public Task<EgressGuardResult> DisarmAsync()
@@ -139,6 +147,8 @@ public sealed class AntiBypassGuardTests
             await Assert.That(fake.IsArmed).IsTrue();
             await Assert.That(coord.IsArmed).IsTrue();
             await Assert.That(coord.IsAntiBypassArmed).IsFalse();
+            await Assert.That(fake.PromoteCalls).IsEqualTo(1);
+            await Assert.That(fake.LastIsKillSwitchBlock).IsTrue();
             await Assert.That(fake.DisarmCalls).IsEqualTo(disarmsBeforeCrash);
 
             // StopPair keeps the KillSwitchBlock armed.

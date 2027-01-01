@@ -439,4 +439,94 @@ public class UiArchitectureGuardTests
 
         await Assert.That(violations).IsEmpty();
     }
+
+    [Test]
+    public async Task NoHardcodedCyrillicStringsInLocalizedCode()
+    {
+        var desktopRoot = DesktopRoot();
+        var v2RayNRoot = Path.GetFullPath(Path.Combine(desktopRoot, ".."));
+        var v2FluxRoot = Path.Combine(v2RayNRoot, "V2Flux");
+        var serviceLibV2FluxRoot = Path.Combine(v2RayNRoot, "ServiceLib", "V2Flux");
+
+        // Strict zero-violation scope: UI code, Guard, and OS firewall guards.
+        var strictFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(desktopRoot, "Views", "V2Flux"), "*.cs"))
+        {
+            strictFiles.Add(Path.GetFullPath(file));
+        }
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(desktopRoot, "Common"), "*.cs"))
+        {
+            strictFiles.Add(Path.GetFullPath(file));
+        }
+        strictFiles.Add(Path.GetFullPath(Path.Combine(desktopRoot, "App.axaml.cs")));
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(v2FluxRoot, "Guard"), "*.cs"))
+        {
+            strictFiles.Add(Path.GetFullPath(file));
+        }
+        foreach (var name in new[] { "WindowsWfpGuard.cs", "WindowsWfpNetEventMonitor.cs", "LinuxNftablesGuard.cs", "MacOsPfGuard.cs", "EgressGuard.cs" })
+        {
+            strictFiles.Add(Path.GetFullPath(Path.Combine(v2FluxRoot, "KillSwitch", name)));
+        }
+
+        // Ratchet allowlist for pre-existing legacy Russian-message files outside the strict scope.
+        // Do NOT add new files here – localize new user-facing strings via V2FluxStrings.resx / Strings.*.axaml.
+        var legacyAllowlist = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "ServiceLib/V2Flux/Application/ConnectionService.cs",
+            "ServiceLib/V2Flux/Application/LocalGuiArchiveUpdate.cs",
+            "ServiceLib/V2Flux/ManagedSubscriptionDownload.cs",
+            "ServiceLib/V2Flux/Runtime/CoreConfigValidator.cs",
+            "ServiceLib/V2Flux/Runtime/CoreHealth.cs",
+            "ServiceLib/V2Flux/Runtime/CoreManager.FullStart.cs",
+            "ServiceLib/V2Flux/Runtime/CoreManager.HotSwitch.cs",
+            "ServiceLib/V2Flux/Runtime/CoreManager.Launch.cs",
+            "ServiceLib/V2Flux/SubscriptionExpiryReminder.cs",
+            "ServiceLib/V2Flux/SubscriptionHeaderParser.cs",
+            "ServiceLib/V2Flux/V2FluxProcessKiller.cs",
+            "ServiceLib/V2Flux/V2FluxTrafficSampler.cs",
+            "V2Flux/Integration/ConfigViewService.cs",
+            "V2Flux/KillSwitch/GuardCoordinator.cs",
+        };
+
+        var filesToCheck = new SortedSet<string>(strictFiles, StringComparer.OrdinalIgnoreCase);
+        foreach (var file in Directory.EnumerateFiles(v2FluxRoot, "*.cs", SearchOption.AllDirectories)
+                     .Concat(Directory.EnumerateFiles(serviceLibV2FluxRoot, "*.cs", SearchOption.AllDirectories)))
+        {
+            var full = Path.GetFullPath(file);
+            var normalized = full.Replace('\\', '/');
+            if (normalized.Contains("/obj/", StringComparison.OrdinalIgnoreCase)
+                || normalized.Contains("/bin/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            filesToCheck.Add(full);
+        }
+
+        var commentPattern = new Regex(@"//[^\r\n]*|/\*[\s\S]*?\*/", RegexOptions.CultureInvariant);
+        var stringLiteralPattern = new Regex(@"""(?:\\.|[^""\\])*""", RegexOptions.CultureInvariant);
+        var cyrillicPattern = new Regex(@"[\u0400-\u04FF]", RegexOptions.CultureInvariant);
+
+        var violations = new List<string>();
+        foreach (var file in filesToCheck)
+        {
+            var rel = Path.GetRelativePath(v2RayNRoot, file).Replace('\\', '/');
+            if (!strictFiles.Contains(file) && legacyAllowlist.Contains(rel))
+            {
+                continue;
+            }
+
+            var text = await File.ReadAllTextAsync(file);
+            var stripped = commentPattern.Replace(text, m => new string(' ', m.Length));
+            foreach (Match strMatch in stringLiteralPattern.Matches(stripped))
+            {
+                if (cyrillicPattern.IsMatch(strMatch.Value))
+                {
+                    var line = stripped[..strMatch.Index].Count(c => c == '\n') + 1;
+                    violations.Add($"{rel}:{line}: {strMatch.Value}");
+                }
+            }
+        }
+
+        await Assert.That(violations).IsEmpty();
+    }
 }

@@ -18,6 +18,17 @@ public class ConnectionStateTests
     }
 
     [Test]
+    public async Task WindowsCleanupIncludesPlainAndWintunPrefixedDeviceIds()
+    {
+        var ids = V2FluxTunCleanup.DeviceIds(V2FluxConstants.TunDeviceName);
+        var expectedPlain = V2FluxTunCleanup.DeviceId(V2FluxConstants.TunDeviceName);
+        var expectedPrefixed = V2FluxTunCleanup.DeviceId("wintun" + V2FluxConstants.TunDeviceName);
+        await Assert.That(ids).Count().IsEqualTo(2);
+        await Assert.That(ids).Contains(expectedPlain);
+        await Assert.That(ids).Contains(expectedPrefixed);
+    }
+
+    [Test]
     public async Task PortScanRunsEveryTenthTickOrImmediatelyAfterChange()
     {
         using var monitor = new TunWatchdog();

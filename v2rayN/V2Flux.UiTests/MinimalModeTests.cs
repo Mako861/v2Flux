@@ -100,7 +100,7 @@ public class MinimalModeTests
                 config.V2FluxItem.MinimalHomeMode = true;
                 home.ApplyMinimalMode();
                 expandData = icoMinimalMode.Data;
-                if (window.Width != 460 || window.Height != 580 || window.MinWidth != 420 || window.MinHeight != 520)
+                if (window.Width != 460 || window.Height != 620 || window.MinWidth != 420 || window.MinHeight != 560)
                 {
                     throw new InvalidOperationException($"Unexpected minimal window dimensions: {window.Width}x{window.Height} (min {window.MinWidth}x{window.MinHeight}).");
                 }
@@ -176,7 +176,7 @@ public class MinimalModeTests
                 {
                     config.V2FluxItem.MinimalHomeMode = true;
                     home.ApplyMinimalMode();
-                    if (window.Width != 460 || window.Height != 580)
+                    if (window.Width != 460 || window.Height != 620)
                     {
                         throw new InvalidOperationException($"Iteration {i + 1}: unexpected minimal size {window.Width}x{window.Height}.");
                     }
@@ -193,6 +193,191 @@ public class MinimalModeTests
             finally
             {
                 config.V2FluxItem.MinimalHomeMode = prevMinimal;
+                window.Close();
+            }
+        });
+    }
+
+    [Test]
+    public async Task HeroTrafficQuotaBarDisplaysLimitedUnlimitedHiddenAndFitsMinimalMode()
+    {
+        await HeadlessUiSession.RunAsync(() =>
+        {
+            var config = ConfigTextHandler.Config;
+            config.V2FluxItem ??= new();
+            var prevMinimal = config.V2FluxItem.MinimalHomeMode;
+            var prevDisplayMode = config.V2FluxItem.SubscriptionTrafficDisplayMode;
+            config.V2FluxItem.MinimalHomeMode = true;
+            config.V2FluxItem.SubscriptionTrafficDisplayMode = "under_button";
+
+            var home = new V2FluxHomeView();
+            var window = new MainWindow { Width = 460, Height = 620, Content = home };
+            try
+            {
+                window.Show();
+                home.ApplyMinimalMode();
+
+                var panel = home.FindControl<StackPanel>("panelHeroTrafficQuota")!;
+                var txtUsed = home.FindControl<TextBlock>("txtHeroTrafficUsed")!;
+                var txtRemaining = home.FindControl<TextBlock>("txtHeroTrafficRemaining")!;
+                var txtLimit = home.FindControl<TextBlock>("txtHeroTrafficLimit")!;
+                var icoUnlimited = home.FindControl<PathIcon>("icoHeroTrafficUnlimited")!;
+                var gridBar = home.FindControl<Grid>("gridHeroTrafficBar")!;
+                var barUsed = home.FindControl<Border>("barHeroTrafficUsed")!;
+                var barRemaining = home.FindControl<Border>("barHeroTrafficRemaining")!;
+
+                // Limited quota from artifacts/configs/sub-http.txt sample.
+                var limited = ServiceLib.V2Flux.SubscriptionHeaderParser.Parse(
+                    new Dictionary<string, string>
+                    {
+                        ["Subscription-Userinfo"] = "upload=0; download=3271855688; total=10737418240; expire=1798950600",
+                    });
+                home.ApplyHeroTrafficQuota(limited);
+                window.UpdateLayout();
+
+                if (!panel.IsVisible || string.IsNullOrWhiteSpace(txtUsed.Text)
+                    || !txtRemaining.IsVisible || string.IsNullOrWhiteSpace(txtRemaining.Text)
+                    || !txtLimit.IsVisible || string.IsNullOrWhiteSpace(txtLimit.Text)
+                    || icoUnlimited.IsVisible)
+                {
+                    throw new InvalidOperationException("Limited quota bar did not populate expected visible labels and hide infinity icon.");
+                }
+                if (!barUsed.IsVisible || !barRemaining.IsVisible || gridBar.ColumnSpacing != 2)
+                {
+                    throw new InvalidOperationException($"Limited quota bar must render two spaced segments (used={barUsed.IsVisible}, rem={barRemaining.IsVisible}, spacing={gridBar.ColumnSpacing}).");
+                }
+                if (panel.Bounds.Width <= 0 || panel.Bounds.Height <= 0)
+                {
+                    throw new InvalidOperationException($"Traffic quota bar has invalid bounds in minimal mode: {panel.Bounds}.");
+                }
+                var remainingCenterX = txtRemaining.Bounds.X + (txtRemaining.Bounds.Width / 2.0);
+                var panelCenterX = panel.Bounds.Width / 2.0;
+                if (Math.Abs(remainingCenterX - panelCenterX) > 1.5)
+                {
+                    throw new InvalidOperationException($"Remaining traffic label must be centered relative to the bar (label center={remainingCenterX:0.##}, bar center={panelCenterX:0.##}).");
+                }
+                if (!Equals(txtRemaining.Foreground, barRemaining.Background))
+                {
+                    throw new InvalidOperationException("Remaining traffic label foreground must match the unused bar segment brush.");
+                }
+
+                // Subscription card uses the unified quota bar controls in the requested block order.
+                var subContent = home.FindControl<StackPanel>("panelSubscriptionContent")!;
+                var subPanel = home.FindControl<StackPanel>("panelSubQuota")!;
+                var subTiles = home.FindControl<Control>("gridSubTiles")!;
+                var subLinks = home.FindControl<Control>("panelSubLinks")!;
+                var subAnnounce = home.FindControl<Control>("boxAnnounce")!;
+                var subUpdate = home.FindControl<Control>("boxSubUpdate")!;
+                if (subContent.Children.Count != 6
+                    || !ReferenceEquals(subContent.Children[1], subPanel)
+                    || !ReferenceEquals(subContent.Children[2], subTiles)
+                    || !ReferenceEquals(subContent.Children[3], subLinks)
+                    || !ReferenceEquals(subContent.Children[4], subAnnounce)
+                    || !ReferenceEquals(subContent.Children[5], subUpdate))
+                {
+                    throw new InvalidOperationException("Subscription card blocks must be ordered: Title, TrafficBar, Expiry/AutoUpdate, Links, Info, Update.");
+                }
+                if (home.FindControl<TextBlock>("txtSubQuotaUsed") is null
+                    || home.FindControl<TextBlock>("txtSubQuotaRemaining") is null
+                    || home.FindControl<TextBlock>("txtSubQuotaLimit") is null
+                    || home.FindControl<PathIcon>("icoSubQuotaUnlimited") is null
+                    || home.FindControl<Border>("barSubQuotaUsed") is null
+                    || home.FindControl<Border>("barSubQuotaRemaining") is null)
+                {
+                    throw new InvalidOperationException("Subscription card quota bar must expose unified traffic bar controls.");
+                }
+
+                // Unlimited quota (total=0, HasUserInfo=true).
+                var unlimited = ServiceLib.V2Flux.SubscriptionHeaderParser.Parse(
+                    new Dictionary<string, string>
+                    {
+                        ["Subscription-Userinfo"] = "upload=0; download=3271855688; total=0",
+                    });
+                home.ApplyHeroTrafficQuota(unlimited);
+                window.UpdateLayout();
+
+                if (!panel.IsVisible || string.IsNullOrWhiteSpace(txtUsed.Text)
+                    || txtRemaining.IsVisible || txtLimit.IsVisible || !icoUnlimited.IsVisible)
+                {
+                    throw new InvalidOperationException("Unlimited quota bar must show used text and vector infinity icon only.");
+                }
+
+                // Display mode: sub_card hides hero bar for both limited and unlimited.
+                config.V2FluxItem.SubscriptionTrafficDisplayMode = "sub_card";
+                home.ApplyHeroTrafficQuota(limited);
+                if (panel.IsVisible)
+                {
+                    throw new InvalidOperationException("Hero traffic bar must be hidden when mode is sub_card (limited).");
+                }
+                home.ApplyHeroTrafficQuota(unlimited);
+                if (panel.IsVisible)
+                {
+                    throw new InvalidOperationException("Hero traffic bar must be hidden when mode is sub_card (unlimited).");
+                }
+
+                // Display mode: both shows hero bar.
+                config.V2FluxItem.SubscriptionTrafficDisplayMode = "both";
+                home.ApplyHeroTrafficQuota(limited);
+                if (!panel.IsVisible)
+                {
+                    throw new InvalidOperationException("Hero traffic bar must be visible when mode is both (limited).");
+                }
+                home.ApplyHeroTrafficQuota(unlimited);
+                if (!panel.IsVisible)
+                {
+                    throw new InvalidOperationException("Hero traffic bar must be visible when mode is both (unlimited).");
+                }
+
+                // Display mode: hide_if_unlimited shows hero bar for limited, hides for unlimited.
+                config.V2FluxItem.SubscriptionTrafficDisplayMode = "hide_if_unlimited";
+                home.ApplyHeroTrafficQuota(limited);
+                if (!panel.IsVisible)
+                {
+                    throw new InvalidOperationException("Hero traffic bar must be visible when mode is hide_if_unlimited and quota is limited.");
+                }
+                home.ApplyHeroTrafficQuota(unlimited);
+                if (panel.IsVisible)
+                {
+                    throw new InvalidOperationException("Hero traffic bar must be hidden when mode is hide_if_unlimited and quota is unlimited.");
+                }
+
+                // Expire-only metadata never shows hero traffic bar in any mode.
+                var expireOnly = ServiceLib.V2Flux.SubscriptionHeaderParser.Parse(
+                    new Dictionary<string, string>
+                    {
+                        ["Subscription-Userinfo"] = "expire=1798950600",
+                    });
+                foreach (var mode in new[] { "under_button", "sub_card", "both", "hide_if_unlimited" })
+                {
+                    config.V2FluxItem.SubscriptionTrafficDisplayMode = mode;
+                    home.ApplyHeroTrafficQuota(expireOnly);
+                    if (panel.IsVisible)
+                    {
+                        throw new InvalidOperationException($"Expire-only metadata must keep hero traffic bar hidden in mode '{mode}'.");
+                    }
+                }
+
+                // Null metadata hides the bar.
+                config.V2FluxItem.SubscriptionTrafficDisplayMode = "under_button";
+                home.ApplyHeroTrafficQuota(null);
+                window.UpdateLayout();
+
+                if (panel.IsVisible)
+                {
+                    throw new InvalidOperationException("Traffic quota bar must be hidden when metadata is null.");
+                }
+
+                // Server list actions dialog exposes the clear-all-tests button.
+                var actionsWindow = new V2FluxServerListActionsWindow();
+                if (actionsWindow.FindControl<Button>("btnClearTestResults") is null)
+                {
+                    throw new InvalidOperationException("V2FluxServerListActionsWindow must expose btnClearTestResults.");
+                }
+            }
+            finally
+            {
+                config.V2FluxItem.MinimalHomeMode = prevMinimal;
+                config.V2FluxItem.SubscriptionTrafficDisplayMode = prevDisplayMode;
                 window.Close();
             }
         });

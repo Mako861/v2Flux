@@ -164,7 +164,7 @@ public class Wave1RuntimeRemediationTests
 
             var fail = await failingController.ApplyHotReloadAsync();
             await Assert.That(fail.Success).IsFalse();
-            await Assert.That(alwaysOldCalls).IsEqualTo(2);
+            await Assert.That(alwaysOldCalls).IsEqualTo(4);
             await Assert.That(staleState.ConfigSemanticHash).IsEqualTo("prev-hash");
         }
         finally

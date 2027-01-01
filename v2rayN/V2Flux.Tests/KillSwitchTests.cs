@@ -93,14 +93,17 @@ public class KillSwitchTests
             (file, args, stdin, _) =>
             {
                 calls.Add((file, args, stdin));
-                if (args.Contains("-f \"", StringComparison.Ordinal))
+                if (args.Contains("-f ", StringComparison.Ordinal))
                 {
-                    var start = args.IndexOf("-f \"", StringComparison.Ordinal) + 4;
-                    var end = args.IndexOf('"', start);
-                    capturedScriptPath = args[start..end];
-                    if (!OperatingSystem.IsWindows())
+                    var parts = args.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    var fIdx = Array.IndexOf(parts, "-f");
+                    if (fIdx >= 0 && fIdx + 1 < parts.Length)
                     {
-                        capturedMode = File.GetUnixFileMode(capturedScriptPath);
+                        capturedScriptPath = parts[fIdx + 1].Trim('"');
+                        if (!OperatingSystem.IsWindows() && File.Exists(capturedScriptPath))
+                        {
+                            capturedMode = File.GetUnixFileMode(capturedScriptPath);
+                        }
                     }
                 }
                 return Task.FromResult(EgressGuardResult.Success("ok"));
@@ -112,7 +115,7 @@ public class KillSwitchTests
 
         await Assert.That(result.Ok).IsTrue();
         await Assert.That(result.Message).DoesNotContain(secret);
-        await Assert.That(calls.All(c => c.File == "sudo" && c.Args.StartsWith("-n nft ", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(calls.All(c => c.File == FirewallCommand.TrustedSudoPath && c.Args.StartsWith("-n /", StringComparison.Ordinal))).IsTrue();
         await Assert.That(calls.All(c => c.Stdin is null || !c.Stdin.Contains(secret, StringComparison.Ordinal))).IsTrue();
         await Assert.That(capturedScriptPath).IsNotNull();
         await Assert.That(File.Exists(capturedScriptPath!)).IsFalse();
@@ -134,16 +137,19 @@ public class KillSwitchTests
             (file, args, stdin, _) =>
             {
                 calls.Add((file, args, stdin));
-                if (args.StartsWith("-n nft ", StringComparison.Ordinal))
+                if (args.StartsWith("-n /", StringComparison.Ordinal))
                 {
                     return Task.FromResult(EgressGuardResult.Failure("sudo: a password is required"));
                 }
-                if (args.Contains("-f \"", StringComparison.Ordinal))
+                if (args.Contains("-f ", StringComparison.Ordinal))
                 {
-                    var start = args.IndexOf("-f \"", StringComparison.Ordinal) + 4;
-                    var end = args.IndexOf('"', start);
-                    capturedScriptPath = args[start..end];
-                    capturedScriptContent = File.ReadAllText(capturedScriptPath);
+                    var parts = args.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    var fIdx = Array.IndexOf(parts, "-f");
+                    if (fIdx >= 0 && fIdx + 1 < parts.Length)
+                    {
+                        capturedScriptPath = parts[fIdx + 1].Trim('"');
+                        capturedScriptContent = File.ReadAllText(capturedScriptPath);
+                    }
                 }
                 return Task.FromResult(EgressGuardResult.Success("ok"));
             },
@@ -153,7 +159,7 @@ public class KillSwitchTests
         var result = await guard.ArmAsync(Options());
 
         await Assert.That(result.Ok).IsTrue();
-        var fallback = calls.First(c => c.Args.StartsWith("-k -S -p \"\" nft -f ", StringComparison.Ordinal));
+        var fallback = calls.First(c => c.Args.StartsWith("-k -S -p \"\" /", StringComparison.Ordinal) && c.Args.Contains(" -f ", StringComparison.Ordinal));
         await Assert.That(fallback.Stdin).IsEqualTo(secret + "\n");
         await Assert.That(capturedScriptContent).Contains("table inet v2flux");
         await Assert.That(capturedScriptContent!).DoesNotContain(secret);
@@ -167,7 +173,7 @@ public class KillSwitchTests
         var guard = new LinuxNftablesGuard(
             (_, args, _, _) =>
             {
-                if (args.StartsWith("-n nft list", StringComparison.Ordinal))
+                if (args.StartsWith("-n /", StringComparison.Ordinal) && args.Contains(" list ", StringComparison.Ordinal))
                 {
                     return Task.FromResult(EgressGuardResult.Failure("sudo: a password is required"));
                 }
@@ -199,7 +205,7 @@ public class KillSwitchTests
         var result = await guard.ArmAsync(Options());
 
         await Assert.That(result.Ok).IsFalse();
-        await Assert.That(calls.All(a => a.StartsWith("-n nft ", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(calls.All(a => a.StartsWith("-n /", StringComparison.Ordinal))).IsTrue();
     }
 
     [Test]

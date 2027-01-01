@@ -111,8 +111,8 @@ public class Round7UiStabilityTests
                 host.Show();
                 var row = view.FindControl<Border>("rowUwpLoopback")!;
                 var search = view.FindControl<TextBox>("txtSettingsSearch")!;
-                view.SelectCategory(2);
                 view.SelectCategory(3);
+                view.SelectCategory(4);
                 await Assert.That(row.IsVisible).IsEqualTo(OperatingSystem.IsWindows());
                 search.Text = "UWP";
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();

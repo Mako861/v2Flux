@@ -468,6 +468,58 @@ public sealed class MandatoryGuardTests
         }
     }
 
+    [Test]
+    public async Task GuardRegexRulesWithCommasAreRejectedInManifestAndGenerator()
+    {
+        using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var verifier = new EcdsaManifestSignatureVerifier(Convert.ToBase64String(ecdsa.ExportSubjectPublicKeyInfo()));
+        var updatedAt = new DateTimeOffset(2026, 12, 31, 5, 0, 0, TimeSpan.Zero);
+        var payload = new GuardManifestPayload(
+            Rules:
+            [
+                new GuardManifestRuleDto("m:comma-regex", "test", "ProcessNameRegex", "^foo{1,3}$", "Direct", "invalid comma quantifier"),
+                new GuardManifestRuleDto("m:valid-regex", "test", "ProcessNameRegex", "^bar+$", "Direct", "valid regex")
+            ],
+            Version: "2.0.0",
+            UpdatedAt: updatedAt);
+        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload));
+        var sig = ecdsa.SignData(bytes, HashAlgorithmName.SHA256);
+        var envelope = JsonSerializer.Serialize(new SignedGuardManifestEnvelope(
+            "2.0.0", updatedAt, Convert.ToBase64String(bytes), Convert.ToBase64String(sig)));
+
+        var tmpCache = Path.Combine(Path.GetTempPath(), $"v2flux-manifest-comma-{Guid.NewGuid():N}.json");
+        try
+        {
+            var registry = new GuardRegistry(registerBuiltIn: false);
+            var manifest = new GuardManifestService(
+                registry,
+                tmpCache,
+                "https://example.invalid/manifest.json",
+                verifier,
+                (_, _) => Task.FromResult(envelope));
+            registry.Register(manifest);
+
+            var ok = await manifest.RefreshAsync();
+            await Assert.That(ok).IsTrue();
+            var ids = registry.GetSnapshot().Rules.Select(r => r.Id).ToList();
+            await Assert.That(ids).DoesNotContain("m:comma-regex");
+            await Assert.That(ids).Contains("m:valid-regex");
+
+            // Even if a provider directly supplies a regex rule with a comma, MihomoConfigGenerator must drop it.
+            var directRegistry = new GuardRegistry(registerBuiltIn: false);
+            directRegistry.Register(new StubProvider("direct", 10, new GuardProviderContribution(
+                [new GuardRuleEntry("d:comma", "test", GuardMatchKind.ProcessPathRegex, @"^C:\\a{1,2}\\app\.exe$", GuardAction.Direct, "bad")],
+                [], [])));
+            var yaml = MihomoConfigGenerator.Generate(new MihomoGenerationInput(
+                Plan(), EmptyRules(), Mode: MihomoMode.Rule, Tun: new TunSettings(), Guard: directRegistry.GetSnapshot()));
+            await Assert.That(yaml).DoesNotContain("a{1,2}");
+        }
+        finally
+        {
+            if (File.Exists(tmpCache)) File.Delete(tmpCache);
+        }
+    }
+
     private sealed class StubProvider(string name, int priority, GuardProviderContribution contribution) : IGuardRuleProvider
     {
         public string Name => name;

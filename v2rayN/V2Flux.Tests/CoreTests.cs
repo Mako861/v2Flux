@@ -882,6 +882,7 @@ public class CoreTests
             """[{"protocol":"dns"}]""",
             """[{"protocol":"BLACKHOLE"}]""",
             """[{"protocol":"vless","proxySettings":{"tag":"elsewhere"}}]""",
+            """[{"tag":"main","protocol":"vless"},{"tag":"aux","protocol":"socks","proxySettings":{"tag":"elsewhere"}}]""",
             """[{"protocol":"vless","streamSettings":{"xhttpSettings":{"downloadSettings":{"address":"example.test"}}}}]""",
             """[{"protocol":"vless","streamSettings":{"splitHttpSettings":{"extra":{"downloadSettings":{}}}}}]""",
             """[{"protocol":"vless","streamSettings":false}]""",
@@ -903,6 +904,18 @@ public class CoreTests
         await Assert.That(adapted.Config["dns"]!.ToJsonString()).IsEqualTo(source["dns"]!.ToJsonString());
         await Assert.That(adapted.Config.ContainsKey("observatory")).IsTrue();
         await Assert.That(adapted.Warnings).Count().IsEqualTo(6);
+    }
+
+    [Test]
+    public async Task AdapterAvoidsTagCollisionWhenSecondaryOutboundIsNamedProxy()
+    {
+        var source = JsonNode.Parse("""
+        {"outbounds":[{"protocol":"vless"},{"tag":"proxy","protocol":"freedom"}]}
+        """)!.AsObject();
+        var adapted = XrayConfigAdapter.Adapt(source, Options("hash"));
+        await Assert.That(adapted.Plan.MainTag).IsEqualTo("v2fl-main");
+        await Assert.That(adapted.OutboundProtocols["v2fl-main"]).IsEqualTo("vless");
+        await Assert.That(adapted.OutboundProtocols["proxy"]).IsEqualTo("freedom");
     }
 
     [Test]
@@ -1043,7 +1056,7 @@ public class CoreTests
         }
         """)!.AsObject();
 
-        var servers = V2Flux.Integration.ManagedConfigInputs.CollectServerDomainsOrIps(source);
+        var servers = ServiceLib.V2Flux.XrayOutboundJsonHelper.CollectOutboundHosts(source);
         await Assert.That(servers).Contains("vpn.example.com");
         await Assert.That(servers).Contains("backup.example.org");
         await Assert.That(servers).DoesNotContain("ignore-freedom.test");

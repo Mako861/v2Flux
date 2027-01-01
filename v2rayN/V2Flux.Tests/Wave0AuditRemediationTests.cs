@@ -65,7 +65,7 @@ public class Wave0AuditRemediationTests
             (file, args, stdin, _) =>
             {
                 calls.Add((file, args, stdin));
-                if (args == "-n pfctl -s info")
+                if (file == FirewallCommand.TrustedSudoPath && args == $"-n {FirewallCommand.TrustedPfctlPath} -s info")
                     return Task.FromResult(EgressGuardResult.Failure($"sudo: a password is required ({secret})"));
                 if (args.Contains("-s info", StringComparison.Ordinal))
                     return Task.FromResult(EgressGuardResult.Success("Status: Disabled"));
@@ -87,7 +87,7 @@ public class Wave0AuditRemediationTests
         await Assert.That(arm.Ok).IsTrue();
         await Assert.That(guard.IsArmed).IsTrue();
         await Assert.That(savedToken).IsEqualTo("1234567890");
-        await Assert.That(calls.Any(c => c.Args.StartsWith("-k -S -p \"\" pfctl -s info", StringComparison.Ordinal) && c.Stdin == secret + "\n")).IsTrue();
+        await Assert.That(calls.Any(c => c.File == FirewallCommand.TrustedSudoPath && c.Args.StartsWith($"-k -S -p \"\" {FirewallCommand.TrustedPfctlPath} -s info", StringComparison.Ordinal) && c.Stdin == secret + "\n")).IsTrue();
         await Assert.That(calls.Any(c => c.Args.Contains("-k 0.0.0.0/0", StringComparison.Ordinal))).IsTrue();
         await Assert.That(calls.Any(c => c.Args.Contains("-k ::/0", StringComparison.Ordinal))).IsTrue();
 
@@ -99,6 +99,30 @@ public class Wave0AuditRemediationTests
     }
 
     [Test]
+    public async Task MacOsPfGuardRejectsInjectedPfToken()
+    {
+        var calls = new List<string>();
+        var guard = new MacOsPfGuard(
+            (_, args, _, _) =>
+            {
+                calls.Add(args);
+                return Task.FromResult(EgressGuardResult.Success("ok"));
+            },
+            () => null,
+            isPrivileged: true,
+            writeMarker: _ => { },
+            readMarkerPfToken: () => "12345 -f /tmp/evil.conf",
+            deleteMarker: () => { });
+
+        var disarm = await guard.DisarmAsync();
+        await Assert.That(disarm.Ok).IsTrue();
+        await Assert.That(calls.Any(a => a.Contains("-X", StringComparison.Ordinal))).IsFalse();
+        await Assert.That(MacOsPfGuard.ParsePfToken("Token : 12345;id")).IsNull();
+        await Assert.That(GuardMarker.IsValidPfToken("12345 -d")).IsFalse();
+        await Assert.That(GuardMarker.IsValidPfToken("987654321")).IsTrue();
+    }
+
+    [Test]
     public async Task MacOsPfGuardRedactsPasswordAndReleasesTokenOnAnchorFailure()
     {
         var calls = new List<string>();
@@ -107,7 +131,7 @@ public class Wave0AuditRemediationTests
             (_, args, _, _) =>
             {
                 calls.Add(args);
-                if (args == "-n pfctl -s info")
+                if (args == $"-n {FirewallCommand.TrustedPfctlPath} -s info")
                     return Task.FromResult(EgressGuardResult.Failure("sudo: a password is required"));
                 if (args.Contains("-s info", StringComparison.Ordinal))
                     return Task.FromResult(EgressGuardResult.Success("Status: Disabled"));
@@ -163,6 +187,12 @@ public class Wave0AuditRemediationTests
             await File.WriteAllTextAsync(srcBin, "v2-inputs");
             BundleBinSync.SyncBundleBin(from, to, appRoot, "0.1.11");
             await Assert.That(await File.ReadAllTextAsync(dstBin)).IsEqualTo("v2-inputs");
+
+            // Without RELEASE_INPUTS.json, changing a binary size/mtime must still update the stamp and overwrite.
+            File.Delete(Path.Combine(appRoot, "RELEASE_INPUTS.json"));
+            await File.WriteAllTextAsync(srcBin, "v3-no-inputs-longer");
+            BundleBinSync.SyncBundleBin(from, to, appRoot, "0.1.11");
+            await Assert.That(await File.ReadAllTextAsync(dstBin)).IsEqualTo("v3-no-inputs-longer");
         }
         finally
         {

@@ -66,6 +66,27 @@ public class TrayPopupTests
     }
 
     [Test]
+    public async Task ComputeServerPageRangeHandlesEmptySingleAndMultiPageLists()
+    {
+        await Assert.That(V2FluxTrayPopupWindow.ComputeServerPageRange(0, 50, 0, -1, true))
+            .IsEqualTo((0, 0, 0, 0));
+        await Assert.That(V2FluxTrayPopupWindow.ComputeServerPageRange(50, 50, 0, 49, true))
+            .IsEqualTo((0, 1, 0, 50));
+        await Assert.That(V2FluxTrayPopupWindow.ComputeServerPageRange(51, 50, 0, 50, true))
+            .IsEqualTo((1, 2, 50, 1));
+        await Assert.That(V2FluxTrayPopupWindow.ComputeServerPageRange(123, 50, 0, 105, true))
+            .IsEqualTo((2, 3, 100, 23));
+        // Manual page selection overrides active index.
+        await Assert.That(V2FluxTrayPopupWindow.ComputeServerPageRange(123, 50, 1, 105, false))
+            .IsEqualTo((1, 3, 50, 50));
+        // Out-of-range page requests clamp cleanly.
+        await Assert.That(V2FluxTrayPopupWindow.ComputeServerPageRange(123, 50, 99, 0, false))
+            .IsEqualTo((2, 3, 100, 23));
+        await Assert.That(V2FluxTrayPopupWindow.ComputeServerPageRange(123, 50, -5, 0, false))
+            .IsEqualTo((0, 3, 0, 50));
+    }
+
+    [Test]
     public async Task ComboBoxPopupResourcesFollowActiveV2FluxTheme()
     {
         await HeadlessUiSession.RunAsync(() =>

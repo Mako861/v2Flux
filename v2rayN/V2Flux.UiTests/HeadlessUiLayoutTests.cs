@@ -153,13 +153,13 @@ public class HeadlessUiLayoutTests
                 }
             }
 
-            // V2FluxSettingsView: cycle through all 9 categories.
+            // V2FluxSettingsView: cycle through all 10 categories.
             var settingsView = new V2FluxSettingsView();
             var settingsHost = new Window { Width = 1280, Height = 800, Content = settingsView };
             try
             {
                 settingsHost.Show();
-                for (var i = 0; i < 9; i++)
+                for (var i = 0; i < 10; i++)
                 {
                     settingsView.SelectCategory(i);
                     settingsHost.UpdateLayout();
